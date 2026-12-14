@@ -3,7 +3,11 @@ import type { ChartConfig } from '@/lib/api'
 import { isNumericType, isTemporalType } from '@/lib/query-runner'
 
 // Categorical palette chosen to sit on the paper/ink theme (hues spread around the wheel, similar weight).
-export const PALETTE = ['#2f855a', '#3b6fb6', '#c2652a', '#8b5cf6', '#b83280', '#0f766e', '#a16207', '#64748b']
+// Series past the palette reuse its colours with a dashed line, so no two lines look the same.
+export const PALETTE = [
+  '#2f855a', '#3b6fb6', '#c2652a', '#8b5cf6', '#b83280', '#0f766e',
+  '#a16207', '#64748b', '#c53030', '#0891b2', '#65a30d', '#7c4a2d',
+]
 
 /** What a chart shows for a column: its label, if set. */
 export function displayName(cfg: ChartConfig, column: string): string {
@@ -55,13 +59,14 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
     color: PALETTE,
     grid: grid(28),
     tooltip: { trigger: type === 'scatter' ? 'item' : 'axis' },
-    legend: ys.length > 1 ? { top: 0, textStyle: { color: axisColor } } : undefined,
+    // One row, paged: a wrapped legend would run into the plot and the y axis title under it.
+    legend: ys.length > 1 ? { type: 'scroll', top: 0, textStyle: { color: axisColor } } : undefined,
     xAxis: {
       type: xAxisType,
       ...axisName(cfg.xLabel, 'x', axisColor),
       axisLine: { lineStyle: { color: gridColor } },
-      // A category is a bar group: every one keeps its label (ECharts would drop every other one when crowded);
-      // Chart wraps them to the slot width.
+      // Every category keeps its label (ECharts would drop every other one when crowded); Chart wraps them to
+      // the slot width, or thins or tilts them when a single word is wider than the slot.
       axisLabel: xAxisType === 'category' ? { color: axisColor, interval: 0 } : { color: axisColor },
       data: xAxisType === 'category' ? rows.map((r) => String(r[xi])) : undefined,
     },
@@ -79,7 +84,9 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
       yAxisIndex: type === 'combo' && i > 0 ? 1 : 0,
       areaStyle: type === 'area' ? { opacity: 0.18 } : undefined,
       smooth: false,
-      showSymbol: type === 'scatter' || rows.length < 60,
+      // A marker on every point of a dense line hides the line; the tooltip still finds each point.
+      showSymbol: type === 'scatter' || rows.length <= 20,
+      lineStyle: i >= PALETTE.length ? { type: 'dashed' } : undefined,
       barMaxWidth: 36,
       data: xAxisType === 'category' ? rows.map((r) => num(r[yi])) : rows.map((r) => [r[xi], num(r[yi])]),
     })) as echarts.SeriesOption[],
