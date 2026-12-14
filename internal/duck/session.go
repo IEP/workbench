@@ -58,6 +58,9 @@ type Params map[string]string
 type Session struct {
 	conn   *sql.Conn
 	access Access
+	// Called before a statement that may change data runs; nil where that doesn't count (CopyQuery's
+	// COPY TO, Explain).
+	wrote func()
 	// Files is the workspace's files directory (Engine.FilesDir).
 	Files string
 }
@@ -92,7 +95,32 @@ func (e *Engine) Session(ctx context.Context, workspaceID int64, access Access, 
 		}
 		defer func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK") }()
 	}
-	return fn(ctx, &Session{conn: conn, access: access, Files: e.FilesDir(workspaceID)})
+	if access == ReadOnly {
+		return fn(ctx, &Session{conn: conn, access: access, Files: e.FilesDir(workspaceID)})
+	}
+	// The data version changes before the first write, so nothing kept earlier is served while the
+	// session changes data (or after a crash in the middle), and again once the session is over, its
+	// writes committed, so nothing kept from the data in between is served either (DataVersion).
+	wrote := false
+	defer func() {
+		if wrote {
+			e.bumpVersion(workspaceID)
+		}
+	}()
+	firstWrite := func() {
+		if !wrote {
+			wrote = true
+			e.bumpVersion(workspaceID)
+		}
+	}
+	return fn(ctx, &Session{conn: conn, access: access, Files: e.FilesDir(workspaceID), wrote: firstWrite})
+}
+
+// ran notes that a checked statement is about to run, for the data version.
+func (s *Session) ran(st statement, sqlText string) {
+	if s.wrote != nil && mayWrite(st.Type, sqlText) {
+		s.wrote()
+	}
 }
 
 // statement is what Check learns about a statement.
@@ -189,6 +217,7 @@ func (s *Session) Query(ctx context.Context, sqlText string, args ...any) (*sql.
 	if err != nil {
 		return nil, err
 	}
+	s.ran(st, sqlText)
 	rows, err := s.conn.QueryContext(ctx, sqlText, bind(st, args)...)
 	return rows, wrap(ctx, err)
 }
@@ -218,6 +247,7 @@ func (s *Session) Exec(ctx context.Context, sqlText string, args ...any) (int64,
 	if err != nil {
 		return 0, err
 	}
+	s.ran(st, sqlText)
 	res, err := s.conn.ExecContext(ctx, sqlText, bind(st, args)...)
 	if err != nil {
 		return 0, wrap(ctx, err)
@@ -234,6 +264,7 @@ func (s *Session) Stream(ctx context.Context, sqlText string, params Params, row
 	if err != nil {
 		return err
 	}
+	s.ran(st, sqlText)
 	err = s.conn.Raw(func(dc any) error {
 		return duckdb.WithNativeConnection(dc.(driver.Conn), func(c m.Connection) error {
 			return streamNative(ctx, c, sqlText, st, params, row)

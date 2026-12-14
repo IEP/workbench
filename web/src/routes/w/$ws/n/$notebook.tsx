@@ -1,12 +1,12 @@
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { HistoryIcon, MoreHorizontalIcon, PlayIcon, PresentationIcon, SparklesIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type Cell, type CellKind, type Notebook } from '@/lib/api'
 import { notebookQuery, tablesQuery } from '@/lib/queries'
 import { paramNames } from '@/lib/query-runner'
-import { isRunnable, runCell } from '@/lib/cube'
+import { isRunnable, runCell, showCached } from '@/lib/cube'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -53,7 +53,14 @@ function NotebookPage() {
   // Bumped after a restore: cells keep their text in local state, so they're remounted to show it.
   const [version, setVersion] = useState(0)
   const [paramValues, setParamValues] = useState<Record<string, string> | null>(null)
-  const params = paramValues ?? nb?.params ?? {}
+  const params = useMemo(() => paramValues ?? nb?.params ?? {}, [paramValues, nb?.params])
+  // Opening the notebook shows each cell's kept result from its last run, if the data hasn't changed since.
+  const shownCached = useRef<number | null>(null)
+  useEffect(() => {
+    if (!nb || shownCached.current === notebookId) return
+    shownCached.current = notebookId
+    void showCached(wsId, nb.cells, params)
+  }, [nb, notebookId, wsId, params])
   const toggleAssistant = (open: boolean) => {
     setAssistant(open)
     localStorage.setItem('wb.assistant.open', open ? '1' : '0')

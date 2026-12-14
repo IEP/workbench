@@ -3,7 +3,7 @@ import {
   api, isCubeOperator, isGranularity, type Cell, type CompiledCubeQuery, type Cube, type CubeMember, type CubeOperator, type CubeFilter, type CubeQuery,
   type Granularity,
 } from './api'
-import { cellKey, failQuery, runQuery } from './query-runner'
+import { cellKey, failQuery, getResult, runQuery } from './query-runner'
 import { warnIfLarge } from './cost-guard'
 
 /**
@@ -257,7 +257,7 @@ export async function runCubeQuery(
   wsId: number,
   key: string,
   query: CubeQuery | string,
-  opts: { cellId?: number; warn?: boolean; limit?: number; draftYaml?: string } = {},
+  opts: { cellId?: number; warn?: boolean; limit?: number; draftYaml?: string; cachedOnly?: boolean } = {},
 ): Promise<CompiledCubeQuery | null> {
   const mine = ++seq
   latest.set(key, mine)
@@ -267,15 +267,18 @@ export async function runCubeQuery(
   } catch (e) {
     if (latest.get(key) !== mine) return null
     setCompiled(key, null)
-    await failQuery(wsId, key, (e as Error).message)
+    // Showing a kept result is best effort: a query that no longer compiles just hasn't run.
+    if (!opts.cachedOnly) await failQuery(wsId, key, (e as Error).message)
     return null
   }
   // A newer run of the same key started while this one compiled: it wins.
   if (latest.get(key) !== mine) return null
   setCompiled(key, c)
-  const running = runQuery(wsId, key, c.sql, { cellId: opts.cellId, params: c.params, limit: opts.limit })
-  if (opts.warn) void warnIfLarge(wsId, key, c.sql, c.params)
+  const running = runQuery(wsId, key, c.sql, { cellId: opts.cellId, params: c.params, limit: opts.limit, cachedOnly: opts.cachedOnly })
+  if (opts.warn && !opts.cachedOnly) void warnIfLarge(wsId, key, c.sql, c.params)
   await running
+  // Nothing kept: as before any run, no compiled form to show.
+  if (opts.cachedOnly && latest.get(key) === mine && getResult(key).status === 'idle') setCompiled(key, null)
   return c
 }
 
@@ -286,10 +289,24 @@ export function isRunnable(cell: Cell) {
   return false
 }
 
-/** Runs a SQL or cube cell under its cell key; SQL cells get the notebook's parameter values. */
-export function runCell(wsId: number, cell: Cell, params: Record<string, string>) {
-  if (cell.kind === 'cube') return runCubeQuery(wsId, cellKey(cell.id), cell.content, { cellId: cell.id })
-  return runQuery(wsId, cellKey(cell.id), cell.content, { cellId: cell.id, params })
+/**
+ * Runs a SQL or cube cell under its cell key; SQL cells get the notebook's parameter values. With
+ * `cachedOnly`, shows the server's kept result of the cell's last run instead, if still valid.
+ */
+export function runCell(wsId: number, cell: Cell, params: Record<string, string>, opts: { cachedOnly?: boolean } = {}) {
+  if (cell.kind === 'cube') return runCubeQuery(wsId, cellKey(cell.id), cell.content, { cellId: cell.id, cachedOnly: opts.cachedOnly })
+  return runQuery(wsId, cellKey(cell.id), cell.content, { cellId: cell.id, params, cachedOnly: opts.cachedOnly })
+}
+
+/**
+ * Shows the kept results of cells without running anything: by default only of cells that haven't run in
+ * this page yet (a notebook opened again); with `all`, of every cell, replacing what this page shows for
+ * it (which may be from SQL or values edited since). Resolves to the cells that had none, now idle.
+ */
+export async function showCached(wsId: number, cells: Cell[], params: Record<string, string>, opts: { all?: boolean } = {}): Promise<Cell[]> {
+  const todo = cells.filter((c) => isRunnable(c) && (opts.all || getResult(cellKey(c.id)).status === 'idle'))
+  await Promise.all(todo.map((c) => runCell(wsId, c, params, { cachedOnly: true })))
+  return todo.filter((c) => getResult(cellKey(c.id)).status === 'idle')
 }
 
 // ---- builder mode -----------------------------------------------------------

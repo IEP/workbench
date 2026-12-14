@@ -7,7 +7,7 @@ import { NotebookPenIcon, RefreshCwIcon } from 'lucide-react'
 import type { Cell, ChartConfig } from '@/lib/api'
 import { notebookQuery } from '@/lib/queries'
 import { cellKey, paramNames, useQueryResult } from '@/lib/query-runner'
-import { isRunnable, runCell } from '@/lib/cube'
+import { isRunnable, runCell, showCached } from '@/lib/cube'
 import { effectiveChart } from '@/lib/use-effective-chart'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -17,8 +17,9 @@ import { ParamsBar } from '@/components/notebook/params-bar'
 import { cn } from '@/lib/utils'
 
 /**
- * A notebook as a report: its notes and charts, without the SQL. Opening it runs the SQL (and cube) cells the
- * charts plot, with the notebook's parameter values; anyone in the workspace can try other values
+ * A notebook as a report: its notes and charts, without the SQL. Opening it shows the results kept from the
+ * last runs of the SQL (and cube) cells the charts plot, and runs those with none, with the notebook's
+ * parameter values; anyone in the workspace can try other values
  * here without changing the notebook.
  */
 export const Route = createFileRoute('/w/$ws/r/$notebook')({
@@ -44,14 +45,17 @@ function ReportPage() {
   const run = useCallback(() => {
     for (const c of sources) void runCell(wsId, c, params)
   }, [sources, wsId, params])
-  // Run once on open; afterwards on request, so typing a value doesn't fire queries.
+  // Once on open (kept results first, running the rest); afterwards on request, so typing a value doesn't
+  // fire queries.
   const ran = useRef(false)
   useEffect(() => {
     if (!ran.current && sources.length) {
       ran.current = true
-      run()
+      void showCached(wsId, sources, params, { all: true }).then((missing) => {
+        for (const c of missing) void runCell(wsId, c, params)
+      })
     }
-  }, [sources, run])
+  }, [sources, wsId, params])
 
   if (!nb) return null
   const shown = cells.filter((c) => c.kind === 'chart' || (c.kind === 'markdown' && c.content.trim()))

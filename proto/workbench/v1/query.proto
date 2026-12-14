@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package workbench.v1;
 
+import "google/protobuf/timestamp.proto";
 import "workbench/v1/common.proto";
 
 option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
@@ -36,11 +37,15 @@ message RunQueryRequest {
   optional int64 limit = 3;
   // Client-chosen id ([A-Za-z0-9-], up to 64) to cancel with.
   optional string query_id = 4;
-  // The notebook cell the SQL comes from, for the server's logs.
+  // The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs.
   optional int64 cell_id = 5;
   // Values for {name:Type} placeholders (Type a DuckDB type: {region:VARCHAR}, {since:DATE}), by name.
   // Each is cast to its type.
   map<string, string> params = 6;
+  // Runs nothing: streams the result kept from a notebook cell's run of the same SQL, parameter values
+  // and limit, if the workspace's data hasn't changed since (any import, refresh, analysis change or
+  // data-changing statement counts). NOT_FOUND when there is none.
+  bool cached_only = 7;
 }
 
 message RunQueryResponse {
@@ -73,6 +78,8 @@ message ResultDone {
   int64 rows = 1;
   // More rows existed than the limit allowed.
   bool truncated = 2;
+  // Set when the result was kept from an earlier run (cached_only): when that run started.
+  google.protobuf.Timestamp cached_at = 3;
 }
 
 message ExportQueryRequest {
