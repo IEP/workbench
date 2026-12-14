@@ -147,6 +147,7 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
         <h1 className="truncate font-mono text-[15px] font-semibold">{name}</h1>
         {preview?.title && preview.title !== name && <span className="truncate text-sm text-muted-foreground">{preview.title}</span>}
         {!cube && <Badge variant="outline">new</Badge>}
+        {!canEdit && <Badge variant="outline" title="Editors of this workspace can change cubes">read only</Badge>}
         {cube && dirty && <Badge variant="outline">unsaved</Badge>}
         {canEdit && validation.isFetching && <Spinner className="size-3 text-muted-foreground" />}
         {canEdit && !validation.isFetching && validation.data && (
@@ -215,8 +216,10 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
         </div>
         {previewable && <CubePreview wsId={wsId} cube={previewable} yaml={yaml} draft={dirty} ready={previewReady} />}
         </div>
-        <aside className="w-[400px] shrink-0 overflow-y-auto border-l">
-          {!canEdit && <div className="border-b px-4 py-2 text-xs text-muted-foreground">Read only: editors of this workspace can change cubes.</div>}
+        {/* Only when it has something to show: in visual mode the chips are the members, so a cube with
+            no problems and no pre-aggregations gives the editor and preview the full width. */}
+        {(problems.length > 0 || (cube?.preAggregations.length ?? 0) > 0 || mode === 'yaml') && (
+        <aside className="w-[360px] shrink-0 overflow-y-auto border-l">
           {problems.length > 0 && (
             <Section title="Problems">
               <ul className="grid gap-1">
@@ -237,6 +240,7 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
             <Section title="Members"><p className="text-xs text-muted-foreground">The cube's members show here once its YAML parses.</p></Section>
           )}
         </aside>
+        )}
       </div>
       {cube && <DeleteCubeDialog wsId={wsId} name={cube.name} open={deleting} onOpenChange={setDeleting} />}
     </div>
