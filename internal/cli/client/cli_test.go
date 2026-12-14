@@ -448,6 +448,18 @@ func TestNotebookCommands(t *testing.T) {
 	if got := f.request("RunQuery").(*v1.RunQueryRequest); got.GetCellId() != 41 || got.Params["country"] != "DE" || got.Sql != "SELECT {country:VARCHAR}" {
 		t.Errorf("cell run request %v", got)
 	}
+	// The run is kept under the UI's row limit, so the open notebook shows it; only --limit rows print.
+	if got := f.request("RunQuery").(*v1.RunQueryRequest); got.GetLimit() != uiCellRows {
+		t.Errorf("cell run limit %d, want %d", got.GetLimit(), uiCellRows)
+	}
+	f.rows = []string{`["DE"]`, `["FR"]`, `["IT"]`}
+	out, errOut, err := runCLI(t, srv, "", "-w", "sales", "cells", "run", "12", "41", "--limit", "2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(out, "\n") != 3 || strings.Contains(out, "IT") || !strings.Contains(errOut, "(2 rows; truncated at --limit 2") {
+		t.Errorf("cell run --limit 2:\n%s%s", out, errOut)
+	}
 
 	if _, _, err := runCLI(t, srv, "", "-w", "sales", "notebooks", "show", "99"); ExitCode(err) != ExitNotFound {
 		t.Errorf("missing notebook: %v", err)

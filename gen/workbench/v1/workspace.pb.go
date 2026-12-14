@@ -9,6 +9,7 @@ package workbenchv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -20,6 +21,84 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+// What a change touched, as the views that show it.
+type WorkspaceTopic int32
+
+const (
+	WorkspaceTopic_WORKSPACE_TOPIC_UNSPECIFIED WorkspaceTopic = 0
+	// Changes were missed (the watcher fell behind): refetch everything.
+	WorkspaceTopic_WORKSPACE_TOPIC_ALL WorkspaceTopic = 1
+	// The workspace database's data: tables and views were created, changed or dropped.
+	WorkspaceTopic_WORKSPACE_TOPIC_DATA WorkspaceTopic = 2
+	// Imports, analyses, refresh schedules and other catalog metadata.
+	WorkspaceTopic_WORKSPACE_TOPIC_CATALOG WorkspaceTopic = 3
+	// Notebooks and folders; notebook_id says which notebook, when one did.
+	WorkspaceTopic_WORKSPACE_TOPIC_NOTEBOOKS   WorkspaceTopic = 4
+	WorkspaceTopic_WORKSPACE_TOPIC_CUBES       WorkspaceTopic = 5
+	WorkspaceTopic_WORKSPACE_TOPIC_CONNECTIONS WorkspaceTopic = 6
+	// The workspace itself: its name, its members, or it was deleted.
+	WorkspaceTopic_WORKSPACE_TOPIC_WORKSPACE WorkspaceTopic = 7
+	// An assistant thread.
+	WorkspaceTopic_WORKSPACE_TOPIC_ASSISTANT WorkspaceTopic = 8
+	// A notebook cell was run and its result kept (cell_id): a page showing the cell can show it too.
+	WorkspaceTopic_WORKSPACE_TOPIC_RESULTS WorkspaceTopic = 9
+)
+
+// Enum value maps for WorkspaceTopic.
+var (
+	WorkspaceTopic_name = map[int32]string{
+		0: "WORKSPACE_TOPIC_UNSPECIFIED",
+		1: "WORKSPACE_TOPIC_ALL",
+		2: "WORKSPACE_TOPIC_DATA",
+		3: "WORKSPACE_TOPIC_CATALOG",
+		4: "WORKSPACE_TOPIC_NOTEBOOKS",
+		5: "WORKSPACE_TOPIC_CUBES",
+		6: "WORKSPACE_TOPIC_CONNECTIONS",
+		7: "WORKSPACE_TOPIC_WORKSPACE",
+		8: "WORKSPACE_TOPIC_ASSISTANT",
+		9: "WORKSPACE_TOPIC_RESULTS",
+	}
+	WorkspaceTopic_value = map[string]int32{
+		"WORKSPACE_TOPIC_UNSPECIFIED": 0,
+		"WORKSPACE_TOPIC_ALL":         1,
+		"WORKSPACE_TOPIC_DATA":        2,
+		"WORKSPACE_TOPIC_CATALOG":     3,
+		"WORKSPACE_TOPIC_NOTEBOOKS":   4,
+		"WORKSPACE_TOPIC_CUBES":       5,
+		"WORKSPACE_TOPIC_CONNECTIONS": 6,
+		"WORKSPACE_TOPIC_WORKSPACE":   7,
+		"WORKSPACE_TOPIC_ASSISTANT":   8,
+		"WORKSPACE_TOPIC_RESULTS":     9,
+	}
+)
+
+func (x WorkspaceTopic) Enum() *WorkspaceTopic {
+	p := new(WorkspaceTopic)
+	*p = x
+	return p
+}
+
+func (x WorkspaceTopic) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WorkspaceTopic) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_workspace_proto_enumTypes[0].Descriptor()
+}
+
+func (WorkspaceTopic) Type() protoreflect.EnumType {
+	return &file_workbench_v1_workspace_proto_enumTypes[0]
+}
+
+func (x WorkspaceTopic) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WorkspaceTopic.Descriptor instead.
+func (WorkspaceTopic) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{0}
+}
 
 type ListWorkspacesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -905,11 +984,208 @@ func (x *ListTablesResponse) GetTables() []*TableInfo {
 	return nil
 }
 
+type WatchWorkspaceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchWorkspaceRequest) Reset() {
+	*x = WatchWorkspaceRequest{}
+	mi := &file_workbench_v1_workspace_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchWorkspaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchWorkspaceRequest) ProtoMessage() {}
+
+func (x *WatchWorkspaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workspace_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchWorkspaceRequest.ProtoReflect.Descriptor instead.
+func (*WatchWorkspaceRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *WatchWorkspaceRequest) GetWorkspaceId() int64 {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return 0
+}
+
+type WorkspaceChange struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Topics     []WorkspaceTopic       `protobuf:"varint,1,rep,packed,name=topics,proto3,enum=workbench.v1.WorkspaceTopic" json:"topics,omitempty"`
+	NotebookId *int64                 `protobuf:"varint,2,opt,name=notebook_id,json=notebookId,proto3,oneof" json:"notebook_id,omitempty"`
+	// The Workbench-Client header of the request that made the change, so a page can skip its own
+	// changes (it already shows them). Empty for changes no client asked for, such as scheduled refreshes.
+	Origin        string `protobuf:"bytes,3,opt,name=origin,proto3" json:"origin,omitempty"`
+	CellId        *int64 `protobuf:"varint,4,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceChange) Reset() {
+	*x = WorkspaceChange{}
+	mi := &file_workbench_v1_workspace_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceChange) ProtoMessage() {}
+
+func (x *WorkspaceChange) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workspace_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceChange.ProtoReflect.Descriptor instead.
+func (*WorkspaceChange) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *WorkspaceChange) GetTopics() []WorkspaceTopic {
+	if x != nil {
+		return x.Topics
+	}
+	return nil
+}
+
+func (x *WorkspaceChange) GetNotebookId() int64 {
+	if x != nil && x.NotebookId != nil {
+		return *x.NotebookId
+	}
+	return 0
+}
+
+func (x *WorkspaceChange) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
+}
+
+func (x *WorkspaceChange) GetCellId() int64 {
+	if x != nil && x.CellId != nil {
+		return *x.CellId
+	}
+	return 0
+}
+
+type WatchWorkspaceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Event:
+	//
+	//	*WatchWorkspaceResponse_Change
+	//	*WatchWorkspaceResponse_Heartbeat
+	Event         isWatchWorkspaceResponse_Event `protobuf_oneof:"event"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchWorkspaceResponse) Reset() {
+	*x = WatchWorkspaceResponse{}
+	mi := &file_workbench_v1_workspace_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchWorkspaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchWorkspaceResponse) ProtoMessage() {}
+
+func (x *WatchWorkspaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workspace_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchWorkspaceResponse.ProtoReflect.Descriptor instead.
+func (*WatchWorkspaceResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *WatchWorkspaceResponse) GetEvent() isWatchWorkspaceResponse_Event {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
+func (x *WatchWorkspaceResponse) GetChange() *WorkspaceChange {
+	if x != nil {
+		if x, ok := x.Event.(*WatchWorkspaceResponse_Change); ok {
+			return x.Change
+		}
+	}
+	return nil
+}
+
+func (x *WatchWorkspaceResponse) GetHeartbeat() *emptypb.Empty {
+	if x != nil {
+		if x, ok := x.Event.(*WatchWorkspaceResponse_Heartbeat); ok {
+			return x.Heartbeat
+		}
+	}
+	return nil
+}
+
+type isWatchWorkspaceResponse_Event interface {
+	isWatchWorkspaceResponse_Event()
+}
+
+type WatchWorkspaceResponse_Change struct {
+	Change *WorkspaceChange `protobuf:"bytes,1,opt,name=change,proto3,oneof"`
+}
+
+type WatchWorkspaceResponse_Heartbeat struct {
+	// Nothing changed; the stream is alive.
+	Heartbeat *emptypb.Empty `protobuf:"bytes,2,opt,name=heartbeat,proto3,oneof"`
+}
+
+func (*WatchWorkspaceResponse_Change) isWatchWorkspaceResponse_Event() {}
+
+func (*WatchWorkspaceResponse_Heartbeat) isWatchWorkspaceResponse_Event() {}
+
 var File_workbench_v1_workspace_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_workspace_proto_rawDesc = "" +
 	"\n" +
-	"\x1cworkbench/v1/workspace.proto\x12\fworkbench.v1\x1a\x19workbench/v1/common.proto\"\x17\n" +
+	"\x1cworkbench/v1/workspace.proto\x12\fworkbench.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x19workbench/v1/common.proto\"\x17\n" +
 	"\x15ListWorkspacesRequest\"Q\n" +
 	"\x16ListWorkspacesResponse\x127\n" +
 	"\n" +
@@ -955,7 +1231,33 @@ const file_workbench_v1_workspace_proto_rawDesc = "" +
 	"\x11ListTablesRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\"E\n" +
 	"\x12ListTablesResponse\x12/\n" +
-	"\x06tables\x18\x01 \x03(\v2\x17.workbench.v1.TableInfoR\x06tables2\xc2\x06\n" +
+	"\x06tables\x18\x01 \x03(\v2\x17.workbench.v1.TableInfoR\x06tables\":\n" +
+	"\x15WatchWorkspaceRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\"\xbf\x01\n" +
+	"\x0fWorkspaceChange\x124\n" +
+	"\x06topics\x18\x01 \x03(\x0e2\x1c.workbench.v1.WorkspaceTopicR\x06topics\x12$\n" +
+	"\vnotebook_id\x18\x02 \x01(\x03H\x00R\n" +
+	"notebookId\x88\x01\x01\x12\x16\n" +
+	"\x06origin\x18\x03 \x01(\tR\x06origin\x12\x1c\n" +
+	"\acell_id\x18\x04 \x01(\x03H\x01R\x06cellId\x88\x01\x01B\x0e\n" +
+	"\f_notebook_idB\n" +
+	"\n" +
+	"\b_cell_id\"\x92\x01\n" +
+	"\x16WatchWorkspaceResponse\x127\n" +
+	"\x06change\x18\x01 \x01(\v2\x1d.workbench.v1.WorkspaceChangeH\x00R\x06change\x126\n" +
+	"\theartbeat\x18\x02 \x01(\v2\x16.google.protobuf.EmptyH\x00R\theartbeatB\a\n" +
+	"\x05event*\xb7\x02\n" +
+	"\x0eWorkspaceTopic\x12\x1f\n" +
+	"\x1bWORKSPACE_TOPIC_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13WORKSPACE_TOPIC_ALL\x10\x01\x12\x18\n" +
+	"\x14WORKSPACE_TOPIC_DATA\x10\x02\x12\x1b\n" +
+	"\x17WORKSPACE_TOPIC_CATALOG\x10\x03\x12\x1d\n" +
+	"\x19WORKSPACE_TOPIC_NOTEBOOKS\x10\x04\x12\x19\n" +
+	"\x15WORKSPACE_TOPIC_CUBES\x10\x05\x12\x1f\n" +
+	"\x1bWORKSPACE_TOPIC_CONNECTIONS\x10\x06\x12\x1d\n" +
+	"\x19WORKSPACE_TOPIC_WORKSPACE\x10\a\x12\x1d\n" +
+	"\x19WORKSPACE_TOPIC_ASSISTANT\x10\b\x12\x1b\n" +
+	"\x17WORKSPACE_TOPIC_RESULTS\x10\t2\xa6\a\n" +
 	"\x10WorkspaceService\x12`\n" +
 	"\x0eListWorkspaces\x12#.workbench.v1.ListWorkspacesRequest\x1a$.workbench.v1.ListWorkspacesResponse\"\x03\x90\x02\x01\x12^\n" +
 	"\x0fCreateWorkspace\x12$.workbench.v1.CreateWorkspaceRequest\x1a%.workbench.v1.CreateWorkspaceResponse\x12^\n" +
@@ -966,7 +1268,8 @@ const file_workbench_v1_workspace_proto_rawDesc = "" +
 	"\rSetMemberRole\x12\".workbench.v1.SetMemberRoleRequest\x1a#.workbench.v1.SetMemberRoleResponse\x12U\n" +
 	"\fRemoveMember\x12!.workbench.v1.RemoveMemberRequest\x1a\".workbench.v1.RemoveMemberResponse\x12T\n" +
 	"\n" +
-	"ListTables\x12\x1f.workbench.v1.ListTablesRequest\x1a .workbench.v1.ListTablesResponse\"\x03\x90\x02\x01B7Z5github.com/IEP/workbench/gen/workbench/v1;workbenchv1b\x06proto3"
+	"ListTables\x12\x1f.workbench.v1.ListTablesRequest\x1a .workbench.v1.ListTablesResponse\"\x03\x90\x02\x01\x12b\n" +
+	"\x0eWatchWorkspace\x12#.workbench.v1.WatchWorkspaceRequest\x1a$.workbench.v1.WatchWorkspaceResponse\"\x03\x90\x02\x010\x01B7Z5github.com/IEP/workbench/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_workspace_proto_rawDescOnce sync.Once
@@ -980,65 +1283,76 @@ func file_workbench_v1_workspace_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_workspace_proto_rawDescData
 }
 
-var file_workbench_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_workbench_v1_workspace_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_workbench_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_workbench_v1_workspace_proto_goTypes = []any{
-	(*ListWorkspacesRequest)(nil),   // 0: workbench.v1.ListWorkspacesRequest
-	(*ListWorkspacesResponse)(nil),  // 1: workbench.v1.ListWorkspacesResponse
-	(*CreateWorkspaceRequest)(nil),  // 2: workbench.v1.CreateWorkspaceRequest
-	(*CreateWorkspaceResponse)(nil), // 3: workbench.v1.CreateWorkspaceResponse
-	(*RenameWorkspaceRequest)(nil),  // 4: workbench.v1.RenameWorkspaceRequest
-	(*RenameWorkspaceResponse)(nil), // 5: workbench.v1.RenameWorkspaceResponse
-	(*DeleteWorkspaceRequest)(nil),  // 6: workbench.v1.DeleteWorkspaceRequest
-	(*DeleteWorkspaceResponse)(nil), // 7: workbench.v1.DeleteWorkspaceResponse
-	(*Member)(nil),                  // 8: workbench.v1.Member
-	(*ListMembersRequest)(nil),      // 9: workbench.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),     // 10: workbench.v1.ListMembersResponse
-	(*AddMemberRequest)(nil),        // 11: workbench.v1.AddMemberRequest
-	(*AddMemberResponse)(nil),       // 12: workbench.v1.AddMemberResponse
-	(*SetMemberRoleRequest)(nil),    // 13: workbench.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),   // 14: workbench.v1.SetMemberRoleResponse
-	(*RemoveMemberRequest)(nil),     // 15: workbench.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),    // 16: workbench.v1.RemoveMemberResponse
-	(*ListTablesRequest)(nil),       // 17: workbench.v1.ListTablesRequest
-	(*ListTablesResponse)(nil),      // 18: workbench.v1.ListTablesResponse
-	(*Workspace)(nil),               // 19: workbench.v1.Workspace
-	(Role)(0),                       // 20: workbench.v1.Role
-	(*TableInfo)(nil),               // 21: workbench.v1.TableInfo
+	(WorkspaceTopic)(0),             // 0: workbench.v1.WorkspaceTopic
+	(*ListWorkspacesRequest)(nil),   // 1: workbench.v1.ListWorkspacesRequest
+	(*ListWorkspacesResponse)(nil),  // 2: workbench.v1.ListWorkspacesResponse
+	(*CreateWorkspaceRequest)(nil),  // 3: workbench.v1.CreateWorkspaceRequest
+	(*CreateWorkspaceResponse)(nil), // 4: workbench.v1.CreateWorkspaceResponse
+	(*RenameWorkspaceRequest)(nil),  // 5: workbench.v1.RenameWorkspaceRequest
+	(*RenameWorkspaceResponse)(nil), // 6: workbench.v1.RenameWorkspaceResponse
+	(*DeleteWorkspaceRequest)(nil),  // 7: workbench.v1.DeleteWorkspaceRequest
+	(*DeleteWorkspaceResponse)(nil), // 8: workbench.v1.DeleteWorkspaceResponse
+	(*Member)(nil),                  // 9: workbench.v1.Member
+	(*ListMembersRequest)(nil),      // 10: workbench.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),     // 11: workbench.v1.ListMembersResponse
+	(*AddMemberRequest)(nil),        // 12: workbench.v1.AddMemberRequest
+	(*AddMemberResponse)(nil),       // 13: workbench.v1.AddMemberResponse
+	(*SetMemberRoleRequest)(nil),    // 14: workbench.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),   // 15: workbench.v1.SetMemberRoleResponse
+	(*RemoveMemberRequest)(nil),     // 16: workbench.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),    // 17: workbench.v1.RemoveMemberResponse
+	(*ListTablesRequest)(nil),       // 18: workbench.v1.ListTablesRequest
+	(*ListTablesResponse)(nil),      // 19: workbench.v1.ListTablesResponse
+	(*WatchWorkspaceRequest)(nil),   // 20: workbench.v1.WatchWorkspaceRequest
+	(*WorkspaceChange)(nil),         // 21: workbench.v1.WorkspaceChange
+	(*WatchWorkspaceResponse)(nil),  // 22: workbench.v1.WatchWorkspaceResponse
+	(*Workspace)(nil),               // 23: workbench.v1.Workspace
+	(Role)(0),                       // 24: workbench.v1.Role
+	(*TableInfo)(nil),               // 25: workbench.v1.TableInfo
+	(*emptypb.Empty)(nil),           // 26: google.protobuf.Empty
 }
 var file_workbench_v1_workspace_proto_depIdxs = []int32{
-	19, // 0: workbench.v1.ListWorkspacesResponse.workspaces:type_name -> workbench.v1.Workspace
-	19, // 1: workbench.v1.CreateWorkspaceResponse.workspace:type_name -> workbench.v1.Workspace
-	19, // 2: workbench.v1.RenameWorkspaceResponse.workspace:type_name -> workbench.v1.Workspace
-	20, // 3: workbench.v1.Member.role:type_name -> workbench.v1.Role
-	8,  // 4: workbench.v1.ListMembersResponse.members:type_name -> workbench.v1.Member
-	20, // 5: workbench.v1.AddMemberRequest.role:type_name -> workbench.v1.Role
-	8,  // 6: workbench.v1.AddMemberResponse.member:type_name -> workbench.v1.Member
-	20, // 7: workbench.v1.SetMemberRoleRequest.role:type_name -> workbench.v1.Role
-	8,  // 8: workbench.v1.SetMemberRoleResponse.member:type_name -> workbench.v1.Member
-	21, // 9: workbench.v1.ListTablesResponse.tables:type_name -> workbench.v1.TableInfo
-	0,  // 10: workbench.v1.WorkspaceService.ListWorkspaces:input_type -> workbench.v1.ListWorkspacesRequest
-	2,  // 11: workbench.v1.WorkspaceService.CreateWorkspace:input_type -> workbench.v1.CreateWorkspaceRequest
-	4,  // 12: workbench.v1.WorkspaceService.RenameWorkspace:input_type -> workbench.v1.RenameWorkspaceRequest
-	6,  // 13: workbench.v1.WorkspaceService.DeleteWorkspace:input_type -> workbench.v1.DeleteWorkspaceRequest
-	9,  // 14: workbench.v1.WorkspaceService.ListMembers:input_type -> workbench.v1.ListMembersRequest
-	11, // 15: workbench.v1.WorkspaceService.AddMember:input_type -> workbench.v1.AddMemberRequest
-	13, // 16: workbench.v1.WorkspaceService.SetMemberRole:input_type -> workbench.v1.SetMemberRoleRequest
-	15, // 17: workbench.v1.WorkspaceService.RemoveMember:input_type -> workbench.v1.RemoveMemberRequest
-	17, // 18: workbench.v1.WorkspaceService.ListTables:input_type -> workbench.v1.ListTablesRequest
-	1,  // 19: workbench.v1.WorkspaceService.ListWorkspaces:output_type -> workbench.v1.ListWorkspacesResponse
-	3,  // 20: workbench.v1.WorkspaceService.CreateWorkspace:output_type -> workbench.v1.CreateWorkspaceResponse
-	5,  // 21: workbench.v1.WorkspaceService.RenameWorkspace:output_type -> workbench.v1.RenameWorkspaceResponse
-	7,  // 22: workbench.v1.WorkspaceService.DeleteWorkspace:output_type -> workbench.v1.DeleteWorkspaceResponse
-	10, // 23: workbench.v1.WorkspaceService.ListMembers:output_type -> workbench.v1.ListMembersResponse
-	12, // 24: workbench.v1.WorkspaceService.AddMember:output_type -> workbench.v1.AddMemberResponse
-	14, // 25: workbench.v1.WorkspaceService.SetMemberRole:output_type -> workbench.v1.SetMemberRoleResponse
-	16, // 26: workbench.v1.WorkspaceService.RemoveMember:output_type -> workbench.v1.RemoveMemberResponse
-	18, // 27: workbench.v1.WorkspaceService.ListTables:output_type -> workbench.v1.ListTablesResponse
-	19, // [19:28] is the sub-list for method output_type
-	10, // [10:19] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	23, // 0: workbench.v1.ListWorkspacesResponse.workspaces:type_name -> workbench.v1.Workspace
+	23, // 1: workbench.v1.CreateWorkspaceResponse.workspace:type_name -> workbench.v1.Workspace
+	23, // 2: workbench.v1.RenameWorkspaceResponse.workspace:type_name -> workbench.v1.Workspace
+	24, // 3: workbench.v1.Member.role:type_name -> workbench.v1.Role
+	9,  // 4: workbench.v1.ListMembersResponse.members:type_name -> workbench.v1.Member
+	24, // 5: workbench.v1.AddMemberRequest.role:type_name -> workbench.v1.Role
+	9,  // 6: workbench.v1.AddMemberResponse.member:type_name -> workbench.v1.Member
+	24, // 7: workbench.v1.SetMemberRoleRequest.role:type_name -> workbench.v1.Role
+	9,  // 8: workbench.v1.SetMemberRoleResponse.member:type_name -> workbench.v1.Member
+	25, // 9: workbench.v1.ListTablesResponse.tables:type_name -> workbench.v1.TableInfo
+	0,  // 10: workbench.v1.WorkspaceChange.topics:type_name -> workbench.v1.WorkspaceTopic
+	21, // 11: workbench.v1.WatchWorkspaceResponse.change:type_name -> workbench.v1.WorkspaceChange
+	26, // 12: workbench.v1.WatchWorkspaceResponse.heartbeat:type_name -> google.protobuf.Empty
+	1,  // 13: workbench.v1.WorkspaceService.ListWorkspaces:input_type -> workbench.v1.ListWorkspacesRequest
+	3,  // 14: workbench.v1.WorkspaceService.CreateWorkspace:input_type -> workbench.v1.CreateWorkspaceRequest
+	5,  // 15: workbench.v1.WorkspaceService.RenameWorkspace:input_type -> workbench.v1.RenameWorkspaceRequest
+	7,  // 16: workbench.v1.WorkspaceService.DeleteWorkspace:input_type -> workbench.v1.DeleteWorkspaceRequest
+	10, // 17: workbench.v1.WorkspaceService.ListMembers:input_type -> workbench.v1.ListMembersRequest
+	12, // 18: workbench.v1.WorkspaceService.AddMember:input_type -> workbench.v1.AddMemberRequest
+	14, // 19: workbench.v1.WorkspaceService.SetMemberRole:input_type -> workbench.v1.SetMemberRoleRequest
+	16, // 20: workbench.v1.WorkspaceService.RemoveMember:input_type -> workbench.v1.RemoveMemberRequest
+	18, // 21: workbench.v1.WorkspaceService.ListTables:input_type -> workbench.v1.ListTablesRequest
+	20, // 22: workbench.v1.WorkspaceService.WatchWorkspace:input_type -> workbench.v1.WatchWorkspaceRequest
+	2,  // 23: workbench.v1.WorkspaceService.ListWorkspaces:output_type -> workbench.v1.ListWorkspacesResponse
+	4,  // 24: workbench.v1.WorkspaceService.CreateWorkspace:output_type -> workbench.v1.CreateWorkspaceResponse
+	6,  // 25: workbench.v1.WorkspaceService.RenameWorkspace:output_type -> workbench.v1.RenameWorkspaceResponse
+	8,  // 26: workbench.v1.WorkspaceService.DeleteWorkspace:output_type -> workbench.v1.DeleteWorkspaceResponse
+	11, // 27: workbench.v1.WorkspaceService.ListMembers:output_type -> workbench.v1.ListMembersResponse
+	13, // 28: workbench.v1.WorkspaceService.AddMember:output_type -> workbench.v1.AddMemberResponse
+	15, // 29: workbench.v1.WorkspaceService.SetMemberRole:output_type -> workbench.v1.SetMemberRoleResponse
+	17, // 30: workbench.v1.WorkspaceService.RemoveMember:output_type -> workbench.v1.RemoveMemberResponse
+	19, // 31: workbench.v1.WorkspaceService.ListTables:output_type -> workbench.v1.ListTablesResponse
+	22, // 32: workbench.v1.WorkspaceService.WatchWorkspace:output_type -> workbench.v1.WatchWorkspaceResponse
+	23, // [23:33] is the sub-list for method output_type
+	13, // [13:23] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_workspace_proto_init() }
@@ -1047,18 +1361,24 @@ func file_workbench_v1_workspace_proto_init() {
 		return
 	}
 	file_workbench_v1_common_proto_init()
+	file_workbench_v1_workspace_proto_msgTypes[20].OneofWrappers = []any{}
+	file_workbench_v1_workspace_proto_msgTypes[21].OneofWrappers = []any{
+		(*WatchWorkspaceResponse_Change)(nil),
+		(*WatchWorkspaceResponse_Heartbeat)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_workspace_proto_rawDesc), len(file_workbench_v1_workspace_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   19,
+			NumEnums:      1,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_workbench_v1_workspace_proto_goTypes,
 		DependencyIndexes: file_workbench_v1_workspace_proto_depIdxs,
+		EnumInfos:         file_workbench_v1_workspace_proto_enumTypes,
 		MessageInfos:      file_workbench_v1_workspace_proto_msgTypes,
 	}.Build()
 	File_workbench_v1_workspace_proto = out.File

@@ -242,7 +242,7 @@ func (a *app) cellRunCmd() *cobra.Command {
 				return err
 			}
 			req.WorkspaceId = ws
-			return a.runQuery(ctx, cmd, req, limit)
+			return a.runQueryShowing(ctx, cmd, req, uiCellRows, limit)
 		}),
 	}
 	cmd.Flags().Int64VarP(&limit, "limit", "n", defaultLimit, "rows to return (at most 500 unless --json)")

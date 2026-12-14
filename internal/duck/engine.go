@@ -29,6 +29,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	duckdb "github.com/duckdb/duckdb-go/v2"
@@ -59,6 +60,9 @@ type Engine struct {
 
 	versionMu sync.Mutex
 	versions  map[int64]string // data versions read or made so far (DataVersion)
+
+	// Told after a session that may have changed a workspace's data ends (OnDataChange).
+	onChange atomic.Pointer[func(workspaceID int64)]
 
 	stop chan struct{}
 	done chan struct{}

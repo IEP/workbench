@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/guregu/null/v6"
 
@@ -52,7 +53,13 @@ type Refresher struct {
 	busy    map[int64]bool
 	// Every scheduled run, for Wait.
 	wg sync.WaitGroup
+	// Told after each scheduled run, its outcome recorded (OnScheduledRun).
+	onRun atomic.Pointer[func(workspaceID int64)]
 }
+
+// OnScheduledRun has fn called after each scheduled refresh, once its outcome is recorded. fn must not
+// block.
+func (r *Refresher) OnScheduledRun(fn func(workspaceID int64)) { r.onRun.Store(&fn) }
 
 // NewRefresher returns a Refresher. Nothing runs on a schedule until something sweeps it.
 func NewRefresher(analyses *analysis.Service, analysisRepo domain.AnalysisRepo, sources domain.DataSourceRepo, users domain.UserRepo,

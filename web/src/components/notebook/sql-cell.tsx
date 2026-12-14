@@ -19,12 +19,13 @@ import { ExportMenu } from '@/components/export-menu'
 import { warnIfLarge } from '@/lib/cost-guard'
 import { CellShell } from './cell-shell'
 import { cellLabel, useNotebook } from './context'
-import { useCellSave } from './use-cell-save'
+import { useCellSave, useServerCell } from './use-cell-save'
 
 export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
   const { wsId, notebookId, tables, cells, canEdit, params } = useNotebook()
   const [sql, setSql] = useState(cell.content)
-  const { save } = useCellSave(wsId, notebookId, cell.id)
+  const { save, sync } = useCellSave(wsId, notebookId, cell.id)
+  useServerCell(cell, sync, (c) => setSql(c.content))
   const key = cellKey(cell.id)
   const result = useQueryResult(key)
   const running = result.status === 'running'

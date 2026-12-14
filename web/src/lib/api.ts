@@ -461,7 +461,22 @@ function must<T>(v: T | undefined, what: string): T {
 
 // ---- clients --------------------------------------------------------------
 
-const transport = createConnectTransport({ baseUrl: window.location.origin })
+/**
+ * This page's id, sent with every request: the changes it makes come back on its workspace watch
+ * stream with it as their origin, so it can skip them (it already shows them). Not a secret.
+ */
+export const clientId: string =
+  typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID() // secure contexts only (https, localhost)
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+
+const transport = createConnectTransport({
+  baseUrl: window.location.origin,
+  interceptors: [(next) => (req) => {
+    req.header.set('Workbench-Client', clientId)
+    return next(req)
+  }],
+})
 const client = <S extends DescService>(s: S): Client<S> => createClient(s, transport)
 const rpc = {
   auth: client(authPb.AuthService),
@@ -1010,6 +1025,38 @@ export async function* queryEvents(
   for await (const m of stream(messages)) {
     const e = toQueryEvent(m.event)
     if (e) yield e
+  }
+}
+
+export type WorkspaceTopic = 'all' | 'data' | 'catalog' | 'notebooks' | 'cubes' | 'connections' | 'workspace' | 'assistant' | 'results'
+/** What the workspace watch stream says: alive, or something changed (never the data itself). */
+export type WorkspaceEvent =
+  | { kind: 'heartbeat' }
+  | { kind: 'change'; topics: WorkspaceTopic[]; notebookId: number | null; cellId: number | null; origin: string }
+
+const TOPICS: Record<workspacePb.WorkspaceTopic, WorkspaceTopic> = {
+  [workspacePb.WorkspaceTopic.UNSPECIFIED]: 'all',
+  [workspacePb.WorkspaceTopic.ALL]: 'all',
+  [workspacePb.WorkspaceTopic.DATA]: 'data',
+  [workspacePb.WorkspaceTopic.CATALOG]: 'catalog',
+  [workspacePb.WorkspaceTopic.NOTEBOOKS]: 'notebooks',
+  [workspacePb.WorkspaceTopic.CUBES]: 'cubes',
+  [workspacePb.WorkspaceTopic.CONNECTIONS]: 'connections',
+  [workspacePb.WorkspaceTopic.WORKSPACE]: 'workspace',
+  [workspacePb.WorkspaceTopic.ASSISTANT]: 'assistant',
+  [workspacePb.WorkspaceTopic.RESULTS]: 'results',
+}
+
+/** Streams what changes in the workspace until `signal` aborts or the server ends it. */
+export async function* watchWorkspace(wsId: number, signal: AbortSignal): AsyncGenerator<WorkspaceEvent> {
+  // No timeout: the stream is meant to stay open; heartbeats show it's alive.
+  const messages = rpc.workspace.watchWorkspace({ workspaceId: big(wsId) }, { signal, timeoutMs: 0 })
+  for await (const m of stream(messages)) {
+    if (m.event.case === 'heartbeat') yield { kind: 'heartbeat' }
+    else if (m.event.case === 'change') {
+      const c = m.event.value
+      yield { kind: 'change', topics: c.topics.map((t) => TOPICS[t] ?? 'all'), notebookId: optNum(c.notebookId), cellId: optNum(c.cellId), origin: c.origin }
+    }
   }
 }
 

@@ -105,6 +105,9 @@ func (e *Engine) Session(ctx context.Context, workspaceID int64, access Access, 
 	defer func() {
 		if wrote {
 			e.bumpVersion(workspaceID)
+			if fn := e.onChange.Load(); fn != nil {
+				(*fn)(workspaceID)
+			}
 		}
 	}()
 	firstWrite := func() {

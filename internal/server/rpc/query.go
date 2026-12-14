@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/IEP/workbench/gen/workbench/v1"
 	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
+	"github.com/IEP/workbench/internal/live"
 	"github.com/IEP/workbench/internal/query"
 )
 
@@ -18,14 +19,15 @@ import (
 type QueryHandler struct {
 	access  *Access
 	queries *query.Service
+	hub     *live.Hub
 }
 
 var _ workbenchv1connect.QueryServiceHandler = (*QueryHandler)(nil)
 
 // NewQueryHandler returns the handler: any workspace member (viewer or above) may run, export,
 // estimate and cancel queries.
-func NewQueryHandler(access *Access, queries *query.Service) *QueryHandler {
-	return &QueryHandler{access: access, queries: queries}
+func NewQueryHandler(access *Access, queries *query.Service, hub *live.Hub) *QueryHandler {
+	return &QueryHandler{access: access, queries: queries, hub: hub}
 }
 
 func (h *QueryHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -70,6 +72,13 @@ func (h *QueryHandler) RunQuery(ctx context.Context, req *connect.Request[v1.Run
 	}
 	if out.Failed {
 		return stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Error{Error: &v1.StreamError{Message: out.Error, Code: out.Code}}})
+	}
+	if m.CellId != nil && !m.CachedOnly {
+		// The cell's result is kept: pages showing the cell can fetch it (writes are published as data).
+		h.hub.Publish(live.Change{
+			WorkspaceID: m.WorkspaceId, Topics: []live.Topic{live.Results}, CellID: *m.CellId,
+			Origin: cleanOrigin(req.Header().Get(ClientHeader)),
+		})
 	}
 	done := &v1.ResultDone{Rows: out.Rows, Truncated: out.Truncated}
 	if out.CachedAt.Valid {

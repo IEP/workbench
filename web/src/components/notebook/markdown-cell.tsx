@@ -7,14 +7,15 @@ import { Button } from '@/components/ui/button'
 import { PencilIcon } from 'lucide-react'
 import { CellShell } from './cell-shell'
 import { useNotebook } from './context'
-import { useCellSave } from './use-cell-save'
+import { useCellSave, useServerCell } from './use-cell-save'
 
 /** Notes: rendered markdown; click to edit, Escape or blur to finish. */
 export function MarkdownCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
   const { wsId, notebookId, canEdit } = useNotebook()
   const [text, setText] = useState(cell.content)
   const [editing, setEditing] = useState(!cell.content && canEdit)
-  const { save, flush } = useCellSave(wsId, notebookId, cell.id)
+  const { save, flush, sync } = useCellSave(wsId, notebookId, cell.id)
+  useServerCell(cell, sync, (c) => setText(c.content))
   const ref = useRef<HTMLTextAreaElement>(null)
 
   useEffect(() => {

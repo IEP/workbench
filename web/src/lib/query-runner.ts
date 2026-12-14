@@ -60,7 +60,7 @@ export async function runQuery(
   wsId: number,
   key: string,
   sql: string,
-  opts: { limit?: number; cellId?: number; params?: Record<string, string>; cachedOnly?: boolean } = {},
+  opts: { limit?: number; cellId?: number; params?: Record<string, string>; cachedOnly?: boolean; keepOnMiss?: boolean } = {},
 ) {
   await cancelQuery(wsId, key, false)
   const controller = new AbortController()
@@ -108,8 +108,8 @@ export async function runQuery(
     if (controller.signal.aborted) {
       update({ ...getResult(key), rows, status: 'cancelled', elapsedMs: performance.now() - startedAt })
     } else if (opts.cachedOnly) {
-      // Nothing kept (or no longer valid): the cell just hasn't run.
-      update({ ...EMPTY, queryId })
+      // Nothing kept (or no longer valid): the cell just hasn't run, or (keepOnMiss) shows what it showed.
+      if (!opts.keepOnMiss) update({ ...EMPTY, queryId })
     } else {
       update({ ...state, rows, status: 'error', error: (e as Error).message, elapsedMs: performance.now() - startedAt })
     }

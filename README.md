@@ -102,7 +102,9 @@ Dependency injection is [fx](https://uber-go.github.io/fx/): each package wires 
 Connect RPC (Connect, gRPC and gRPC-Web protocols) under `/workbench.v1.<Service>/<Method>`; the services and messages are
 documented in [`proto/workbench/v1`](proto/workbench/v1). Errors carry a Connect code and a message; DuckDB's error
 class (`Parser`, `Binder`, `Catalog`, `Conversion`, …), when there is one, is in the `Workbench-Error-Code` header. Query results and exports stream as server-streaming
-RPCs (`QueryService.RunQuery`, `ExportQuery`). Two endpoints are plain HTTP because browsers can't do them over Connect:
+RPCs (`QueryService.RunQuery`, `ExportQuery`). `WorkspaceService.WatchWorkspace` streams what kind of thing changed in a workspace
+(notebooks, data, catalog, cubes, …), whoever changed it, so the UI refetches what it shows; requests may name their
+client in a `Workbench-Client` header, which comes back as the change's origin. Two endpoints are plain HTTP because browsers can't do them over Connect:
 
 - `POST /api/workspaces/{ws}/uploads`: multipart file upload (field `file`, up to `imports.max_upload_bytes`), answering
   with an `ImportPreview` in JSON, or `{"error", "code"}` with an HTTP status.

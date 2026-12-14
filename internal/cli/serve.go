@@ -17,6 +17,7 @@ import (
 	"github.com/IEP/workbench/internal/cube"
 	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/ingest"
+	"github.com/IEP/workbench/internal/live"
 	"github.com/IEP/workbench/internal/notebook"
 	"github.com/IEP/workbench/internal/query"
 	"github.com/IEP/workbench/internal/refresh"
@@ -87,6 +88,7 @@ func Modules(configFile string, useHome bool) fx.Option {
 		config.Module(configFile, useHome),
 		store.Module,
 		duck.Module,
+		live.Module,
 		workspace.Module,
 		auth.Module,
 		query.Module,
