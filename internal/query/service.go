@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guregu/null/v6"
+
 	"github.com/IEP/workbench/internal/apperr"
 	"github.com/IEP/workbench/internal/config"
 	"github.com/IEP/workbench/internal/domain/entities"
@@ -34,13 +36,15 @@ type Service struct {
 	engine *duck.Engine
 	cfg    config.Query
 
+	cache resultCache
+
 	mu      sync.Mutex
 	running map[string]context.CancelFunc
 }
 
 // NewService is the query service with cfg's limits.
 func NewService(engine *duck.Engine, cfg *config.Config) *Service {
-	return &Service{engine: engine, cfg: cfg.Query, running: map[string]context.CancelFunc{}}
+	return &Service{engine: engine, cfg: cfg.Query, cache: resultCache{dir: engine.Dir}, running: map[string]context.CancelFunc{}}
 }
 
 // Run is one query to stream.
@@ -53,6 +57,11 @@ type Run struct {
 	// Where it comes from, for logs ("cell=12").
 	Origin string
 	Params map[string]string
+	// Keep the complete result of a query, for CachedOnly runs of the same SQL, values and limit.
+	Store bool
+	// Run nothing: stream the kept result of the same SQL, values and limit if the workspace's data
+	// hasn't changed since; apperr.NotFound if there is none.
+	CachedOnly bool
 }
 
 // ResultSink receives a streamed result: the header with the server-side query id (to cancel with),
@@ -71,6 +80,8 @@ type Outcome struct {
 	Failed bool
 	Error  string
 	Code   string
+	// Set when the result was kept from an earlier run (Run.CachedOnly): when that run started.
+	CachedAt null.Time
 }
 
 // Stream runs a statement into sink, then returns how it ended. A query's rows stream as DuckDB
@@ -91,13 +102,30 @@ func (s *Service) Stream(ctx context.Context, access entities.WorkspaceAccess, r
 		maxRows = run.Limit
 	}
 	queryID := namespacedID(access, run.QueryID)
+	key := cacheKey(run.SQL, run.Params, maxRows)
+	if run.CachedOnly {
+		version, err := s.engine.DataVersion(access.WorkspaceID())
+		if err != nil {
+			return Outcome{}, err
+		}
+		return s.cache.replay(ctx, access.WorkspaceID(), key, version, queryID, sink)
+	}
 	ctx, done := s.track(ctx, queryID, time.Duration(s.cfg.MaxExecutionTimeSeconds)*time.Second)
 	defer done()
 
+	// The version from before the run: if the data changes while it runs, the entry is already stale.
+	var rec *recorder
+	if run.Store {
+		if version, err := s.engine.DataVersion(access.WorkspaceID()); err == nil {
+			rec = s.cache.record(access.WorkspaceID(), key, version, sink)
+			defer rec.discard()
+		}
+	}
+	isQuery := false
 	var out Outcome
 	err := s.engine.Session(ctx, access.WorkspaceID(), workspace.SQLAccess(access), func(ctx context.Context, ses *duck.Session) error {
-		isQuery, err := ses.IsQuery(sqlText)
-		if err != nil {
+		var err error
+		if isQuery, err = ses.IsQuery(sqlText); err != nil {
 			return err
 		}
 		if !isQuery {
@@ -105,6 +133,9 @@ func (s *Service) Stream(ctx context.Context, access entities.WorkspaceAccess, r
 				return err
 			}
 			return sink.Header(queryID, []string{}, []string{})
+		}
+		if rec != nil {
+			sink = rec
 		}
 		cols, err := describe(ctx, ses, sqlText, run.Params)
 		if err != nil {
@@ -120,6 +151,10 @@ func (s *Service) Stream(ctx context.Context, access entities.WorkspaceAccess, r
 		out, err = streamRows(ctx, ses, jsonRows(sqlText, cols, maxRows+1), run.Params, maxRows, sink)
 		return err
 	})
+	// Only a whole result is kept: not a failed, stopped or cancelled one, nor a statement's effect.
+	if rec != nil && isQuery && err == nil && ctx.Err() == nil {
+		rec.commit(out)
+	}
 	return out, err
 }
 

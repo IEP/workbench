@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/IEP/workbench/gen/workbench/v1"
 	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
@@ -62,6 +63,7 @@ func (h *QueryHandler) RunQuery(ctx context.Context, req *connect.Request[v1.Run
 	}
 	out, err := h.queries.Stream(ctx, a, query.Run{
 		SQL: m.Sql, Limit: m.GetLimit(), QueryID: m.GetQueryId(), Origin: origin, Params: m.Params,
+		Store: m.CellId != nil, CachedOnly: m.CachedOnly,
 	}, streamSink{stream: stream})
 	if err != nil {
 		return err
@@ -69,7 +71,11 @@ func (h *QueryHandler) RunQuery(ctx context.Context, req *connect.Request[v1.Run
 	if out.Failed {
 		return stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Error{Error: &v1.StreamError{Message: out.Error, Code: out.Code}}})
 	}
-	return stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Done{Done: &v1.ResultDone{Rows: out.Rows, Truncated: out.Truncated}}})
+	done := &v1.ResultDone{Rows: out.Rows, Truncated: out.Truncated}
+	if out.CachedAt.Valid {
+		done.CachedAt = timestamppb.New(out.CachedAt.Time)
+	}
+	return stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Done{Done: done}})
 }
 
 func (h *QueryHandler) ExportQuery(ctx context.Context, req *connect.Request[v1.ExportQueryRequest], stream *connect.ServerStream[v1.ExportQueryResponse]) error {

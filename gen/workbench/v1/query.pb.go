@@ -9,6 +9,7 @@ package workbenchv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -29,11 +30,15 @@ type RunQueryRequest struct {
 	Limit *int64 `protobuf:"varint,3,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	// Client-chosen id ([A-Za-z0-9-], up to 64) to cancel with.
 	QueryId *string `protobuf:"bytes,4,opt,name=query_id,json=queryId,proto3,oneof" json:"query_id,omitempty"`
-	// The notebook cell the SQL comes from, for the server's logs.
+	// The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs.
 	CellId *int64 `protobuf:"varint,5,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
 	// Values for {name:Type} placeholders (Type a DuckDB type: {region:VARCHAR}, {since:DATE}), by name.
 	// Each is cast to its type.
-	Params        map[string]string `protobuf:"bytes,6,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Params map[string]string `protobuf:"bytes,6,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Runs nothing: streams the result kept from a notebook cell's run of the same SQL, parameter values
+	// and limit, if the workspace's data hasn't changed since (any import, refresh, analysis change or
+	// data-changing statement counts). NOT_FOUND when there is none.
+	CachedOnly    bool `protobuf:"varint,7,opt,name=cached_only,json=cachedOnly,proto3" json:"cached_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -108,6 +113,13 @@ func (x *RunQueryRequest) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *RunQueryRequest) GetCachedOnly() bool {
+	if x != nil {
+		return x.CachedOnly
+	}
+	return false
 }
 
 type RunQueryResponse struct {
@@ -339,7 +351,9 @@ type ResultDone struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Rows  int64                  `protobuf:"varint,1,opt,name=rows,proto3" json:"rows,omitempty"`
 	// More rows existed than the limit allowed.
-	Truncated     bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	Truncated bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	// Set when the result was kept from an earlier run (cached_only): when that run started.
+	CachedAt      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=cached_at,json=cachedAt,proto3" json:"cached_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -386,6 +400,13 @@ func (x *ResultDone) GetTruncated() bool {
 		return x.Truncated
 	}
 	return false
+}
+
+func (x *ResultDone) GetCachedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CachedAt
+	}
+	return nil
 }
 
 type ExportQueryRequest struct {
@@ -901,14 +922,16 @@ var File_workbench_v1_query_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_query_proto_rawDesc = "" +
 	"\n" +
-	"\x18workbench/v1/query.proto\x12\fworkbench.v1\x1a\x19workbench/v1/common.proto\"\xc0\x02\n" +
+	"\x18workbench/v1/query.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xe1\x02\n" +
 	"\x0fRunQueryRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x19\n" +
 	"\x05limit\x18\x03 \x01(\x03H\x00R\x05limit\x88\x01\x01\x12\x1e\n" +
 	"\bquery_id\x18\x04 \x01(\tH\x01R\aqueryId\x88\x01\x01\x12\x1c\n" +
 	"\acell_id\x18\x05 \x01(\x03H\x02R\x06cellId\x88\x01\x01\x12A\n" +
-	"\x06params\x18\x06 \x03(\v2).workbench.v1.RunQueryRequest.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\x06 \x03(\v2).workbench.v1.RunQueryRequest.ParamsEntryR\x06params\x12\x1f\n" +
+	"\vcached_only\x18\a \x01(\bR\n" +
+	"cachedOnly\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\b\n" +
@@ -927,11 +950,12 @@ const file_workbench_v1_query_proto_rawDesc = "" +
 	"\acolumns\x18\x02 \x03(\tR\acolumns\x12\x14\n" +
 	"\x05types\x18\x03 \x03(\tR\x05types\"'\n" +
 	"\bRowBatch\x12\x1b\n" +
-	"\tjson_rows\x18\x01 \x03(\tR\bjsonRows\">\n" +
+	"\tjson_rows\x18\x01 \x03(\tR\bjsonRows\"w\n" +
 	"\n" +
 	"ResultDone\x12\x12\n" +
 	"\x04rows\x18\x01 \x01(\x03R\x04rows\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xbd\x02\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x127\n" +
+	"\tcached_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bcachedAt\"\xbd\x02\n" +
 	"\x12ExportQueryRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x16\n" +
@@ -1010,6 +1034,7 @@ var file_workbench_v1_query_proto_goTypes = []any{
 	nil,                           // 14: workbench.v1.ExportQueryRequest.ParamsEntry
 	nil,                           // 15: workbench.v1.EstimateQueryRequest.ParamsEntry
 	(*StreamError)(nil),           // 16: workbench.v1.StreamError
+	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
 }
 var file_workbench_v1_query_proto_depIdxs = []int32{
 	13, // 0: workbench.v1.RunQueryRequest.params:type_name -> workbench.v1.RunQueryRequest.ParamsEntry
@@ -1017,23 +1042,24 @@ var file_workbench_v1_query_proto_depIdxs = []int32{
 	3,  // 2: workbench.v1.RunQueryResponse.rows:type_name -> workbench.v1.RowBatch
 	4,  // 3: workbench.v1.RunQueryResponse.done:type_name -> workbench.v1.ResultDone
 	16, // 4: workbench.v1.RunQueryResponse.error:type_name -> workbench.v1.StreamError
-	14, // 5: workbench.v1.ExportQueryRequest.params:type_name -> workbench.v1.ExportQueryRequest.ParamsEntry
-	7,  // 6: workbench.v1.ExportQueryResponse.header:type_name -> workbench.v1.ExportHeader
-	15, // 7: workbench.v1.EstimateQueryRequest.params:type_name -> workbench.v1.EstimateQueryRequest.ParamsEntry
-	9,  // 8: workbench.v1.EstimateQueryResponse.tables:type_name -> workbench.v1.TableEstimate
-	0,  // 9: workbench.v1.QueryService.RunQuery:input_type -> workbench.v1.RunQueryRequest
-	5,  // 10: workbench.v1.QueryService.ExportQuery:input_type -> workbench.v1.ExportQueryRequest
-	8,  // 11: workbench.v1.QueryService.EstimateQuery:input_type -> workbench.v1.EstimateQueryRequest
-	11, // 12: workbench.v1.QueryService.CancelQuery:input_type -> workbench.v1.CancelQueryRequest
-	1,  // 13: workbench.v1.QueryService.RunQuery:output_type -> workbench.v1.RunQueryResponse
-	6,  // 14: workbench.v1.QueryService.ExportQuery:output_type -> workbench.v1.ExportQueryResponse
-	10, // 15: workbench.v1.QueryService.EstimateQuery:output_type -> workbench.v1.EstimateQueryResponse
-	12, // 16: workbench.v1.QueryService.CancelQuery:output_type -> workbench.v1.CancelQueryResponse
-	13, // [13:17] is the sub-list for method output_type
-	9,  // [9:13] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	17, // 5: workbench.v1.ResultDone.cached_at:type_name -> google.protobuf.Timestamp
+	14, // 6: workbench.v1.ExportQueryRequest.params:type_name -> workbench.v1.ExportQueryRequest.ParamsEntry
+	7,  // 7: workbench.v1.ExportQueryResponse.header:type_name -> workbench.v1.ExportHeader
+	15, // 8: workbench.v1.EstimateQueryRequest.params:type_name -> workbench.v1.EstimateQueryRequest.ParamsEntry
+	9,  // 9: workbench.v1.EstimateQueryResponse.tables:type_name -> workbench.v1.TableEstimate
+	0,  // 10: workbench.v1.QueryService.RunQuery:input_type -> workbench.v1.RunQueryRequest
+	5,  // 11: workbench.v1.QueryService.ExportQuery:input_type -> workbench.v1.ExportQueryRequest
+	8,  // 12: workbench.v1.QueryService.EstimateQuery:input_type -> workbench.v1.EstimateQueryRequest
+	11, // 13: workbench.v1.QueryService.CancelQuery:input_type -> workbench.v1.CancelQueryRequest
+	1,  // 14: workbench.v1.QueryService.RunQuery:output_type -> workbench.v1.RunQueryResponse
+	6,  // 15: workbench.v1.QueryService.ExportQuery:output_type -> workbench.v1.ExportQueryResponse
+	10, // 16: workbench.v1.QueryService.EstimateQuery:output_type -> workbench.v1.EstimateQueryResponse
+	12, // 17: workbench.v1.QueryService.CancelQuery:output_type -> workbench.v1.CancelQueryResponse
+	14, // [14:18] is the sub-list for method output_type
+	10, // [10:14] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_query_proto_init() }

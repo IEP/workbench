@@ -17,6 +17,8 @@ export type QueryResult = {
   elapsedMs?: number
   queryId?: string
   sql?: string
+  /** Shown from the server's cache instead of run: when the run that produced it started (ms since the epoch). */
+  cachedAt?: number
 }
 
 const EMPTY: QueryResult = { status: 'idle', columns: [], types: [], rows: [], truncated: false }
@@ -49,8 +51,17 @@ export function useQueryResult(key: string | undefined): QueryResult {
 
 export const cellKey = (cellId: number) => `cell:${cellId}`
 
-/** Runs SQL and streams rows into the store under `key`. Re-running a key cancels the previous run. */
-export async function runQuery(wsId: number, key: string, sql: string, opts: { limit?: number; cellId?: number; params?: Record<string, string> } = {}) {
+/**
+ * Runs SQL and streams rows into the store under `key`. Re-running a key cancels the previous run.
+ * `cachedOnly` runs nothing: it shows the result the server kept from the last run of the same SQL and
+ * values, if the data hasn't changed since, and otherwise leaves the key idle.
+ */
+export async function runQuery(
+  wsId: number,
+  key: string,
+  sql: string,
+  opts: { limit?: number; cellId?: number; params?: Record<string, string>; cachedOnly?: boolean } = {},
+) {
   await cancelQuery(wsId, key, false)
   const controller = new AbortController()
   controllers.set(key, controller)
@@ -62,7 +73,8 @@ export async function runQuery(wsId: number, key: string, sql: string, opts: { l
     if (!current || current.queryId === queryId) set(key, v)
   }
   let state: QueryResult = { ...EMPTY, status: 'running', startedAt, queryId, sql }
-  set(key, state)
+  // A lookup of a kept result shows no spinner: what's shown stays until the result (or the miss) arrives.
+  set(key, opts.cachedOnly ? { ...getResult(key), queryId } : state)
 
   // Rows arrive faster than React should re-render; publish at most every 80ms.
   let rows: unknown[][] = []
@@ -76,12 +88,16 @@ export async function runQuery(wsId: number, key: string, sql: string, opts: { l
   }
 
   try {
-    const events = queryEvents(wsId, { sql, limit: opts.limit ?? 10_000, queryId, cellId: opts.cellId, params: opts.params }, controller.signal)
+    const events = queryEvents(
+      wsId,
+      { sql, limit: opts.limit ?? 10_000, queryId, cellId: opts.cellId, params: opts.params, cachedOnly: opts.cachedOnly },
+      controller.signal,
+    )
     for await (const e of events) {
       switch (e.type) {
         case 'header': state = { ...state, columns: e.columns, types: e.types }; break
         case 'rows': for (const r of e.rows) rows.push(r); break
-        case 'done': state = { ...state, truncated: e.truncated }; break
+        case 'done': state = { ...state, truncated: e.truncated, cachedAt: e.cachedAt }; break
         case 'error': throw new Error(e.message)
       }
       publish()
@@ -91,6 +107,9 @@ export async function runQuery(wsId: number, key: string, sql: string, opts: { l
   } catch (e) {
     if (controller.signal.aborted) {
       update({ ...getResult(key), rows, status: 'cancelled', elapsedMs: performance.now() - startedAt })
+    } else if (opts.cachedOnly) {
+      // Nothing kept (or no longer valid): the cell just hasn't run.
+      update({ ...EMPTY, queryId })
     } else {
       update({ ...state, rows, status: 'error', error: (e as Error).message, elapsedMs: performance.now() - startedAt })
     }

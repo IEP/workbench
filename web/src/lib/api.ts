@@ -283,7 +283,8 @@ export type QueryEstimate = { known: boolean; rows: number; large: boolean; tabl
 export type QueryEvent =
   | { type: 'header'; columns: string[]; types: string[] }
   | { type: 'rows'; rows: unknown[][] }
-  | { type: 'done'; rows: number; truncated: boolean }
+  /** `cachedAt`: the result was kept from an earlier run, started then (ms since the epoch). */
+  | { type: 'done'; rows: number; truncated: boolean; cachedAt?: number }
   | { type: 'error'; message: string; code: string }
 
 export type ExportFormat = 'csv' | 'tsv' | 'jsonl' | 'parquet'
@@ -887,7 +888,7 @@ function toQueryEvent(e: queryPb.RunQueryResponse['event']): QueryEvent | null {
   switch (e.case) {
     case 'header': return { type: 'header', columns: e.value.columns, types: e.value.types }
     case 'rows': return { type: 'rows', rows: e.value.jsonRows.map((r) => JSON.parse(r) as unknown[]) }
-    case 'done': return { type: 'done', rows: num(e.value.rows), truncated: e.value.truncated }
+    case 'done': return { type: 'done', rows: num(e.value.rows), truncated: e.value.truncated, cachedAt: e.value.cachedAt && timestampDate(e.value.cachedAt).getTime() }
     case 'error': return { type: 'error', message: e.value.message, code: e.value.code }
     case undefined: return null
     default: return e satisfies never
@@ -969,14 +970,21 @@ const toEstimate = (e: queryPb.EstimateQueryResponse): QueryEstimate => ({
 
 // ---- streams and plain HTTP -------------------------------------------------
 
-/** Runs SQL and yields its result as it streams in. Aborting `signal` stops the query. */
+/**
+ * Runs SQL and yields its result as it streams in. Aborting `signal` stops the query. A cell's run
+ * (`cellId`) is kept by the server; `cachedOnly` runs nothing and yields that kept result, if the data
+ * hasn't changed since, or fails with status 404.
+ */
 export async function* queryEvents(
   wsId: number,
-  req: { sql: string; limit: number; queryId: string; cellId?: number; params?: Record<string, string> },
+  req: { sql: string; limit: number; queryId: string; cellId?: number; params?: Record<string, string>; cachedOnly?: boolean },
   signal: AbortSignal,
 ): AsyncGenerator<QueryEvent> {
   const messages = rpc.query.runQuery(
-    { workspaceId: big(wsId), sql: req.sql, limit: big(req.limit), queryId: req.queryId, cellId: optBig(req.cellId), params: req.params ?? {} },
+    {
+      workspaceId: big(wsId), sql: req.sql, limit: big(req.limit), queryId: req.queryId, cellId: optBig(req.cellId),
+      params: req.params ?? {}, cachedOnly: req.cachedOnly ?? false,
+    },
     { signal },
   )
   for await (const m of stream(messages)) {

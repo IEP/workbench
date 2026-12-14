@@ -57,6 +57,9 @@ type Engine struct {
 	removed map[int64]bool
 	closed  bool
 
+	versionMu sync.Mutex
+	versions  map[int64]string // data versions read or made so far (DataVersion)
+
 	stop chan struct{}
 	done chan struct{}
 }
@@ -82,6 +85,7 @@ func New(cfg *config.Config, log *slog.Logger) *Engine {
 		extPaths: map[string]string{},
 		open:     map[int64]*instance{},
 		removed:  map[int64]bool{},
+		versions: map[int64]string{},
 		stop:     make(chan struct{}),
 		done:     make(chan struct{}),
 	}
@@ -228,6 +232,9 @@ func (e *Engine) Remove(workspaceID int64) error {
 	delete(e.open, workspaceID)
 	e.removed[workspaceID] = true
 	e.mu.Unlock()
+	e.versionMu.Lock()
+	delete(e.versions, workspaceID)
+	e.versionMu.Unlock()
 	var err error
 	if inst != nil {
 		err = inst.close()
