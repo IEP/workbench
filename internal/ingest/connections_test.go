@@ -141,6 +141,24 @@ func TestS3ImportAndRefresh(t *testing.T) {
 	if err != nil || ds.RowCount.Int64 != 3 {
 		t.Fatal(ds, err)
 	}
+
+	// A schema is replayed too: a value that doesn't fit fails the refresh.
+	body = "id,amount\n1,1.5\n2,2.5\n"
+	p, err = e.imports.CreateRemote(e.ctx, e.access, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err = e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "typed_sales", Options: null.ValueFrom(Options{Schema: null.StringFrom("id string, amount decimal(6,2)")})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := e.rows(t, "SELECT typeof(id), typeof(amount) FROM typed_sales LIMIT 1"); got != "VARCHAR\tDECIMAL(6,2)" {
+		t.Fatalf("got %q", got)
+	}
+	body += "3,oops\n"
+	if _, err := e.imports.RefreshSource(e.ctx, e.access, r.Source.ID); err == nil || !strings.Contains(err.Error(), "Column 'amount': the value 'oops'") {
+		t.Fatalf("got %v", err)
+	}
 	if left := e.staged(t); len(left) != 0 {
 		t.Fatalf("staged files kept: %v", left)
 	}

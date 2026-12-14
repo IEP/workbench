@@ -74,13 +74,14 @@ func TestText(t *testing.T) {
 }
 
 func TestPlanColumns(t *testing.T) {
-	src := []Column{{"id", "BIGINT"}, {"name", "VARCHAR"}, {"price", "VARCHAR"}}
+	src := []Column{{Name: "id", Type: "BIGINT"}, {Name: "name", Type: "VARCHAR"}, {Name: "price", Type: "VARCHAR"}}
 	for _, tc := range []struct {
 		name    string
 		choices []Choice
 		text    bool
 		exprs   []string
 		retyped []string
+		asText  []string
 		err     string
 	}{
 		{name: "as inferred", exprs: []string{`"id" AS "id"`, `"name" AS "name"`, `"price" AS "price"`}},
@@ -93,12 +94,24 @@ func TestPlanColumns(t *testing.T) {
 			exprs: []string{`"name" AS "label"`, `TRY_CAST("price" AS DOUBLE) AS "price"`}, retyped: []string{"price"},
 		},
 		{
+			name: "dropped text columns are read as text", text: true, choices: []Choice{{Key: "id", Include: null.BoolFrom(false)}},
+			exprs: []string{`"name" AS "name"`, `"price" AS "price"`}, asText: []string{"id"},
+		},
+		{
+			name: "to text is a read as text", text: true, choices: []Choice{{Key: "id", Type: null.StringFrom("varchar")}},
+			exprs: []string{`"id" AS "id"`, `"name" AS "name"`, `"price" AS "price"`}, asText: []string{"id"},
+		},
+		{
+			name: "a decimal's precision", choices: []Choice{{Key: "price", Type: null.StringFrom("decimal(10, 2)")}},
+			exprs: []string{`"id" AS "id"`, `"name" AS "name"`, `TRY_CAST("price" AS DECIMAL(10,2)) AS "price"`}, retyped: []string{"price"},
+		},
+		{
 			name: "retyped text", text: true, choices: []Choice{{Key: "id", Type: null.StringFrom("DECIMAL(38, 10)")}},
 			exprs: []string{
 				`CASE WHEN "id" IS NULL THEN NULL ELSE TRY_CAST(concat("id", '') AS DECIMAL(38,10)) END AS "id"`,
 				`"name" AS "name"`, `"price" AS "price"`,
 			},
-			retyped: []string{"id"},
+			retyped: []string{"id"}, asText: []string{"id"},
 		},
 		{
 			name: "same type is no change", choices: []Choice{{Key: "id", Type: null.StringFrom("bigint")}},
@@ -122,7 +135,7 @@ func TestPlanColumns(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(p.Exprs, tc.exprs) || !reflect.DeepEqual(p.Retyped, tc.retyped) {
+			if !reflect.DeepEqual(p.Exprs, tc.exprs) || !reflect.DeepEqual(p.Converted, tc.retyped) || !reflect.DeepEqual(p.AsText, tc.asText) {
 				t.Fatalf("got %#v", p)
 			}
 		})
@@ -133,6 +146,7 @@ func TestRead(t *testing.T) {
 	for _, tc := range []struct {
 		name, format string
 		text         Text
+		detected     []Column
 		asText       []string
 		want, err    string
 	}{
@@ -144,11 +158,23 @@ func TestRead(t *testing.T) {
 		{name: "tsv", format: "tsv", text: Resolved(0, true, ","), want: "read_csv('/f/a''s.csv', auto_detect = true, header = true, delim = '\t', skip = 0)"},
 		{name: "jsonl", format: "jsonl", want: "read_json('/f/a''s.csv', format = 'newline_delimited')"},
 		{name: "parquet", format: "parquet", want: "read_parquet('/f/a''s.csv')"},
+		{
+			name: "csv whole file", format: "csv", text: Text{TypeDetection: null.StringFrom("FULL")},
+			want: "read_csv('/f/a''s.csv', auto_detect = true, header = true, sample_size = -1)",
+		},
+		{
+			name: "jsonl as text", format: "jsonl", text: Text{TypeDetection: null.StringFrom("full")},
+			detected: []Column{{Name: "id", Type: "BIGINT"}, {Name: "o", Type: "STRUCT(k BIGINT)"}, {Name: "x", Type: "VARCHAR", Detected: "DATE"}},
+			asText:   []string{"o"},
+			want:     "read_json('/f/a''s.csv', format = 'newline_delimited', sample_size = -1, columns = {'id': 'BIGINT', 'o': 'VARCHAR', 'x': 'DATE'})",
+		},
+		{name: "jsonl as text needs the columns", format: "jsonl", asText: []string{"o"}, err: "reading JSON columns as text needs the detected columns"},
+		{name: "detection", format: "csv", text: Text{TypeDetection: null.StringFrom("guess")}, err: "Type detection must be sample, full or none"},
 		{name: "delimiter", format: "csv", text: Text{Delimiter: null.StringFrom("';")}, err: "The delimiter must be one character"},
 		{name: "format", format: "xml", err: "Unsupported format 'xml'"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := Read(tc.format, "/f/a's.csv", tc.text, tc.asText)
+			got, err := Read(tc.format, "/f/a's.csv", tc.text, tc.detected, tc.asText)
 			if tc.err != "" {
 				if err == nil || err.Error() != tc.err {
 					t.Fatalf("got %v", err)

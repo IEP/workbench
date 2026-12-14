@@ -14,6 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ResultGrid } from '@/components/result-grid'
 import { cn, formatCount } from '@/lib/utils'
@@ -27,7 +28,8 @@ type Choice = { name: string; type: string; include: boolean }
 export function ImportPreviewPanel({ wsId, initial, onDone }: { wsId: number; initial: ImportPreview; onDone: () => void }) {
   const [preview, setPreview] = useState(initial)
   const [options, setOptions] = useState<ImportOptions>(initial.options)
-  const [choices, setChoices] = useState<Record<string, Choice>>({})
+  // Only what the user changed per column: the rest follows the preview (whose types the schema sets).
+  const [choices, setChoices] = useState<Record<string, Partial<Choice>>>({})
   const [tableEdit, setTable] = useState<string | null>(null)
   // Follow the server's suggestion (it changes with the sheet) until the user types their own name.
   const table = tableEdit ?? preview.suggestedTable
@@ -54,18 +56,24 @@ export function ImportPreviewPanel({ wsId, initial, onDone }: { wsId: number; in
     return () => clearTimeout(t)
   }, [optionsKey, wsId, draftId])
 
-  const set = (patch: ImportOptions) => setOptions((o) => ({ ...o, ...patch }))
+  const set = (patch: ImportOptions) => {
+    setOptions((o) => ({ ...o, ...patch }))
+    if ('schema' in patch || 'typeDetection' in patch) {
+      // The schema decides types now: forget the ones picked per column (names and exclusions stay).
+      setChoices((c) => Object.fromEntries(Object.entries(c).map(([k, { type: _type, ...rest }]) => [k, rest])))
+    }
+  }
   const choice = (key: string): Choice => {
     const col = preview.columns.find((c) => c.key === key)!
-    return choices[key] ?? { name: col.name, type: col.type, include: true }
+    return { name: col.name, type: col.type, include: true, ...choices[key] }
   }
-  const setChoice = (key: string, patch: Partial<Choice>) => setChoices((c) => ({ ...c, [key]: { ...choice(key), ...patch } }))
+  const setChoice = (key: string, patch: Partial<Choice>) => setChoices((c) => ({ ...c, [key]: { ...c[key], ...patch } }))
 
   const included = preview.columns.filter((c) => choice(c.key).include)
   const grid = useMemo(() => {
     const pick = (i: number): Choice => {
       const col = preview.columns[i]
-      return choices[col.key] ?? { name: col.name, type: col.type, include: true }
+      return { name: col.name, type: col.type, include: true, ...choices[col.key] }
     }
     const idx = preview.columns.map((_, i) => (pick(i).include ? i : -1)).filter((i) => i >= 0)
     return {
@@ -106,6 +114,7 @@ export function ImportPreviewPanel({ wsId, initial, onDone }: { wsId: number; in
 
   const isXlsx = preview.format === 'xlsx'
   const isDelimited = preview.format === 'csv' || preview.format === 'tsv'
+  const isTyped = isDelimited || isXlsx || preview.format === 'jsonl'
 
   return (
     <Card className="gap-0 rounded-lg py-0 shadow-none">
@@ -127,6 +136,7 @@ export function ImportPreviewPanel({ wsId, initial, onDone }: { wsId: number; in
       <CardContent className="grid gap-4 p-4">
         {isXlsx && <SheetOptions preview={preview} options={options} set={set} />}
         {isDelimited && <TextOptions preview={preview} options={options} set={set} />}
+        {isTyped && <TypeOptions preview={preview} options={options} set={set} />}
         {remote && (
           <p className="text-xs text-muted-foreground">
             Imported as a snapshot: the data is copied into the workspace now, and can be refreshed from the source later.
@@ -382,6 +392,82 @@ function TextOptions({ preview, options, set }: { preview: ImportPreview; option
   )
 }
 
+const DETECTION = [
+  { value: 'sample', label: 'From the first rows' },
+  { value: 'full', label: 'From the whole file (slower)' },
+  { value: 'none', label: 'Off: undeclared columns are text' },
+]
+
+/**
+ * A schema line per column, quoting names that aren't plain identifiers (as JSON when they hold a quote).
+ * A type the schema can't declare (lists, structs, TIME…) is written as auto: detected, as now.
+ */
+function schemaOf(columns: { name: string; type: string }[], offered: string[]): string {
+  const declarable = (t: string) => offered.includes(t) || /^DECIMAL\(\d+,\s*\d+\)$/i.test(t)
+  if (columns.some((c) => c.name.includes('"') || c.name.includes('\n'))) {
+    return JSON.stringify(Object.fromEntries(columns.map((c) => [c.name, declarable(c.type) ? c.type : 'auto'])), null, 1)
+  }
+  return columns
+    .map((c) => `${/^[A-Za-z_][A-Za-z0-9_]*$/.test(c.name) ? c.name : `"${c.name}"`} ${declarable(c.type) ? c.type : 'auto'}`)
+    .join('\n')
+}
+
+function TypeOptions({ preview, options, set }: { preview: ImportPreview; options: ImportOptions; set: (o: ImportOptions) => void }) {
+  const isXlsx = preview.format === 'xlsx'
+  const schema = options.schema ?? ''
+  const detection = DETECTION.filter((d) => !(isXlsx && d.value === 'full'))
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <Field className="w-64 gap-1.5">
+          <FieldLabel htmlFor="import-detection">Detect column types</FieldLabel>
+          <Select value={options.typeDetection ?? 'sample'} onValueChange={(v) => set({ typeDetection: v === 'sample' ? null : v })}>
+            <SelectTrigger id="import-detection"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {detection.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </Field>
+        {preview.columns.length > 0 && (
+          <Button variant="outline" size="sm" className="mb-0.5"
+            title="Write every column with its current type into the schema, to edit from there"
+            onClick={() => set({ schema: schemaOf(preview.columns, preview.typeChoices) })}>
+            Fill schema from columns
+          </Button>
+        )}
+      </div>
+      <Field className="gap-1.5">
+        <FieldLabel htmlFor="import-schema">Schema (optional)</FieldLabel>
+        {/* keyed by the applied schema so a server-side change (or "fill") resets the text */}
+        <SchemaInput key={schema} id="import-schema" value={schema} onCommit={(v) => set({ schema: v || null })} />
+        <p className="text-xs text-muted-foreground">
+          Declare types by column name: <code className="font-mono">id int, joined date, notes</code>, a <code className="font-mono">CREATE TABLE</code>,
+          or JSON (<code className="font-mono">{'{"id": "integer"}'}</code>, BigQuery fields, JSON Schema). Columns left out, without a type or
+          typed <code className="font-mono">auto</code> are detected. A value that doesn't fit a declared type stops the import.
+        </p>
+      </Field>
+    </div>
+  )
+}
+
+/** Multi-line schema text, applied on blur or Ctrl/⌘+Enter. */
+function SchemaInput({ id, value, onCommit }: { id: string; value: string; onCommit: (v: string) => void }) {
+  const [text, setText] = useState(value)
+  return (
+    <Textarea
+      id={id}
+      value={text}
+      rows={Math.min(8, Math.max(2, text.split('\n').length))}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={() => text.trim() !== value.trim() && onCommit(text.trim())}
+      onKeyDown={(e) => (e.metaKey || e.ctrlKey) && e.key === 'Enter' && e.currentTarget.blur()}
+      placeholder={'id int\njoined date\namount decimal(10,2)'}
+      className="min-h-14 font-mono text-[12.5px]"
+      spellCheck={false}
+    />
+  )
+}
+
 function ColumnsEditor({ preview, choice, setChoice }: {
   preview: ImportPreview
   choice: (key: string) => Choice
@@ -405,7 +491,8 @@ function ColumnsEditor({ preview, choice, setChoice }: {
           <TableBody>
             {preview.columns.map((c) => {
               const ch = choice(c.key)
-              const types = preview.typeChoices.includes(c.type) ? preview.typeChoices : [c.type, ...preview.typeChoices]
+              const types = [...new Set([c.type, c.detectedType, ...preview.typeChoices])]
+              const declared = c.type !== c.detectedType
               return (
                 <TableRow key={c.key} className={cn(!ch.include && 'opacity-50')}>
                   <TableCell className="px-2 py-1">
@@ -420,7 +507,9 @@ function ColumnsEditor({ preview, choice, setChoice }: {
                       <SelectTrigger size="sm" className="w-full font-mono text-[12px] data-[size=sm]:h-7" aria-label={`Type for column ${c.key}`}><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {types.map((t) => (
-                          <SelectItem key={t} value={t} className="font-mono text-[12px]">{t}{t === c.type ? ' (detected)' : ''}</SelectItem>
+                          <SelectItem key={t} value={t} className="font-mono text-[12px]">
+                            {t}{t === c.detectedType ? ' (detected)' : t === c.type ? ' (schema)' : ''}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -428,7 +517,8 @@ function ColumnsEditor({ preview, choice, setChoice }: {
                   <TableCell className="px-2 py-1 text-xs whitespace-normal text-muted-foreground">
                     {c.summary ?? '—'}
                     {c.errors ? <span className="text-destructive"> · {c.errors} Excel errors</span> : null}
-                    {ch.type !== c.type && <span className="text-foreground"> · values that don't fit become NULL</span>}
+                    {ch.type !== c.type && ch.type !== c.detectedType && <span className="text-foreground"> · values that don't fit become NULL</span>}
+                    {declared && ch.type === c.type && <span className="text-foreground"> · declared: values that don't fit stop the import</span>}
                   </TableCell>
                 </TableRow>
               )

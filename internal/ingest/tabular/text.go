@@ -21,6 +21,39 @@ type Text struct {
 	HasHeader null.Bool `json:"hasHeader"`
 	// CSV field separator, one character (default: detected among , ; tab |).
 	Delimiter null.String `json:"delimiter"`
+	// How the types of columns the schema doesn't declare are found: sample (default: DuckDB looks at the
+	// first rows), full (the whole file, slower) or none (every such column is text). Also JSON lines.
+	TypeDetection null.String `json:"typeDetection"`
+	// Declared column types, in any form ParseSchema reads; unlisted and AUTO columns are detected.
+	// Also JSON lines.
+	Schema null.String `json:"schema"`
+}
+
+// Type detection modes (Text.TypeDetection).
+const (
+	DetectSample = "sample"
+	DetectFull   = "full"
+	DetectNone   = "none"
+)
+
+// Detection is TypeDetection, checked; unset is DetectSample.
+func (t Text) Detection() (string, error) {
+	switch m := strings.ToLower(strings.TrimSpace(t.TypeDetection.String)); m {
+	case "", DetectSample:
+		return DetectSample, nil
+	case DetectFull, DetectNone:
+		return m, nil
+	}
+	return "", apperr.Invalid("Type detection must be sample, full or none")
+}
+
+// ParsedSchema is Schema, parsed.
+func (t Text) ParsedSchema() (Schema, error) { return ParseSchema(t.Schema.String) }
+
+// WithReading is t with the delimiter, header and skipped lines of r (the detected ones, say).
+func (t Text) WithReading(r Text) Text {
+	t.SkipRows, t.HasHeader, t.Delimiter = r.SkipRows, r.HasHeader, r.Delimiter
+	return t
 }
 
 // Skip is SkipRows, never negative.

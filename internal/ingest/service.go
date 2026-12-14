@@ -252,7 +252,7 @@ func (s *Service) commit(ctx context.Context, access entities.WorkspaceAccess, d
 			resolved = in.options
 			var retyped []string
 			if retyped, err = loadFile(ctx, ses, path, format, in, req.Columns, table); err == nil && len(retyped) > 0 {
-				warnings = []string{"Values that don't fit a changed column type were imported as NULL."}
+				warnings = []string{convertedWarning}
 			}
 		}
 		if err != nil {
@@ -330,10 +330,19 @@ func (s *Service) record(ctx context.Context, src entities.DataSource, draftID s
 	return src, nil
 }
 
-// Paste creates a table from pasted CSV, TSV or JSON-lines text (format "" is csv): a draft committed
-// at once.
-func (s *Service) Paste(ctx context.Context, access entities.WorkspaceAccess, table, format, data string) (CommitResult, error) {
-	table = strings.TrimSpace(table)
+// PasteRequest is pasted text to import: CSV, TSV or JSON lines (format "" is csv), read with options
+// (unset: detected) and column choices.
+type PasteRequest struct {
+	Table   string
+	Format  string
+	Data    string
+	Options null.Value[Options]
+	Columns []tabular.Choice
+}
+
+// Paste creates a table from pasted text: a draft committed at once.
+func (s *Service) Paste(ctx context.Context, access entities.WorkspaceAccess, req PasteRequest) (CommitResult, error) {
+	table, format, data := strings.TrimSpace(req.Table), req.Format, req.Data
 	if table == "" || data == "" {
 		return CommitResult{}, apperr.Invalid("table and data are required")
 	}
@@ -362,7 +371,7 @@ func (s *Service) Paste(ctx context.Context, access entities.WorkspaceAccess, ta
 	if err != nil {
 		return CommitResult{}, err
 	}
-	res, err := s.commit(ctx, access, p.DraftID, CommitRequest{Table: table}, "paste")
+	res, err := s.commit(ctx, access, p.DraftID, CommitRequest{Table: table, Options: req.Options, Columns: req.Columns}, "paste")
 	if err != nil {
 		s.discardFailed(ctx, access, p.DraftID)
 	}
@@ -415,13 +424,20 @@ func (s *Service) preview(ctx context.Context, access entities.WorkspaceAccess, 
 	}, nil
 }
 
+// convertedWarning follows an import that converted columns to a type other than the detected one.
+const convertedWarning = "Values that don't fit a declared or changed column type were imported as NULL."
+
 // previewTimeout bounds reading a preview.
 const previewTimeout = time.Minute
 
 func sourceColumns(cols []tabular.Column) []Column {
 	out := make([]Column, len(cols))
 	for i, c := range cols {
-		out[i] = Column{Key: c.Name, Name: c.Name, Type: c.Type}
+		detected := c.Detected
+		if detected == "" {
+			detected = c.Type
+		}
+		out[i] = Column{Key: c.Name, Name: c.Name, Type: c.Type, Detected: detected}
 	}
 	return out
 }

@@ -52,6 +52,15 @@ message ImportOptions {
   optional int32 skip_rows = 16;
   optional bool has_header = 17;
   optional string delimiter = 18;
+  // CSV/TSV, JSON lines and Excel: how the types of columns the schema doesn't declare are found:
+  // "sample" (default: from the first rows), "full" (the whole file; Excel always samples) or "none"
+  // (every such column is text).
+  optional string type_detection = 19;
+  // CSV/TSV, JSON lines and Excel: declared column types by name. Plain ("id int, name string, notes"),
+  // a CREATE TABLE, JSON ({"id": "integer"}, a list or {"fields": [...]} of {name, type}) or a JSON
+  // Schema; type names from SQL, BigQuery, Spark, pandas and more. A column left out, without a type or
+  // typed AUTO is detected. Values that don't fit a declared type become NULL.
+  optional string schema = 20;
 }
 
 message SheetInfo {
@@ -78,6 +87,8 @@ message PreviewColumn {
   optional int64 errors = 6;
   optional string summary = 7;
   repeated string examples = 8;
+  // The type detected from the data; `type` differs when the schema or type detection declares another.
+  string detected_type = 9;
 }
 
 // A preview row: null cells are unset.
@@ -182,8 +193,12 @@ message PasteImportRequest {
   string table = 2;
   // csv, tsv or jsonl (default csv).
   string format = 3;
-  // With a header row for csv and tsv.
+  // With a header row for csv and tsv (unless options say otherwise).
   string data = 4;
+  // Unset: detected.
+  ImportOptions options = 5;
+  // Keys are the source column names.
+  repeated ColumnChoice columns = 6;
 }
 
 message PasteImportResponse {

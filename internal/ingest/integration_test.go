@@ -183,7 +183,7 @@ func TestSemicolonCSVWithTitleLines(t *testing.T) {
 	if _, err := e.imports.Preview(e.ctx, e.access, p.DraftID, null.Value[Options]{}); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("draft after commit: %v", err)
 	}
-	if _, err := e.imports.Paste(e.ctx, e.access, "erp_export", "csv", "a\n1\n"); apperr.KindOf(err) != apperr.KindConflict {
+	if _, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "erp_export", Format: "csv", Data: "a\n1\n"}); apperr.KindOf(err) != apperr.KindConflict {
 		t.Fatalf("taken name: %v", err)
 	}
 }
@@ -322,7 +322,7 @@ func TestBadRowFailsTheImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "late"})
-	if apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "set that column to VARCHAR") || strings.Contains(err.Error(), "\n") {
+	if apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "set that column's type in the schema") || strings.Contains(err.Error(), "\n") {
 		t.Fatalf("got %v", err)
 	}
 	if got := e.rows(t, "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'late'"); got != "0" {
@@ -427,14 +427,14 @@ func TestDraftsAreScopedToTheirWorkspace(t *testing.T) {
 
 func TestPasteAndRefreshRules(t *testing.T) {
 	e := setup(t)
-	r, err := e.imports.Paste(e.ctx, e.access, "pasted", "tsv", "a\tb\n1\tx\n2\ty")
+	r, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "pasted", Format: "tsv", Data: "a\tb\n1\tx\n2\ty"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r.Rows != 2 || r.Source.Kind != "paste" || r.Source.Origin.Valid || r.Source.Format.String != "tsv" {
 		t.Fatalf("%+v", r)
 	}
-	if _, err := e.imports.Paste(e.ctx, e.access, "p2", "parquet", "x"); err == nil || err.Error() != "Paste supports csv, tsv and jsonl" {
+	if _, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "p2", Format: "parquet", Data: "x"}); err == nil || err.Error() != "Paste supports csv, tsv and jsonl" {
 		t.Fatal(err)
 	}
 	if _, err := e.imports.RefreshSource(e.ctx, e.access, r.Source.ID); err == nil || !strings.Contains(err.Error(), "upload the new file") {
@@ -490,5 +490,87 @@ func TestRemoteGuards(t *testing.T) {
 	}
 	if left := e.staged(t); len(left) != 0 {
 		t.Fatalf("staged files kept: %v", left)
+	}
+}
+
+// Uploaded text with a schema: declared types are kept for the commit, misfits fail it, and pasted text
+// takes the same options.
+func TestTextSchema(t *testing.T) {
+	e := setup(t)
+	p, err := e.upload(t, "people.csv", strings.NewReader("id,age,joined\n1,30,2024-01-02\n2,n/a,2024-02-03\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err = e.imports.Preview(e.ctx, e.access, p.DraftID, null.ValueFrom(Options{Schema: null.StringFrom("id string, joined timestamp")}))
+	if err != nil || p.Error.Valid {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if c := p.Columns[0]; c.Type != "VARCHAR" || c.Detected != "BIGINT" {
+		t.Fatalf("%+v", p.Columns)
+	}
+	if _, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "people"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.rows(t, "SELECT typeof(id), typeof(age), typeof(joined) FROM people LIMIT 1"); got != "VARCHAR\tVARCHAR\tTIMESTAMP" {
+		t.Fatalf("got %q", got)
+	}
+
+	_, err = e.imports.Paste(e.ctx, e.access, PasteRequest{
+		Table: "pasted_people", Data: "id,age\n1,30\n2,n/a\n", Options: null.ValueFrom(Options{Schema: null.StringFrom("age int")}),
+	})
+	if apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "Column 'age': the value 'n/a' isn't a valid BIGINT") {
+		t.Fatalf("got %v", err)
+	}
+	r, err := e.imports.Paste(e.ctx, e.access, PasteRequest{
+		Table: "pasted_people", Data: "id,age\n1,30\n2,n/a\n", Options: null.ValueFrom(Options{Schema: null.StringFrom("bad blob")}),
+	})
+	if err == nil {
+		t.Fatalf("an unparsable schema should fail: %+v", r)
+	}
+	r, err = e.imports.Paste(e.ctx, e.access, PasteRequest{
+		Table: "pasted_people", Data: "id,age\n1,30\n2,n/a\n", Columns: []tabular.Choice{{Key: "age", Include: null.BoolFrom(false)}},
+	})
+	if err != nil || r.Rows != 2 {
+		t.Fatal(r, err)
+	}
+	if got := e.rows(t, "SELECT string_agg(column_name, ',') FROM duckdb_columns() WHERE table_name = 'pasted_people'"); got != "id" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// A URL snapshot keeps its schema, type detection and excluded columns: a refresh reads it the same way,
+// and fails when new data doesn't fit a declared type.
+func TestURLSchemaRefresh(t *testing.T) {
+	e := setup(t)
+	body := `{"id": 1, "day": "2024-01-02", "tags": [1, 2], "meta": {"k": 1}}` + "\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, body) }))
+	t.Cleanup(srv.Close)
+	p, err := e.imports.CreateRemote(e.ctx, e.access, remote.Spec{Kind: "url", URL: null.StringFrom(srv.URL + "/events.jsonl")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{Schema: null.StringFrom("day date, id string, tags auto"), TypeDetection: null.StringFrom("full")}
+	r, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{
+		Table: "events", Options: null.ValueFrom(opts), Columns: []tabular.Choice{{Key: "meta", Include: null.BoolFrom(false)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	types := "SELECT string_agg(column_name || ' ' || data_type, ', ' ORDER BY column_index) FROM duckdb_columns() WHERE table_name = 'events'"
+	if got := e.rows(t, types); got != "id VARCHAR, day DATE, tags BIGINT[]" {
+		t.Fatalf("got %q", got)
+	}
+	// The excluded column changes shape, which doesn't matter; a later row still fits.
+	body += `{"id": 2, "day": "2024-01-03", "tags": [], "meta": "flat now"}` + "\n"
+	ds, err := e.imports.RefreshSource(e.ctx, e.access, r.Source.ID)
+	if err != nil || ds.RowCount.Int64 != 2 || e.rows(t, types) != "id VARCHAR, day DATE, tags BIGINT[]" {
+		t.Fatal(ds, err, e.rows(t, types))
+	}
+	body += `{"id": 3, "day": "soon", "tags": []}` + "\n"
+	if _, err := e.imports.RefreshSource(e.ctx, e.access, r.Source.ID); err == nil || !strings.Contains(err.Error(), "Column 'day': the value 'soon' isn't a valid DATE") {
+		t.Fatalf("got %v", err)
+	}
+	if got := e.rows(t, "SELECT count(*) FROM events"); got != "2" {
+		t.Fatalf("a failed refresh changed the table: %s rows", got)
 	}
 }

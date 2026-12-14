@@ -20,7 +20,8 @@ const previewRows = 50
 // CSV, TSV, JSON lines and Parquet files are read by the workspace's DuckDB itself (read_csv, read_json,
 // read_parquet) from the staged file: the server only decides the text options and the column plan.
 
-// inferred is a file's resolved options, columns and first rows.
+// inferred is a file's resolved options, columns (as imported: declared types applied) and first rows
+// (converted to those types).
 type inferred struct {
 	options Options
 	columns []tabular.Column
@@ -37,44 +38,61 @@ func inferFile(ctx context.Context, ses *duck.Session, path string, f Format, op
 	if err != nil {
 		return inferred{}, err
 	}
-	from, err := tabular.Read(string(f), path, opts.Text(), nil)
-	if err != nil {
-		return inferred{}, err
-	}
+	read, typed := fileReader(path, f), tabular.Typed(string(f))
 	unreadable := "DuckDB could not read this " + strings.ToUpper(string(f)) + " file: "
-	cols, err := tabular.Describe(ctx, ses, from)
+	cols, err := tabular.Infer(ctx, ses, read, opts.Text(), typed)
 	if err != nil {
 		return inferred{}, tabular.SourceError(err, unreadable, hidePath(path))
 	}
-	rows, more, err := tabular.Sample(ctx, ses, from, cols, previewRows)
+	plan, err := tabular.PlanColumns(cols, nil, typed)
 	if err != nil {
+		return inferred{}, err
+	}
+	query, err := plan.Query(read, opts.Text(), cols)
+	if err != nil {
+		return inferred{}, err
+	}
+	rows, more, err := tabular.Sample(ctx, ses, "("+query+")", plan.Columns, previewRows)
+	if err != nil {
+		if tabular.IsSchemaMisfit(err) {
+			return inferred{}, tabular.SourceError(err, "The data doesn't fit the schema: ", hidePath(path))
+		}
 		return inferred{}, tabular.SourceError(err, unreadable, hidePath(path))
 	}
 	return inferred{options: opts, columns: cols, rows: rows, notes: notes, partial: more}, nil
 }
 
-// loadFile creates table from the file, read as inferred. Columns keep their inferred type unless the
-// user picked another; values that don't convert to a changed type are NULL, and a later row that
-// doesn't fit an inferred type fails the import. Returns the columns whose type was changed.
+// fileReader reads the staged file of format f.
+func fileReader(path string, f Format) tabular.ReadFunc {
+	return func(text tabular.Text, detected []tabular.Column, asText []string) (string, error) {
+		return tabular.Read(string(f), path, text, detected, asText)
+	}
+}
+
+// loadFile creates table from the file, read as inferred. Columns keep their type (declared or
+// detected) unless the user picked another; values that don't convert to a type other than the
+// detected one are NULL, and a later row that doesn't fit a detected type fails the import. Excluded
+// columns are read as text, so they never fail it. Returns the columns converted.
 func loadFile(ctx context.Context, ses *duck.Session, path string, f Format, in inferred, choices []tabular.Choice, table string) ([]string, error) {
-	text := f == CSV || f == TSV
-	plan, err := tabular.PlanColumns(in.columns, choices, text)
+	typed := tabular.Typed(string(f))
+	plan, err := tabular.PlanColumns(in.columns, choices, typed)
 	if err != nil {
 		return nil, err
 	}
-	from, err := tabular.Read(string(f), path, in.options.Text(), plan.Retyped)
+	query, err := plan.Query(fileReader(path, f), in.options.Text(), in.columns)
 	if err != nil {
 		return nil, err
 	}
-	if _, err := ses.Exec(ctx, "CREATE TABLE "+duck.Ident(table)+" AS SELECT "+plan.Select()+" FROM "+from); err != nil {
+	if _, err := ses.Exec(ctx, "CREATE TABLE "+duck.Ident(table)+" AS "+query); err != nil {
 		var de *duck.Error
-		if errors.As(err, &de) && de.Kind == "Conversion" && text {
-			return nil, apperr.Invalid("Import failed: %s — a later row doesn't fit the type inferred from the start of the file; set that column to VARCHAR.",
+		if errors.As(err, &de) && typed && (de.Kind == "Conversion" || f == JSONL && strings.Contains(de.Message, "JSON transform error")) {
+			return nil, apperr.Invalid("Import failed: %s — a later row doesn't fit the type detected from the start of the file; "+
+				"set that column's type in the schema (VARCHAR takes any value), or detect types from the whole file.",
 				hidePath(path)(de.FirstLine()))
 		}
 		return nil, tabular.SourceError(err, "Import failed: ", hidePath(path))
 	}
-	return plan.Retyped, nil
+	return plan.Converted, nil
 }
 
 // hidePath keeps the server's directories out of DuckDB's messages about a staged file.
@@ -114,7 +132,7 @@ func resolveText(path string, f Format, opts Options) (Options, []string, error)
 			notes = append(notes, "Skipped "+strconv.Itoa(skip)+" line"+plural+" above the header")
 		}
 	}
-	return opts.WithText(tabular.Resolved(skip, t.Header(), d)), notes, nil
+	return opts.WithText(t.WithReading(tabular.Resolved(skip, t.Header(), d))), notes, nil
 }
 
 // firstLines reads up to n lines from the first 64 KiB, leaving out a last line that was likely cut.

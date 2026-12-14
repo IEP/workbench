@@ -41,8 +41,11 @@ type Column struct {
 	// otherwise).
 	Key  string
 	Name string
-	// DuckDB type the column gets unless the user picks another.
+	// DuckDB type the column gets unless the user picks another: declared by the schema or the type
+	// detection, else Detected.
 	Type string
+	// The type detected from the data.
+	Detected string
 	// Profile counts, known for spreadsheets only.
 	NonEmpty null.Int
 	Nulls    null.Int

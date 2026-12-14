@@ -171,11 +171,17 @@ export type ImportOptions = {
   skipRows?: number | null
   hasHeader?: boolean | null
   delimiter?: string | null
+  /** CSV/TSV, JSON lines and Excel: sample (default) | full | none. */
+  typeDetection?: string | null
+  /** Declared column types by name, in any form the server reads ("id int, joined date", SQL, JSON). */
+  schema?: string | null
 }
 export type PreviewColumn = {
   key: string
   name: string
+  /** The type the column is imported as: declared by the schema or the detection, else detectedType. */
   type: string
+  detectedType: string
   nonEmpty: number | null
   nulls: number | null
   errors: number | null
@@ -735,6 +741,8 @@ const toImportOptions = (o: importPb.ImportOptions | undefined): ImportOptions =
   skipRows: opt(o?.skipRows),
   hasHeader: opt(o?.hasHeader),
   delimiter: opt(o?.delimiter),
+  typeDetection: opt(o?.typeDetection),
+  schema: opt(o?.schema),
 })
 
 const fromImportOptions = (o: ImportOptions): MessageInitShape<typeof importPb.ImportOptionsSchema> => ({
@@ -756,12 +764,15 @@ const fromImportOptions = (o: ImportOptions): MessageInitShape<typeof importPb.I
   skipRows: und(o.skipRows),
   hasHeader: und(o.hasHeader),
   delimiter: und(o.delimiter),
+  typeDetection: und(o.typeDetection),
+  schema: und(o.schema),
 })
 
 const toPreviewColumn = (c: importPb.PreviewColumn): PreviewColumn => ({
   key: c.key,
   name: c.name,
   type: c.type,
+  detectedType: c.detectedType || c.type,
   nonEmpty: optNum(c.nonEmpty),
   nulls: optNum(c.nulls),
   errors: optNum(c.errors),

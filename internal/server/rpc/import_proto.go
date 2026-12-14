@@ -28,7 +28,7 @@ func PreviewToProto(p ingest.Preview) *v1.ImportPreview {
 	for _, c := range p.Columns {
 		out.Columns = append(out.Columns, &v1.PreviewColumn{
 			Key: c.Key, Name: c.Name, Type: c.Type, NonEmpty: c.NonEmpty.Ptr(), Nulls: c.Nulls.Ptr(), Errors: c.Errors.Ptr(),
-			Summary: c.Summary.Ptr(), Examples: c.Examples,
+			Summary: c.Summary.Ptr(), Examples: c.Examples, DetectedType: c.Detected,
 		})
 	}
 	for _, r := range p.Rows {
@@ -49,6 +49,7 @@ func importOptionsToProto(o ingest.Options) *v1.ImportOptions {
 		ExcludeCells: o.ExcludeCells.Ptr(), SkipRowsStartingWith: o.SkipRowsStartingWith,
 		HasSkipRowsStartingWith: o.SkipRowsStartingWith != nil, SkipRepeatedHeaders: o.SkipRepeatedHeaders.Ptr(),
 		SectionRows: o.SectionRows.Ptr(), SkipRows: int32Ptr(o.SkipRows), HasHeader: o.HasHeader.Ptr(), Delimiter: o.Delimiter.Ptr(),
+		TypeDetection: o.TypeDetection.Ptr(), Schema: o.Schema.Ptr(),
 	}
 }
 
@@ -64,7 +65,7 @@ func importOptionsFromProto(o *v1.ImportOptions) null.Value[ingest.Options] {
 		IncludeRowNumber: nullBool(o.IncludeRowNumber), ExcludeRows: nullString(o.ExcludeRows),
 		ExcludeCells: nullString(o.ExcludeCells), SkipRepeatedHeaders: nullBool(o.SkipRepeatedHeaders),
 		SectionRows: nullBool(o.SectionRows), SkipRows: int32Null(o.SkipRows), HasHeader: nullBool(o.HasHeader),
-		Delimiter: nullString(o.Delimiter),
+		Delimiter: nullString(o.Delimiter), TypeDetection: nullString(o.TypeDetection), Schema: nullString(o.Schema),
 	}
 	if o.HasSkipRowsStartingWith || len(o.SkipRowsStartingWith) > 0 {
 		out.SkipRowsStartingWith = append([]string{}, o.SkipRowsStartingWith...)

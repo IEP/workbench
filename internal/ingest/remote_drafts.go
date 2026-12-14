@@ -186,7 +186,7 @@ func (s *Service) commitRemote(ctx context.Context, access entities.WorkspaceAcc
 	committed = true
 	res := CommitResult{Source: src, Rows: rows}
 	if ex.Retyped > 0 {
-		res.Warnings = []string{"Values that don't fit a changed column type were imported as NULL."}
+		res.Warnings = []string{convertedWarning}
 	}
 	return res, nil
 }

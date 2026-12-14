@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -60,10 +61,18 @@ func (s *Service) previewExcel(d entities.ImportDraft, path string, opts Options
 	if err != nil {
 		return Preview{}, workbookError(err)
 	}
+	declared, typeNotes, err := excelDeclared(p.Columns, opts)
+	if err != nil {
+		return Preview{}, err
+	}
 	cols := make([]Column, len(p.Columns))
 	for i, c := range p.Columns {
+		typ := string(c.Inferred)
+		if t, ok := declared[c.Key]; ok {
+			typ = string(t)
+		}
 		cols[i] = Column{
-			Key: c.Key, Name: c.Name, Type: string(c.Inferred), NonEmpty: null.IntFrom(int64(c.NonEmpty)),
+			Key: c.Key, Name: c.Name, Type: typ, Detected: string(c.Inferred), NonEmpty: null.IntFrom(int64(c.NonEmpty)),
 			Nulls: null.IntFrom(int64(c.Nulls)), Errors: null.IntFrom(int64(c.Errors)),
 			Summary: null.NewString(c.Summary, c.Summary != ""), Examples: c.Examples,
 		}
@@ -85,10 +94,12 @@ func (s *Service) previewExcel(d entities.ImportDraft, path string, opts Options
 	for i, t := range types {
 		choices[i] = string(t)
 	}
+	resolved := fromExcel(p.Resolved)
+	resolved.TypeDetection, resolved.Schema = opts.TypeDetection, opts.Schema
 	return Preview{
 		DraftID: d.ID, Kind: "file", FileName: d.FileName, Format: string(XLSX), SizeBytes: d.SizeBytes,
-		Options: fromExcel(p.Resolved), Sheets: infos, Candidates: candidates, Columns: cols, Rows: p.Rows,
-		SampledRows: null.IntFrom(int64(p.SampledDataRows)), Partial: p.SampleIsPartial, Notes: p.Notes,
+		Options: resolved, Sheets: infos, Candidates: candidates, Columns: cols, Rows: p.Rows,
+		SampledRows: null.IntFrom(int64(p.SampledDataRows)), Partial: p.SampleIsPartial, Notes: append(p.Notes, typeNotes...),
 		SuggestedTable: suggested, TypeChoices: choices,
 	}, nil
 }
@@ -163,13 +174,41 @@ func (s *Service) loadExcel(ctx context.Context, ses *duck.Session, d entities.I
 	if err != nil {
 		return nil, workbookError(err)
 	}
-	excelChoices := make([]excel.ColumnChoice, len(choices))
-	for i, c := range choices {
-		t, err := excel.ParseColumnType(c.Type.String)
+	declared, _, err := excelDeclared(p.Columns, opts)
+	if err != nil {
+		return nil, err
+	}
+	excelChoices := make([]excel.ColumnChoice, 0, len(choices)+len(declared))
+	chosen := map[string]bool{}
+	// The output names of the columns whose type the schema declares: a value that doesn't fit fails the
+	// import (a type chosen per column makes it NULL).
+	strict := map[string]excel.ColumnType{}
+	nameOf := func(key, chosenName string) string {
+		if strings.TrimSpace(chosenName) != "" {
+			return strings.TrimSpace(chosenName)
+		}
+		if i := slices.IndexFunc(p.Columns, func(c excel.Column) bool { return c.Key == key }); i >= 0 {
+			return p.Columns[i].Name
+		}
+		return key
+	}
+	for _, c := range choices {
+		t, err := excelType(c.Type.String)
 		if err != nil {
 			return nil, err
 		}
-		excelChoices[i] = excel.ColumnChoice{Key: c.Key, Name: c.Name.String, Type: t, Include: c.Included()}
+		if d, ok := declared[c.Key]; ok && (t == "" || t == d) {
+			t = d
+			strict[nameOf(c.Key, c.Name.String)] = d
+		}
+		chosen[c.Key] = true
+		excelChoices = append(excelChoices, excel.ColumnChoice{Key: c.Key, Name: c.Name.String, Type: t, Include: c.Included()})
+	}
+	for _, c := range p.Columns {
+		if t, ok := declared[c.Key]; ok && !chosen[c.Key] {
+			strict[c.Name] = t
+			excelChoices = append(excelChoices, excel.ColumnChoice{Key: c.Key, Type: t, Include: true})
+		}
 	}
 
 	st, err := s.staging.Reserve(d.WorkspaceID, "rows.jsonl")
@@ -191,6 +230,18 @@ func (s *Service) loadExcel(ctx context.Context, ses *duck.Session, d entities.I
 	}
 	if err != nil {
 		return nil, workbookError(err)
+	}
+	// A declared type takes no misfit, and no missing-value marker (n/a, .., [c]) either: they'd be
+	// NULL, which a schema rules out just as in delimited text.
+	for _, c := range written.Nullified {
+		if t, ok := strict[c.Column]; ok && t != excel.TypeString {
+			return nil, apperr.Invalid("Column '%s': %d value%s didn't fit %s, the type the schema declares", c.Column, c.N, plural(c.N), t.SQL())
+		}
+	}
+	for _, c := range written.Markers {
+		if t, ok := strict[c.Column]; ok && t != excel.TypeString {
+			return nil, apperr.Invalid("Column '%s': %d missing-value marker%s (like n/a, .., [c]) where the schema declares %s", c.Column, c.N, plural(c.N), t.SQL())
+		}
 	}
 	names := map[string]bool{}
 	for _, col := range written.Columns {
@@ -220,6 +271,75 @@ func (s *Service) loadExcel(ctx context.Context, ses *duck.Session, d entities.I
 		warnings = append(warnings, fmt.Sprintf("%d missing-value marker%s (like [c], .., n/a) in '%s' imported as NULL.", c.N, plural, c.Column))
 	}
 	return warnings, nil
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
+}
+
+// excelDeclared is the type each preview column gets from the type options, by key: declared in the
+// schema (by header name, else column letter; kept when it is the inferred type too, since a declared
+// type is checked strictly), or text under detection none. Spreadsheets always profile a sample, so detection full only adds a note.
+func excelDeclared(cols []excel.Column, opts Options) (map[string]excel.ColumnType, []string, error) {
+	text := opts.Text()
+	mode, err := text.Detection()
+	if err != nil {
+		return nil, nil, err
+	}
+	schema, err := text.ParsedSchema()
+	if err != nil {
+		return nil, nil, err
+	}
+	var notes []string
+	if mode == tabular.DetectFull {
+		notes = append(notes, fmt.Sprintf("Spreadsheet column types are detected from the first %d rows, then checked on every row as it is imported.", excel.SampleRows))
+	}
+	out := map[string]excel.ColumnType{}
+	if mode == tabular.DetectNone {
+		for _, c := range cols {
+			if c.Key != excel.RowKey {
+				out[c.Key] = excel.TypeString
+			}
+		}
+	}
+	for _, f := range schema {
+		i := slices.IndexFunc(cols, func(c excel.Column) bool { return c.Name == f.Name })
+		if i < 0 {
+			i = slices.IndexFunc(cols, func(c excel.Column) bool {
+				return strings.EqualFold(c.Name, f.Name) || strings.EqualFold(c.Key, f.Name)
+			})
+		}
+		if i < 0 {
+			names := make([]string, 0, len(cols))
+			for _, c := range cols {
+				names = append(names, c.Name)
+			}
+			return nil, nil, apperr.Invalid("Column '%s' in the schema isn't in the sheet (its columns: %s)", f.Name, strings.Join(names, ", "))
+		}
+		key := cols[i].Key
+		if f.Type == "" {
+			delete(out, key) // AUTO: the inferred type, even under detection none
+			continue
+		}
+		t, err := excelType(f.Type)
+		if err != nil {
+			return nil, nil, err
+		}
+		out[key] = t
+	}
+	return out, notes, nil
+}
+
+// excelType is a column type for spreadsheets: an import type (or a name ParseColumnType knows); a
+// DECIMAL of any precision is the spreadsheet decimal.
+func excelType(t string) (excel.ColumnType, error) {
+	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(t)), "DECIMAL(") {
+		return excel.TypeDecimal, nil
+	}
+	return excel.ParseColumnType(t)
 }
 
 // excelSQL creates table from the written rows: each line a JSON array, its values already converted

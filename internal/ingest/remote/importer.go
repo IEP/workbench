@@ -74,7 +74,7 @@ type source struct {
 	// Files: the s3:// URL.
 	location string
 	// The read for text options and the columns to read as text (files), or the table.
-	read   func(text tabular.Text, asText []string) (string, error)
+	read   tabular.ReadFunc
 	redact redactor
 	// S3 under an address rule: the proxy every request goes through.
 	proxy *proxy
@@ -136,7 +136,7 @@ func (im *Importer) open(ctx context.Context, spec Spec, conn null.Value[entitie
 			return nil, err
 		}
 		ref := "src." + duck.Ident(schema) + "." + duck.Ident(table)
-		src.read = func(tabular.Text, []string) (string, error) { return ref, nil }
+		src.read = func(tabular.Text, []tabular.Column, []string) (string, error) { return ref, nil }
 		return src, nil
 	case "url":
 		return nil, errors.New("url sources are downloaded, not fetched")
@@ -150,7 +150,7 @@ func (im *Importer) openS3(ctx context.Context, spec Spec, conn null.Value[entit
 		return nil, err
 	}
 	format := FileFormat(spec.Format, u)
-	if _, err := tabular.Read(format, u, tabular.Text{}, nil); err != nil {
+	if _, err := tabular.Read(format, u, tabular.Text{}, nil, nil); err != nil {
 		return nil, err
 	}
 	var secretSQL string
@@ -194,7 +194,9 @@ func (im *Importer) openS3(ctx context.Context, spec Spec, conn null.Value[entit
 			return nil, src.explain(err, "Could not use the connection: ")
 		}
 	}
-	src.read = func(text tabular.Text, asText []string) (string, error) { return tabular.Read(format, u, text, asText) }
+	src.read = func(text tabular.Text, detected []tabular.Column, asText []string) (string, error) {
+		return tabular.Read(format, u, text, detected, asText)
+	}
 	return src, nil
 }
 
@@ -318,8 +320,9 @@ func secretContext(workspaceID int64, name string) string {
 	return fmt.Sprintf("connection:%d:%s", workspaceID, name)
 }
 
-// Preview infers the source's columns and reads its first rows. Delimited text options that aren't
-// given are detected and returned resolved.
+// Preview infers the source's columns (declared types applied, for text and JSON lines) and reads its
+// first rows as they will be imported. Delimited text options that aren't given are detected and
+// returned resolved.
 func (im *Importer) Preview(ctx context.Context, spec Spec, conn null.Value[entities.Connection], text tabular.Text) (Inferred, error) {
 	ctx, cancel := context.WithTimeout(ctx, previewTimeout)
 	defer cancel()
@@ -332,14 +335,22 @@ func (im *Importer) Preview(ctx context.Context, spec Spec, conn null.Value[enti
 	if src.format == "csv" || src.format == "tsv" {
 		in.Text, in.Notes = src.sniff(ctx, text)
 	}
-	from, err := src.read(in.Text, nil)
+	typed := tabular.Typed(src.format)
+	if in.Columns, err = tabular.Infer(ctx, src.f, src.read, in.Text, typed); err != nil {
+		return Inferred{}, src.explain(err, "Could not read the source: ")
+	}
+	plan, err := tabular.PlanColumns(in.Columns, nil, typed)
 	if err != nil {
 		return Inferred{}, err
 	}
-	if in.Columns, err = tabular.Describe(ctx, src.f, from); err != nil {
-		return Inferred{}, src.explain(err, "Could not read the source: ")
+	query, err := plan.Query(src.read, in.Text, in.Columns)
+	if err != nil {
+		return Inferred{}, err
 	}
-	if in.Rows, _, err = tabular.Sample(ctx, src.f, from, in.Columns, previewRows); err != nil {
+	if in.Rows, _, err = tabular.Sample(ctx, src.f, "("+query+")", plan.Columns, previewRows); err != nil {
+		if tabular.IsSchemaMisfit(err) {
+			return Inferred{}, src.explain(err, "The data doesn't fit the schema: ")
+		}
 		return Inferred{}, src.explain(err, "Could not read the source: ")
 	}
 	return in, nil
@@ -388,7 +399,7 @@ func skippedNote(n int) string {
 // Exported is what Export wrote.
 type Exported struct {
 	Format string
-	// Columns whose type was changed (values that don't convert are NULL).
+	// Columns converted to a type other than the detected one (values that don't convert are NULL).
 	Retyped int
 }
 
@@ -404,29 +415,23 @@ func (im *Importer) Export(ctx context.Context, spec Spec, conn null.Value[entit
 		return Exported{}, err
 	}
 	defer src.close()
-	isText := src.format == "csv" || src.format == "tsv"
-	from, err := src.read(text, nil)
-	if err != nil {
-		return Exported{}, err
-	}
-	cols, err := tabular.Describe(ctx, src.f, from)
+	typed := tabular.Typed(src.format)
+	cols, err := tabular.Infer(ctx, src.f, src.read, text, typed)
 	if err != nil {
 		return Exported{}, src.explain(err, "Could not read the source: ")
 	}
-	plan, err := tabular.PlanColumns(cols, choices, isText)
+	plan, err := tabular.PlanColumns(cols, choices, typed)
 	if err != nil {
 		return Exported{}, err
 	}
-	if isText {
-		if from, err = src.read(text, plan.Retyped); err != nil {
-			return Exported{}, err
-		}
+	query, err := plan.Query(src.read, text, cols)
+	if err != nil {
+		return Exported{}, err
 	}
-	copySQL := "COPY (SELECT " + plan.Select() + " FROM " + from + ") TO " + duck.String(file) + " (FORMAT parquet)"
-	if err := src.f.Exec(ctx, copySQL); err != nil {
+	if err := src.f.Exec(ctx, "COPY ("+query+") TO "+duck.String(file)+" (FORMAT parquet)"); err != nil {
 		return Exported{}, src.explain(err, "Import failed: ")
 	}
-	return Exported{Format: src.format, Retyped: len(plan.Retyped)}, nil
+	return Exported{Format: src.format, Retyped: len(plan.Converted)}, nil
 }
 
 func requireKind(conn null.Value[entities.Connection], kind string) (entities.Connection, error) {

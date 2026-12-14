@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,11 +24,101 @@ func (a *app) importsCmd() *cobra.Command {
 type commitFlags struct {
 	table  string
 	dryRun bool
+	types  typeFlags
 }
 
 func (f *commitFlags) add(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&f.table, "table", "", "table to create (default: the suggested name)")
 	cmd.Flags().BoolVar(&f.dryRun, "dry-run", false, "show the preview and discard the draft instead of importing")
+	f.types.add(cmd)
+}
+
+// typeFlags shape the columns of CSV, TSV, JSON-lines and Excel imports: a schema, how undeclared types
+// are detected, and columns to leave out.
+type typeFlags struct {
+	schema, schemaFile, detection string
+	exclude                       []string
+}
+
+const schemaHelp = "\n\nColumn types: --types (or --types-file) declares some or all of them by column name, in a familiar form:\n" +
+	"  'id int, name string, joined date, notes'     (a column without a type, typed auto, or left out is detected)\n" +
+	"  'CREATE TABLE t (id INTEGER NOT NULL, price NUMERIC(10,2))'\n" +
+	"  '{\"id\": \"integer\", \"price\": \"number\"}', BigQuery/Frictionless field lists, or a JSON Schema\n" +
+	"Type names from SQL, BigQuery, Spark, pandas and more resolve to string, integer, number, decimal(p,s),\n" +
+	"boolean, date or timestamp. A value that doesn't fit its declared type fails the import.\n" +
+	"--type-detection sets how the other columns' types are found: sample (default, from the first rows),\n" +
+	"full (the whole file) or none (all text). --exclude leaves columns out; they are read as text, so\n" +
+	"their values never fail the import. For Excel, columns are named by header or letter."
+
+func (f *typeFlags) add(cmd *cobra.Command) {
+	fl := cmd.Flags()
+	fl.StringVar(&f.schema, "types", "", "declared column types (a schema), e.g. 'id int, joined date' (csv, tsv, jsonl, xlsx)")
+	fl.StringVar(&f.schemaFile, "types-file", "", "read --types from a file (SQL, JSON or a list)")
+	fl.StringVar(&f.detection, "type-detection", "", "sample, full or none: how undeclared column types are found")
+	fl.StringSliceVar(&f.exclude, "exclude", nil, "columns to leave out (repeat or comma-separate)")
+	long := strings.TrimSpace(cmd.Long)
+	if long == "" {
+		long = cmd.Short + "."
+	}
+	cmd.Long = long + schemaHelp
+}
+
+// options are the import options the flags set, nil when none.
+func (f *typeFlags) options() (*v1.ImportOptions, error) {
+	if f.schema != "" && f.schemaFile != "" {
+		return nil, usageError("give the column types either with --types or --types-file, not both")
+	}
+	o := &v1.ImportOptions{}
+	set := false
+	if f.schemaFile != "" {
+		b, err := os.ReadFile(f.schemaFile)
+		if err != nil {
+			return nil, err
+		}
+		s := string(b)
+		o.Schema, set = &s, true
+	} else if f.schema != "" {
+		o.Schema, set = &f.schema, true
+	}
+	switch f.detection {
+	case "":
+	case "sample", "full", "none":
+		o.TypeDetection, set = &f.detection, true
+	default:
+		return nil, usageError("--type-detection must be sample, full or none")
+	}
+	if !set {
+		return nil, nil
+	}
+	return o, nil
+}
+
+// excluded are the column choices leaving out the --exclude columns, matched to the preview's columns
+// by name (exactly, else ignoring case) or key (an Excel column letter).
+func (f *typeFlags) excluded(cols []*v1.PreviewColumn) ([]*v1.ColumnChoice, error) {
+	var out []*v1.ColumnChoice
+	no := false
+	for _, name := range f.exclude {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		i := slices.IndexFunc(cols, func(c *v1.PreviewColumn) bool { return c.Name == name })
+		if i < 0 {
+			i = slices.IndexFunc(cols, func(c *v1.PreviewColumn) bool {
+				return strings.EqualFold(c.Name, name) || strings.EqualFold(c.Key, name)
+			})
+		}
+		if i < 0 {
+			names := make([]string, len(cols))
+			for j, c := range cols {
+				names[j] = c.Name
+			}
+			return nil, usageError("--exclude %s: no such column (the columns: %s)", name, strings.Join(names, ", "))
+		}
+		out = append(out, &v1.ColumnChoice{Key: cols[i].Key, Include: &no})
+	}
+	return out, nil
 }
 
 func (a *app) importFileCmd() *cobra.Command {
@@ -35,6 +127,8 @@ func (a *app) importFileCmd() *cobra.Command {
 		Use:   "file PATH",
 		Short: "Import a local file (CSV, TSV, JSON lines, Parquet or Excel) into a table",
 		Example: "  workbench imports file ./orders.csv --table orders\n" +
+			"  workbench imports file ./orders.csv --types 'id int, placed date, amount decimal(10,2)' --exclude notes\n" +
+			"  workbench imports file ./events.jsonl --types-file events.schema.json --type-detection full\n" +
 			"  workbench imports file ./budget.xlsx --dry-run",
 		Args: cobra.ExactArgs(1),
 		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
@@ -122,8 +216,23 @@ func (a *app) finishImport(ctx context.Context, cmd *cobra.Command, ws int64, p 
 	if p == nil {
 		return &Error{Code: ExitFailure, Message: "the server returned no preview"}
 	}
+	draftID := p.DraftId
 	discard := func() {
-		_, _ = a.clients().imports.DiscardImport(context.WithoutCancel(ctx), connect.NewRequest(&v1.DiscardImportRequest{WorkspaceId: ws, DraftId: p.DraftId}))
+		_, _ = a.clients().imports.DiscardImport(context.WithoutCancel(ctx), connect.NewRequest(&v1.DiscardImportRequest{WorkspaceId: ws, DraftId: draftID}))
+	}
+	opts, err := cf.types.options()
+	if err != nil {
+		discard()
+		return err
+	}
+	if opts != nil {
+		// Preview again with the type options, so the preview (and any schema error) is what's imported.
+		res, err := a.clients().imports.PreviewImport(ctx, connect.NewRequest(&v1.PreviewImportRequest{WorkspaceId: ws, DraftId: draftID, Options: opts}))
+		if err != nil {
+			discard()
+			return err
+		}
+		p = res.Msg.Preview
 	}
 	if p.Error != nil && *p.Error != "" {
 		discard()
@@ -144,8 +253,13 @@ func (a *app) finishImport(ctx context.Context, cmd *cobra.Command, ws int64, p 
 	if table == "" {
 		table = p.SuggestedTable
 	}
+	columns, err := cf.types.excluded(p.Columns)
+	if err != nil {
+		discard()
+		return err
+	}
 	res, err := a.clients().imports.CommitImport(ctx, connect.NewRequest(&v1.CommitImportRequest{
-		WorkspaceId: ws, DraftId: p.DraftId, Table: table,
+		WorkspaceId: ws, DraftId: p.DraftId, Table: table, Options: opts, Columns: columns,
 	}))
 	if err != nil {
 		discard()
@@ -167,7 +281,11 @@ func writePreview(w io.Writer, p *v1.ImportPreview) error {
 	}
 	t := newTable(w, "COLUMN", "TYPE", "NULLS", "ERRORS", "EXAMPLES")
 	for _, c := range p.Columns {
-		t.row(c.Name, c.Type, fmtOptInt(c.Nulls), fmtOptInt(c.Errors), truncate(strings.Join(c.Examples, ", "), 60))
+		typ := c.Type
+		if c.DetectedType != "" && c.DetectedType != c.Type {
+			typ += " (detected " + c.DetectedType + ")"
+		}
+		t.row(c.Name, typ, fmtOptInt(c.Nulls), fmtOptInt(c.Errors), truncate(strings.Join(c.Examples, ", "), 60))
 	}
 	return t.flush()
 }
@@ -186,6 +304,7 @@ func writeImported(w io.Writer, s *v1.Source, rows int64, warnings []string) err
 
 func (a *app) importPasteCmd() *cobra.Command {
 	var table, format, file string
+	var tf typeFlags
 	cmd := &cobra.Command{
 		Use:   "paste --table NAME [--format csv|tsv|jsonl] [PATH | --file PATH | -]",
 		Short: "Create a table from CSV, TSV or JSON-lines text (csv and tsv with a header row)",
@@ -218,11 +337,25 @@ func (a *app) importPasteCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			opts, err := tf.options()
+			if err != nil {
+				return err
+			}
+			// Pasted text has no preview: columns are named as the source names them.
+			var columns []*v1.ColumnChoice
+			no := false
+			for _, name := range tf.exclude {
+				if name = strings.TrimSpace(name); name != "" {
+					columns = append(columns, &v1.ColumnChoice{Key: name, Include: &no})
+				}
+			}
 			ws, err := a.workspaceID(ctx)
 			if err != nil {
 				return err
 			}
-			res, err := a.clients().imports.PasteImport(ctx, connect.NewRequest(&v1.PasteImportRequest{WorkspaceId: ws, Table: table, Format: format, Data: data}))
+			res, err := a.clients().imports.PasteImport(ctx, connect.NewRequest(&v1.PasteImportRequest{
+				WorkspaceId: ws, Table: table, Format: format, Data: data, Options: opts, Columns: columns,
+			}))
 			if err != nil {
 				return err
 			}
@@ -235,6 +368,7 @@ func (a *app) importPasteCmd() *cobra.Command {
 	cmd.Flags().StringVar(&table, "table", "", "table to create")
 	cmd.Flags().StringVar(&format, "format", "csv", "csv, tsv or jsonl (default: from the file's extension, else csv)")
 	cmd.Flags().StringVarP(&file, "file", "f", "", "read the data from a file (- for stdin)")
+	tf.add(cmd)
 	return cmd
 }
 
