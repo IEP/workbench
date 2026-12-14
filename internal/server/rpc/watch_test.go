@@ -198,6 +198,42 @@ func TestWatchWorkspaceStreamsChanges(t *testing.T) {
 		t.Fatalf("after removal: %v", short.Err())
 	}
 
+	// Changes coming faster than heartbeats don't put the check off: a busy workspace still ends a
+	// former member's stream.
+	if err := wsRepo.PutMembership(ctx, entities.Membership{WorkspaceID: ws, UserID: ann, Role: entities.RoleEditor}); err != nil {
+		t.Fatal(err)
+	}
+	req = connect.NewRequest(&v1.WatchWorkspaceRequest{WorkspaceId: ws})
+	as(ann, "", req)
+	busy, err := wsClient.WatchWorkspace(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = busy.Close() }()
+	if !busy.Receive() {
+		t.Fatal(busy.Err())
+	}
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(2 * time.Millisecond):
+				hub.Publish(live.Change{WorkspaceID: ws, Topics: []live.Topic{live.Data}})
+			}
+		}
+	}()
+	if err := wsRepo.DeleteMembership(ctx, ws, ann); err != nil {
+		t.Fatal(err)
+	}
+	for busy.Receive() {
+	}
+	if connect.CodeOf(busy.Err()) != connect.CodeNotFound {
+		t.Fatalf("busy stream after removal: %v", busy.Err())
+	}
+
 	// Closing the hub (server shutdown) ends the stream.
 	if err := wsRepo.PutMembership(ctx, entities.Membership{WorkspaceID: ws, UserID: ann, Role: entities.RoleEditor}); err != nil {
 		t.Fatal(err)

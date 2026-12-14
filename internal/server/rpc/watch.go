@@ -30,6 +30,20 @@ func (h *WorkspaceHandler) WatchWorkspace(ctx context.Context, req *connect.Requ
 	}
 	ticker := time.NewTicker(h.heartbeat)
 	defer ticker.Stop()
+	// Membership may end while the stream is open (removed, workspace deleted). It's checked again at
+	// least every heartbeat interval, counted from the last check: changes postpone heartbeats, never
+	// the check, so a busy workspace can't keep a former member's stream going.
+	checked := time.Now()
+	recheck := func() error {
+		if time.Since(checked) < h.heartbeat {
+			return nil
+		}
+		if _, err := h.access.Viewer(ctx, ws); err != nil {
+			return err
+		}
+		checked = time.Now()
+		return nil
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -37,13 +51,15 @@ func (h *WorkspaceHandler) WatchWorkspace(ctx context.Context, req *connect.Requ
 		case <-sub.Done():
 			return connect.NewError(connect.CodeUnavailable, errWatchEnded)
 		case c := <-sub.C():
+			if err := recheck(); err != nil {
+				return err
+			}
 			if err := stream.Send(&v1.WatchWorkspaceResponse{Event: &v1.WatchWorkspaceResponse_Change{Change: changeToProto(c)}}); err != nil {
 				return err
 			}
 			ticker.Reset(h.heartbeat)
 		case <-ticker.C:
-			// Membership may have ended (removed, workspace deleted) since the stream began.
-			if _, err := h.access.Viewer(ctx, ws); err != nil {
+			if err := recheck(); err != nil {
 				return err
 			}
 			if err := stream.Send(heartbeat); err != nil {
