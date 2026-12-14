@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package workbench.v1;
 
+import "google/protobuf/empty.proto";
 import "workbench/v1/common.proto";
 
 option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
@@ -31,6 +32,15 @@ service WorkspaceService {
 
   // Tables and views in the workspace database, with their columns.
   rpc ListTables(ListTablesRequest) returns (ListTablesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Streams what changes in the workspace, from any client (the UI, the CLI, scheduled refreshes), so
+  // a page can refetch what it shows. Messages say what kind of thing changed, never the data itself.
+  // The first message is a heartbeat, sent at once; another follows every 25 seconds of quiet. The
+  // stream ends when the caller loses access to the workspace or the server stops; reconnect and
+  // refetch everything then, as changes in between aren't replayed.
+  rpc WatchWorkspace(WatchWorkspaceRequest) returns (stream WatchWorkspaceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 }
@@ -112,4 +122,46 @@ message ListTablesRequest {
 
 message ListTablesResponse {
   repeated TableInfo tables = 1;
+}
+
+message WatchWorkspaceRequest {
+  int64 workspace_id = 1;
+}
+
+// What a change touched, as the views that show it.
+enum WorkspaceTopic {
+  WORKSPACE_TOPIC_UNSPECIFIED = 0;
+  // Changes were missed (the watcher fell behind): refetch everything.
+  WORKSPACE_TOPIC_ALL = 1;
+  // The workspace database's data: tables and views were created, changed or dropped.
+  WORKSPACE_TOPIC_DATA = 2;
+  // Imports, analyses, refresh schedules and other catalog metadata.
+  WORKSPACE_TOPIC_CATALOG = 3;
+  // Notebooks and folders; notebook_id says which notebook, when one did.
+  WORKSPACE_TOPIC_NOTEBOOKS = 4;
+  WORKSPACE_TOPIC_CUBES = 5;
+  WORKSPACE_TOPIC_CONNECTIONS = 6;
+  // The workspace itself: its name, its members, or it was deleted.
+  WORKSPACE_TOPIC_WORKSPACE = 7;
+  // An assistant thread.
+  WORKSPACE_TOPIC_ASSISTANT = 8;
+  // A notebook cell was run and its result kept (cell_id): a page showing the cell can show it too.
+  WORKSPACE_TOPIC_RESULTS = 9;
+}
+
+message WorkspaceChange {
+  repeated WorkspaceTopic topics = 1;
+  optional int64 notebook_id = 2;
+  // The Workbench-Client header of the request that made the change, so a page can skip its own
+  // changes (it already shows them). Empty for changes no client asked for, such as scheduled refreshes.
+  string origin = 3;
+  optional int64 cell_id = 4;
+}
+
+message WatchWorkspaceResponse {
+  oneof event {
+    WorkspaceChange change = 1;
+    // Nothing changed; the stream is alive.
+    google.protobuf.Empty heartbeat = 2;
+  }
 }

@@ -16,6 +16,7 @@ import (
 
 	"github.com/IEP/workbench/internal/auth"
 	"github.com/IEP/workbench/internal/config"
+	"github.com/IEP/workbench/internal/live"
 	"github.com/IEP/workbench/internal/server/rpc"
 )
 
@@ -37,6 +38,7 @@ type handlerParams struct {
 	Log      *slog.Logger
 	Identity *auth.Identity
 	Guard    *Guard
+	Hub      *live.Hub
 	Services []rpc.Service `group:"rpc"`
 	Routes   []Route       `group:"routes"`
 }
@@ -44,7 +46,7 @@ type handlerParams struct {
 // NewHandler assembles every endpoint behind the request guard and the identity middleware.
 func NewHandler(p handlerParams) (http.Handler, error) {
 	mux := http.NewServeMux()
-	opts := []connect.HandlerOption{connect.WithInterceptors(rpc.ErrorInterceptor(p.Log))}
+	opts := []connect.HandlerOption{connect.WithInterceptors(rpc.ErrorInterceptor(p.Log), rpc.ChangeInterceptor(p.Hub))}
 	for _, s := range p.Services {
 		pattern, h := s.Mount(opts...)
 		mux.Handle(pattern, h)
@@ -85,7 +87,7 @@ func WriteError(w http.ResponseWriter, err error, log *slog.Logger) {
 // Start listens on the configured address for the app's lifetime. Stopping the app shuts the server
 // down gracefully and waits for it; if the server stops serving on its own, Start asks fx to shut the
 // app down with exit code 1 rather than leave a process without a listener.
-func Start(lc fx.Lifecycle, shutdowner fx.Shutdowner, cfg *config.Config, handler http.Handler, log *slog.Logger) {
+func Start(lc fx.Lifecycle, shutdowner fx.Shutdowner, cfg *config.Config, handler http.Handler, hub *live.Hub, log *slog.Logger) {
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true) // gRPC and HTTP/2 clients without TLS
@@ -96,6 +98,8 @@ func Start(lc fx.Lifecycle, shutdowner fx.Shutdowner, cfg *config.Config, handle
 		ReadHeaderTimeout: 10 * time.Second,
 		// No write timeout: query results and exports stream for as long as they take.
 	}
+	// Watch streams never go idle on their own: ending them lets Shutdown finish.
+	srv.RegisterOnShutdown(hub.Close)
 	served := make(chan struct{}) // closed when Serve has returned
 	lc.Append(fx.Hook{
 		OnStart: func(context.Context) error {

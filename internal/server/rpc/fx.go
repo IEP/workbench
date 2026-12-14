@@ -39,6 +39,7 @@ var Module = fx.Module("rpc",
 		AsService(NewImportHandler),
 		AsService(NewConnectionHandler),
 	),
+	fx.Invoke(publishDataChanges),
 )
 
 // accountService assembles AccountService from its handlers: password and tokens here, provider keys

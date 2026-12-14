@@ -60,6 +60,9 @@ const (
 	// WorkspaceServiceListTablesProcedure is the fully-qualified name of the WorkspaceService's
 	// ListTables RPC.
 	WorkspaceServiceListTablesProcedure = "/workbench.v1.WorkspaceService/ListTables"
+	// WorkspaceServiceWatchWorkspaceProcedure is the fully-qualified name of the WorkspaceService's
+	// WatchWorkspace RPC.
+	WorkspaceServiceWatchWorkspaceProcedure = "/workbench.v1.WorkspaceService/WatchWorkspace"
 )
 
 // WorkspaceServiceClient is a client for the workbench.v1.WorkspaceService service.
@@ -81,6 +84,12 @@ type WorkspaceServiceClient interface {
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
 	// Tables and views in the workspace database, with their columns.
 	ListTables(context.Context, *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error)
+	// Streams what changes in the workspace, from any client (the UI, the CLI, scheduled refreshes), so
+	// a page can refetch what it shows. Messages say what kind of thing changed, never the data itself.
+	// The first message is a heartbeat, sent at once; another follows every 25 seconds of quiet. The
+	// stream ends when the caller loses access to the workspace or the server stops; reconnect and
+	// refetch everything then, as changes in between aren't replayed.
+	WatchWorkspace(context.Context, *connect.Request[v1.WatchWorkspaceRequest]) (*connect.ServerStreamForClient[v1.WatchWorkspaceResponse], error)
 }
 
 // NewWorkspaceServiceClient constructs a client for the workbench.v1.WorkspaceService service. By
@@ -151,6 +160,13 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		watchWorkspace: connect.NewClient[v1.WatchWorkspaceRequest, v1.WatchWorkspaceResponse](
+			httpClient,
+			baseURL+WorkspaceServiceWatchWorkspaceProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("WatchWorkspace")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -165,6 +181,7 @@ type workspaceServiceClient struct {
 	setMemberRole   *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
 	removeMember    *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
 	listTables      *connect.Client[v1.ListTablesRequest, v1.ListTablesResponse]
+	watchWorkspace  *connect.Client[v1.WatchWorkspaceRequest, v1.WatchWorkspaceResponse]
 }
 
 // ListWorkspaces calls workbench.v1.WorkspaceService.ListWorkspaces.
@@ -212,6 +229,11 @@ func (c *workspaceServiceClient) ListTables(ctx context.Context, req *connect.Re
 	return c.listTables.CallUnary(ctx, req)
 }
 
+// WatchWorkspace calls workbench.v1.WorkspaceService.WatchWorkspace.
+func (c *workspaceServiceClient) WatchWorkspace(ctx context.Context, req *connect.Request[v1.WatchWorkspaceRequest]) (*connect.ServerStreamForClient[v1.WatchWorkspaceResponse], error) {
+	return c.watchWorkspace.CallServerStream(ctx, req)
+}
+
 // WorkspaceServiceHandler is an implementation of the workbench.v1.WorkspaceService service.
 type WorkspaceServiceHandler interface {
 	// Workspaces the caller is a member of.
@@ -231,6 +253,12 @@ type WorkspaceServiceHandler interface {
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
 	// Tables and views in the workspace database, with their columns.
 	ListTables(context.Context, *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error)
+	// Streams what changes in the workspace, from any client (the UI, the CLI, scheduled refreshes), so
+	// a page can refetch what it shows. Messages say what kind of thing changed, never the data itself.
+	// The first message is a heartbeat, sent at once; another follows every 25 seconds of quiet. The
+	// stream ends when the caller loses access to the workspace or the server stops; reconnect and
+	// refetch everything then, as changes in between aren't replayed.
+	WatchWorkspace(context.Context, *connect.Request[v1.WatchWorkspaceRequest], *connect.ServerStream[v1.WatchWorkspaceResponse]) error
 }
 
 // NewWorkspaceServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -297,6 +325,13 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	workspaceServiceWatchWorkspaceHandler := connect.NewServerStreamHandler(
+		WorkspaceServiceWatchWorkspaceProcedure,
+		svc.WatchWorkspace,
+		connect.WithSchema(workspaceServiceMethods.ByName("WatchWorkspace")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/workbench.v1.WorkspaceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case WorkspaceServiceListWorkspacesProcedure:
@@ -317,6 +352,8 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 			workspaceServiceRemoveMemberHandler.ServeHTTP(w, r)
 		case WorkspaceServiceListTablesProcedure:
 			workspaceServiceListTablesHandler.ServeHTTP(w, r)
+		case WorkspaceServiceWatchWorkspaceProcedure:
+			workspaceServiceWatchWorkspaceHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -360,4 +397,8 @@ func (UnimplementedWorkspaceServiceHandler) RemoveMember(context.Context, *conne
 
 func (UnimplementedWorkspaceServiceHandler) ListTables(context.Context, *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.WorkspaceService.ListTables is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) WatchWorkspace(context.Context, *connect.Request[v1.WatchWorkspaceRequest], *connect.ServerStream[v1.WatchWorkspaceResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.WorkspaceService.WatchWorkspace is not implemented"))
 }

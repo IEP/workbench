@@ -50,6 +50,18 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
   const [view, setView] = useState<EditorView | null>(null)
   const [mode, setMode] = useState<'visual' | 'yaml'>('visual')
   const dirty = cube ? yaml !== cube.yaml : !!yaml.trim()
+  // Saved elsewhere (the CLI, another tab): show it, unless there are unsaved edits here, which win.
+  const [seenYaml, setSeenYaml] = useState(cube?.yaml)
+  // A new object per conflict, so the effect below warns once for each.
+  const [conflict, setConflict] = useState<{ name: string } | null>(null)
+  if (cube && cube.yaml !== seenYaml) {
+    setSeenYaml(cube.yaml)
+    if (yaml === seenYaml) setYaml(cube.yaml)
+    else if (yaml !== cube.yaml) setConflict({ name: cube.name })
+  }
+  useEffect(() => {
+    if (conflict) toast.warning(`${conflict.name} was changed elsewhere; saving replaces that change.`, { duration: 12_000 })
+  }, [conflict])
 
   const validation = useQuery({
     queryKey: ['cube-validate', wsId, cube?.name ?? null, debounced],

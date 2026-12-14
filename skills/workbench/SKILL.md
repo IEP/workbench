@@ -81,7 +81,7 @@ workbench cells add 12 --kind markdown --position 0 'Revenue by month, all count
 workbench cells update 12 41 --file query.sql
 workbench cells update 12 41 --name monthly_revenue
 workbench cells move 12 41 0                       # 0-based position
-workbench cells run 12 41                          # runs the cell's SQL with the notebook's params
+workbench cells run 12 41                          # runs the cell's SQL with the notebook's params; an open notebook shows the result
 workbench cells note 12 'March dips because of the outage on 2026-03-14.'   # markdown at the end
 workbench cells note 12 -- '- churn is up 3% since the EU plan change'
 workbench cells delete 12 44

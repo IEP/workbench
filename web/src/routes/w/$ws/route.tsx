@@ -5,6 +5,7 @@ import { notebooksQuery, requireSession } from '@/lib/queries'
 import { AppSidebar } from '@/components/app-sidebar'
 import { ThemeMenu } from '@/components/theme-menu'
 import { storedSidebarWidth } from '@/lib/sidebar-width'
+import { useWorkspaceLive } from '@/lib/live'
 import { NotebookFoldersProvider } from '@/components/notebook/folders'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Separator } from '@/components/ui/separator'
@@ -30,6 +31,7 @@ const sidebarWasOpen = () => !/(?:^|;\s*)sidebar_state=false(?:;|$)/.test(docume
 function WorkspaceLayout() {
   const { workspace, session } = Route.useRouteContext()
   const [sidebarWidth, setSidebarWidth] = useState(storedSidebarWidth)
+  useWorkspaceLive(workspace.id)
   return (
     <NotebookFoldersProvider key={workspace.id} wsId={workspace.id} canEdit={workspace.role !== 'viewer'}>
       <SidebarProvider

@@ -10,13 +10,14 @@ import { runCell } from '@/lib/cube'
 import type { Cell, ChartConfig } from '@/lib/api'
 import { CellShell } from './cell-shell'
 import { cellLabel, useNotebook } from './context'
-import { useCellSave } from './use-cell-save'
+import { useCellSave, useServerCell } from './use-cell-save'
 
 /** Visualizes another SQL or cube cell's result. Config: source cell, chart type, x column, y columns. */
 export function ChartCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
   const { wsId, notebookId, cells, canEdit, params } = useNotebook()
   const [cfg, setCfg] = useState<ChartConfig>(cell.config as ChartConfig)
-  const { save } = useCellSave(wsId, notebookId, cell.id)
+  const { save, sync } = useCellSave(wsId, notebookId, cell.id)
+  useServerCell(cell, sync, (c) => setCfg(c.config as ChartConfig))
   const sqlCells = cells.filter((c) => c.kind === 'sql' || c.kind === 'cube')
   const source = sqlCells.find((c) => c.id === cfg.sourceCellId)
   const result = useQueryResult(source ? cellKey(source.id) : undefined)

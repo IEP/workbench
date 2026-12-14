@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Toggle } from '@/components/ui/toggle'
 import { CellShell } from './cell-shell'
 import { cellLabel, useNotebook } from './context'
-import { useCellSave } from './use-cell-save'
+import { useCellSave, useServerCell } from './use-cell-save'
 
 /**
  * A cube query: picked members, filters and sort, kept as JSON in the cell. Running compiles it and runs
@@ -28,7 +28,8 @@ export function CubeCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -
   const { data: cubes = [] } = useQuery(cubesQuery(wsId))
   const [query, setQuery] = useState<CubeQuery>(() => parseCubeQuery(cell.content))
   const json = useMemo(() => cubeQueryJson(query), [query])
-  const { save } = useCellSave(wsId, notebookId, cell.id)
+  const { save, sync } = useCellSave(wsId, notebookId, cell.id)
+  useServerCell(cell, sync, (c) => setQuery(parseCubeQuery(c.content)))
   const key = cellKey(cell.id)
   const result = useQueryResult(key)
   const compiled = useCompiled(key)

@@ -64,6 +64,9 @@ func (r *Refresher) sweep(ctx context.Context, now time.Time, wait bool) int {
 			defer started.Done()
 			defer r.releaseClaim(d.workspaceID)
 			r.run(ctx, d)
+			if fn := r.onRun.Load(); fn != nil {
+				(*fn)(d.workspaceID)
+			}
 		}()
 	}
 	if wait {

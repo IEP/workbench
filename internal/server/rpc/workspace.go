@@ -3,6 +3,7 @@ package rpc
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/IEP/workbench/internal/apperr"
 	"github.com/IEP/workbench/internal/auth"
 	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/live"
 	"github.com/IEP/workbench/internal/query"
 	"github.com/IEP/workbench/internal/workspace"
 )
@@ -22,13 +24,16 @@ type WorkspaceHandler struct {
 	workspaces *workspace.Service
 	queries    *query.Service
 	catalog    *analysis.Catalog
+	hub        *live.Hub
+	heartbeat  time.Duration // between watch-stream heartbeats (heartbeatEvery)
 }
 
 var _ workbenchv1connect.WorkspaceServiceHandler = (*WorkspaceHandler)(nil)
 
-// NewWorkspaceHandler builds the handler; queries and catalog list the workspace's tables.
-func NewWorkspaceHandler(access *Access, workspaces *workspace.Service, queries *query.Service, catalog *analysis.Catalog) *WorkspaceHandler {
-	return &WorkspaceHandler{access: access, workspaces: workspaces, queries: queries, catalog: catalog}
+// NewWorkspaceHandler builds the handler; queries and catalog list the workspace's tables, hub
+// streams its changes.
+func NewWorkspaceHandler(access *Access, workspaces *workspace.Service, queries *query.Service, catalog *analysis.Catalog, hub *live.Hub) *WorkspaceHandler {
+	return &WorkspaceHandler{access: access, workspaces: workspaces, queries: queries, catalog: catalog, hub: hub, heartbeat: heartbeatEvery}
 }
 
 func (h *WorkspaceHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {

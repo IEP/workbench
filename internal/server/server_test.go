@@ -12,6 +12,7 @@ import (
 	"go.uber.org/fx/fxtest"
 
 	"github.com/IEP/workbench/internal/config"
+	"github.com/IEP/workbench/internal/live"
 )
 
 // recordingShutdowner remembers the shutdown requests it gets.
@@ -27,7 +28,7 @@ func TestStartStop(t *testing.T) {
 	lc := fxtest.NewLifecycle(t)
 	var sd recordingShutdowner
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	Start(lc, &sd, &config.Config{Addr: "127.0.0.1:0"}, ok, slog.New(slog.DiscardHandler))
+	Start(lc, &sd, &config.Config{Addr: "127.0.0.1:0"}, ok, live.NewHub(), slog.New(slog.DiscardHandler))
 	lc.RequireStart()
 	lc.RequireStop()
 	if sd.requests != 0 {

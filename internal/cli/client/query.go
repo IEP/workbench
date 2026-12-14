@@ -19,6 +19,10 @@ import (
 )
 
 const (
+	// The rows the UI asks for when it runs a notebook cell (web/src/lib/query-runner.ts). The server
+	// keeps a cell's result under the row limit it ran with, so `cells run` asks for as many: the open
+	// notebook can then show the result.
+	uiCellRows    = 10_000
 	defaultLimit  = 100
 	maxTableLimit = 500
 	maxCellWidth  = 120
@@ -96,13 +100,20 @@ func (a *app) queryCmd() *cobra.Command {
 
 // runQuery streams a query's result to stdout: an aligned table, or NDJSON with --json.
 func (a *app) runQuery(ctx context.Context, cmd *cobra.Command, req *v1.RunQueryRequest, limit int64) error {
+	return a.runQueryShowing(ctx, cmd, req, limit, limit)
+}
+
+// runQueryShowing runs the query for up to fetch rows and prints the first limit of them. The rest are
+// read and dropped: the server keeps a cell's result only once it has all been sent.
+func (a *app) runQueryShowing(ctx context.Context, cmd *cobra.Command, req *v1.RunQueryRequest, fetch, limit int64) error {
 	if limit <= 0 {
 		return usageError("--limit must be positive")
 	}
 	if !a.json && limit > maxTableLimit {
 		return usageError("--limit is at most %d for table output; use --json for more, or query export for whole results", maxTableLimit)
 	}
-	req.Limit = &limit
+	fetch = max(fetch, limit)
+	req.Limit = &fetch
 	qid := newQueryID()
 	req.QueryId = &qid
 
@@ -115,12 +126,16 @@ func (a *app) runQuery(ctx context.Context, cmd *cobra.Command, req *v1.RunQuery
 
 	out := cmd.OutOrStdout()
 	var res queryResult
+	var seen int64 // rows received, printed or not
 	for stream.Receive() {
 		switch ev := stream.Msg().Event.(type) {
 		case *v1.RunQueryResponse_Header:
 			res.cols = ev.Header.Columns
 		case *v1.RunQueryResponse_Rows:
 			for _, r := range ev.Rows.JsonRows {
+				if seen++; seen > limit {
+					continue
+				}
 				vals, err := parseRow(r)
 				if err != nil {
 					return err
@@ -157,7 +172,11 @@ func (a *app) runQuery(ctx context.Context, cmd *cobra.Command, req *v1.RunQuery
 			return err
 		}
 	}
-	fmt.Fprintln(cmd.ErrOrStderr(), resultSummary(res.done, limit))
+	done := res.done
+	if seen > limit {
+		done = &v1.ResultDone{Rows: limit, Truncated: true}
+	}
+	fmt.Fprintln(cmd.ErrOrStderr(), resultSummary(done, limit))
 	return nil
 }
 
