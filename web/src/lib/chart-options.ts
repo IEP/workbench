@@ -60,7 +60,9 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
       type: xAxisType,
       ...axisName(cfg.xLabel, 'x', axisColor),
       axisLine: { lineStyle: { color: gridColor } },
-      axisLabel: { color: axisColor },
+      // A category is a bar group: every one keeps its label (ECharts would drop every other one when crowded);
+      // Chart wraps them to the slot width.
+      axisLabel: xAxisType === 'category' ? { color: axisColor, interval: 0 } : { color: axisColor },
       data: xAxisType === 'category' ? rows.map((r) => String(r[xi])) : undefined,
     },
     yAxis:
