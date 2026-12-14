@@ -1,0 +1,34 @@
+# Workbench
+
+> A data workbench: data imported into an embedded DuckDB database per workspace, analyzed with SQL (DuckDB's dialect) in notebooks (in nested folders), charted, saved as named analyses, with lineage between them. This server is at {{.BaseURL}} ({{.Mode}}-user mode).
+
+This server has **no MCP endpoint**. Agents use the `workbench` command-line client instead: it covers browsing and querying data, notebooks, folders, cells, charts, parameters, history, imports and analyses, with readable output (or `--json`) and exit codes that say what went wrong.
+
+## Set up the CLI
+
+1. Get the `workbench` binary (the server and the client are the same program):
+   - with Go: `go install github.com/IEP/workbench/cmd/workbench@latest`
+   - or from the server's Docker image: `docker run --rm --network host workbench:local <command>`
+2. Point it at this server:
+   - `export WORKBENCH_URL={{.BaseURL}}`
+{{- if .Multi}}
+   - `export WORKBENCH_TOKEN=wbk_…` — a personal access token. A person creates it in the web UI ({{.BaseURL}}, *your account → access tokens*) with scope `read` (query only), `write` (also notebooks, imports, analyses) or `admin`, optionally limited to one workspace. Ask the user for one; never ask for their password.
+{{- else}}
+   - no token: this server runs in single-user mode, without sign-in.
+{{- end}}
+3. Install the agent skill, which explains the commands and how to use them well: `workbench skill install` (writes `~/.claude/skills/workbench/SKILL.md`; `workbench skill show` prints it).
+
+## First commands
+
+- `workbench workspaces list` — the workspaces you can use; pick one with `-w <id or slug>` when there are several
+- `workbench tables list`, `workbench tables describe <table>` — what data there is
+- `workbench query estimate "<sql>"`, then `workbench query run "<sql>" -n 100` — query with a row limit
+- `workbench notebooks list`, `workbench notebooks show <notebook> --markdown` — existing work
+- `workbench --help`, `workbench <command> --help` — everything else
+
+## Rules
+
+- Query parameters are placeholders with a DuckDB type (`{region:VARCHAR}`, `{since:DATE}`) whose values are sent separately (`-p region=North`) and cast to that type; never paste values into SQL.
+- Run one statement at a time; use `--json` or `workbench query export` for other output formats.
+- Each notebook change made through the CLI is kept in the notebook's history, so a person can undo it.
+- Not available to agents on purpose: creating connections (their secrets would pass through the agent), dropping tables or analyses, and account, token and member management. Ask the user to do those in the web UI.

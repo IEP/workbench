@@ -1,0 +1,637 @@
+package client
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/spf13/cobra"
+	"google.golang.org/protobuf/encoding/protojson"
+
+	v1 "github.com/IEP/workbench/gen/workbench/v1"
+	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
+)
+
+// fakeServer records what the CLI sent and answers with canned data.
+type fakeServer struct {
+	mu          sync.Mutex
+	headers     map[string]http.Header // last request headers by procedure name
+	requests    map[string]any         // last request message by procedure name
+	rows        []string
+	exportFails bool
+	started     chan struct{} // a slow query began
+	canceled    chan struct{} // a slow query saw its client go away
+}
+
+func (f *fakeServer) record(name string, h http.Header, msg any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.headers[name] = h.Clone()
+	f.requests[name] = msg
+}
+
+func (f *fakeServer) header(name string) http.Header {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.headers[name]
+}
+
+func (f *fakeServer) request(name string) any {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.requests[name]
+}
+
+type fakeWorkspaces struct {
+	workbenchv1connect.UnimplementedWorkspaceServiceHandler
+	f *fakeServer
+}
+
+func (s fakeWorkspaces) ListWorkspaces(_ context.Context, req *connect.Request[v1.ListWorkspacesRequest]) (*connect.Response[v1.ListWorkspacesResponse], error) {
+	s.f.record("ListWorkspaces", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.ListWorkspacesResponse{Workspaces: []*v1.Workspace{
+		{Id: 7, Slug: "sales", Name: "Sales", Role: v1.Role_ROLE_EDITOR},
+		{Id: 8, Slug: "ops", Name: "Ops", Role: v1.Role_ROLE_VIEWER},
+	}}), nil
+}
+
+type fakeQuery struct {
+	workbenchv1connect.UnimplementedQueryServiceHandler
+	f *fakeServer
+}
+
+func (s fakeQuery) RunQuery(ctx context.Context, req *connect.Request[v1.RunQueryRequest], stream *connect.ServerStream[v1.RunQueryResponse]) error {
+	s.f.record("RunQuery", req.Header(), req.Msg)
+	if strings.Contains(req.Msg.Sql, "broken") {
+		_ = stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Header{Header: &v1.ResultHeader{Columns: []string{"x"}}}})
+		return stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Error{Error: &v1.StreamError{Message: "Table with name nope does not exist!", Code: "Catalog"}}})
+	}
+	if strings.Contains(req.Msg.Sql, "slow") {
+		_ = stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Header{Header: &v1.ResultHeader{Columns: []string{"x"}}}})
+		close(s.f.started)
+		<-ctx.Done()
+		close(s.f.canceled)
+		return ctx.Err()
+	}
+	if strings.Contains(req.Msg.Sql, "cut") {
+		return stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Header{Header: &v1.ResultHeader{Columns: []string{"x"}}}})
+	}
+	msgs := []*v1.RunQueryResponse{
+		{Event: &v1.RunQueryResponse_Header{Header: &v1.ResultHeader{Columns: []string{"id", "city"}, Types: []string{"UInt64", "String"}}}},
+		{Event: &v1.RunQueryResponse_Rows{Rows: &v1.RowBatch{JsonRows: s.f.rows}}},
+		{Event: &v1.RunQueryResponse_Done{Done: &v1.ResultDone{Rows: int64(len(s.f.rows)), Truncated: true}}},
+	}
+	for _, m := range msgs {
+		if err := stream.Send(m); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s fakeQuery) ExportQuery(_ context.Context, req *connect.Request[v1.ExportQueryRequest], stream *connect.ServerStream[v1.ExportQueryResponse]) error {
+	s.f.record("ExportQuery", req.Header(), req.Msg)
+	if err := stream.Send(&v1.ExportQueryResponse{Event: &v1.ExportQueryResponse_Header{Header: &v1.ExportHeader{Filename: "result." + req.Msg.Format}}}); err != nil {
+		return err
+	}
+	if err := stream.Send(&v1.ExportQueryResponse{Event: &v1.ExportQueryResponse_Chunk{Chunk: []byte("id,city\n1,Berlin\n")}}); err != nil {
+		return err
+	}
+	if s.f.exportFails {
+		return connect.NewError(connect.CodeInternal, errors.New("connection lost"))
+	}
+	return nil
+}
+
+type fakeNotebooks struct {
+	workbenchv1connect.UnimplementedNotebookServiceHandler
+	f *fakeServer
+}
+
+func (s fakeNotebooks) notebook() *v1.GetNotebookResponse {
+	return &v1.GetNotebookResponse{
+		Notebook: &v1.Notebook{Id: 12, Title: "Revenue", Params: map[string]string{"country": "DE"}},
+		Cells: []*v1.Cell{
+			{Id: 40, Position: 0, Kind: v1.CellKind_CELL_KIND_MARKDOWN, Content: "Notes"},
+			{Id: 41, Position: 1, Kind: v1.CellKind_CELL_KIND_SQL, Content: "SELECT {country:VARCHAR}"},
+		},
+	}
+}
+
+func (s fakeNotebooks) ListNotebooks(_ context.Context, req *connect.Request[v1.ListNotebooksRequest]) (*connect.Response[v1.ListNotebooksResponse], error) {
+	s.f.record("ListNotebooks", req.Header(), req.Msg)
+	folder, finance := int64(3), int64(3)
+	return connect.NewResponse(&v1.ListNotebooksResponse{
+		Notebooks: []*v1.Notebook{{Id: 12, Title: "Revenue", FolderId: &folder}, {Id: 13, Title: "Scratch"}},
+		Folders: []*v1.Folder{
+			{Id: 3, Name: "Finance"},
+			{Id: 5, Name: "2026", ParentId: &finance},
+			{Id: 6, Name: "Sales"},
+			{Id: 7, Name: "2026", ParentId: func() *int64 { v := int64(6); return &v }()},
+		},
+	}), nil
+}
+
+func (s fakeNotebooks) GetNotebook(_ context.Context, req *connect.Request[v1.GetNotebookRequest]) (*connect.Response[v1.GetNotebookResponse], error) {
+	s.f.record("GetNotebook", req.Header(), req.Msg)
+	if req.Msg.NotebookId != 12 {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("notebook not found"))
+	}
+	return connect.NewResponse(s.notebook()), nil
+}
+
+func (s fakeNotebooks) CreateFolder(_ context.Context, req *connect.Request[v1.CreateFolderRequest]) (*connect.Response[v1.CreateFolderResponse], error) {
+	s.f.record("CreateFolder", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.CreateFolderResponse{Folder: &v1.Folder{Id: 20, Name: req.Msg.Name, ParentId: req.Msg.ParentId}}), nil
+}
+
+func (s fakeNotebooks) MoveFolder(_ context.Context, req *connect.Request[v1.MoveFolderRequest]) (*connect.Response[v1.MoveFolderResponse], error) {
+	s.f.record("MoveFolder", req.Header(), req.Msg)
+	if req.Msg.GetParentId() == req.Msg.FolderId {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("a folder can't go inside itself"))
+	}
+	return connect.NewResponse(&v1.MoveFolderResponse{Folder: &v1.Folder{Id: req.Msg.FolderId, ParentId: req.Msg.ParentId}}), nil
+}
+
+func (s fakeNotebooks) UpdateNotebook(_ context.Context, req *connect.Request[v1.UpdateNotebookRequest]) (*connect.Response[v1.UpdateNotebookResponse], error) {
+	s.f.record("UpdateNotebook", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.UpdateNotebookResponse{Notebook: &v1.Notebook{Id: 12, Title: req.Msg.GetTitle()}}), nil
+}
+
+func (s fakeNotebooks) UpdateCell(_ context.Context, req *connect.Request[v1.UpdateCellRequest]) (*connect.Response[v1.UpdateCellResponse], error) {
+	s.f.record("UpdateCell", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.UpdateCellResponse{Cell: &v1.Cell{Id: req.Msg.CellId}}), nil
+}
+
+func (s fakeNotebooks) SetNotebookParam(_ context.Context, req *connect.Request[v1.SetNotebookParamRequest]) (*connect.Response[v1.SetNotebookParamResponse], error) {
+	s.f.record("SetNotebookParam", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.SetNotebookParamResponse{Notebook: &v1.Notebook{Id: 12}}), nil
+}
+
+func (s fakeNotebooks) MoveNotebook(_ context.Context, req *connect.Request[v1.MoveNotebookRequest]) (*connect.Response[v1.MoveNotebookResponse], error) {
+	s.f.record("MoveNotebook", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.MoveNotebookResponse{Notebook: &v1.Notebook{Id: 12}}), nil
+}
+
+type fakeImports struct {
+	workbenchv1connect.UnimplementedImportServiceHandler
+	f *fakeServer
+}
+
+func (s fakeImports) CommitImport(_ context.Context, req *connect.Request[v1.CommitImportRequest]) (*connect.Response[v1.CommitImportResponse], error) {
+	s.f.record("CommitImport", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.CommitImportResponse{Source: &v1.Source{Table: req.Msg.Table}, Rows: 2, Warnings: []string{"1 bad date"}}), nil
+}
+
+func (s fakeImports) PasteImport(_ context.Context, req *connect.Request[v1.PasteImportRequest]) (*connect.Response[v1.PasteImportResponse], error) {
+	s.f.record("PasteImport", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.PasteImportResponse{Source: &v1.Source{Table: req.Msg.Table}, Rows: 1}), nil
+}
+
+type fakeAnalyses struct {
+	workbenchv1connect.UnimplementedAnalysisServiceHandler
+	f *fakeServer
+}
+
+func (s fakeAnalyses) GetAnalysis(_ context.Context, req *connect.Request[v1.GetAnalysisRequest]) (*connect.Response[v1.GetAnalysisResponse], error) {
+	s.f.record("GetAnalysis", req.Header(), req.Msg)
+	if req.Msg.Name != "monthly" {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("no analysis "+req.Msg.Name))
+	}
+	return connect.NewResponse(&v1.GetAnalysisResponse{Analysis: &v1.Analysis{Id: 99, Name: "monthly"}}), nil
+}
+
+func (s fakeAnalyses) UpdateAnalysis(_ context.Context, req *connect.Request[v1.UpdateAnalysisRequest]) (*connect.Response[v1.UpdateAnalysisResponse], error) {
+	s.f.record("UpdateAnalysis", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.UpdateAnalysisResponse{Analysis: &v1.Analysis{Id: 99, Name: "monthly", Warnings: []string{"weekly stopped working"}}}), nil
+}
+
+func newFakeServer(t *testing.T) (*fakeServer, *httptest.Server) {
+	t.Helper()
+	f := &fakeServer{
+		headers: map[string]http.Header{}, requests: map[string]any{},
+		started: make(chan struct{}), canceled: make(chan struct{}),
+	}
+	mux := http.NewServeMux()
+	mux.Handle(workbenchv1connect.NewWorkspaceServiceHandler(fakeWorkspaces{f: f}))
+	mux.Handle(workbenchv1connect.NewQueryServiceHandler(fakeQuery{f: f}))
+	mux.Handle(workbenchv1connect.NewNotebookServiceHandler(fakeNotebooks{f: f}))
+	mux.Handle(workbenchv1connect.NewImportServiceHandler(fakeImports{f: f}))
+	mux.Handle(workbenchv1connect.NewAnalysisServiceHandler(fakeAnalyses{f: f}))
+	mux.HandleFunc("POST /api/workspaces/{id}/uploads", func(w http.ResponseWriter, r *http.Request) {
+		_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		part, err := multipart.NewReader(r.Body, params["boundary"]).NextPart()
+		if err != nil || part.FormName() != "file" {
+			http.Error(w, `{"error":"no file"}`, http.StatusBadRequest)
+			return
+		}
+		data, _ := io.ReadAll(part)
+		f.record("upload", r.Header, r.PathValue("id")+":"+part.FileName()+":"+string(data))
+		b, _ := protojson.Marshal(&v1.ImportPreview{
+			DraftId: "d1", Kind: "file", Format: "csv", SuggestedTable: "orders",
+			Columns: []*v1.PreviewColumn{{Name: "id", Type: "Int64"}},
+		})
+		_, _ = w.Write(b)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return f, srv
+}
+
+// runCLI runs the client commands under a throwaway root, as the workbench binary would, with
+// --server pointing at srv and the workbench environment variables cleared.
+func runCLI(t *testing.T, srv *httptest.Server, stdin string, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
+	return execCLI(context.Background(), t, nil, stdin, append([]string{"--server", srv.URL + "/"}, args...)...)
+}
+
+// execCLI runs the client commands with exactly these environment variables and arguments.
+func execCLI(ctx context.Context, t *testing.T, env map[string]string, stdin string, args ...string) (stdout, stderr string, err error) {
+	t.Helper()
+	for _, k := range []string{envServer, envToken, envWorkspace} {
+		t.Setenv(k, env[k])
+	}
+	root := &cobra.Command{Use: "workbench", SilenceErrors: true}
+	Register(root)
+	var out, errOut bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&errOut)
+	root.SetIn(strings.NewReader(stdin))
+	root.SetArgs(args)
+	err = root.ExecuteContext(ctx)
+	return out.String(), errOut.String(), err
+}
+
+func TestHeadersOnEveryKindOfCall(t *testing.T) {
+	f, srv := newFakeServer(t)
+	f.rows = []string{`[1,"Berlin"]`}
+	if _, _, err := runCLI(t, srv, "", "--token", "wbk_1_s", "-w", "sales", "query", "run", "SELECT 1"); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "orders.csv")
+	if err := os.WriteFile(file, []byte("id\n1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := runCLI(t, srv, "", "--token", "wbk_1_s", "-w", "sales", "imports", "file", file); err != nil {
+		t.Fatal(err)
+	}
+	for _, call := range []string{"ListWorkspaces", "RunQuery", "upload", "CommitImport"} {
+		h := f.header(call)
+		if h.Get("Authorization") != "Bearer wbk_1_s" || h.Get("X-Workbench-Via") != "cli" {
+			t.Errorf("%s: headers %v", call, h)
+		}
+	}
+	if got := f.request("upload"); got != "7:orders.csv:id\n1\n" {
+		t.Errorf("upload got %q", got)
+	}
+	if got := f.request("CommitImport").(*v1.CommitImportRequest); got.Table != "orders" || got.DraftId != "d1" || got.WorkspaceId != 7 {
+		t.Errorf("commit got %v", got)
+	}
+}
+
+func TestQueryRun(t *testing.T) {
+	f, srv := newFakeServer(t)
+	f.rows = []string{`["18446744073709551615","Berlin"]`, `[2,null]`}
+
+	out, errOut, err := runCLI(t, srv, "", "-w", "7", "query", "run", "--param", "country=DE", "SELECT", "*", "FROM", "t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "id                    city\n18446744073709551615  Berlin\n2                     NULL\n"
+	if out != want {
+		t.Errorf("table output:\n%s\nwant:\n%s", out, want)
+	}
+	if !strings.Contains(errOut, "truncated at --limit 100") {
+		t.Errorf("stderr %q", errOut)
+	}
+	req := f.request("RunQuery").(*v1.RunQueryRequest)
+	if req.Sql != "SELECT * FROM t" || req.GetLimit() != 100 || req.Params["country"] != "DE" || !strings.HasPrefix(req.GetQueryId(), "cli-") {
+		t.Errorf("request %v", req)
+	}
+
+	out, _, err = runCLI(t, srv, "SELECT 2", "-w", "sales", "--json", "query", "run", "--limit", "1000", "-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != `{"id":"18446744073709551615","city":"Berlin"}`+"\n"+`{"id":2,"city":null}`+"\n" {
+		t.Errorf("ndjson output %q", out)
+	}
+
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "query", "run", "--limit", "501", "SELECT 1"); ExitCode(err) != ExitInvalid {
+		t.Errorf("limit above 500 without --json: %v", err)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "query", "run", "SELECT broken"); err == nil || !strings.Contains(err.Error(), "Table with name nope does not exist! (Catalog error)") {
+		t.Errorf("stream error: %v", err)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "query", "run", "SELECT cut"); err == nil || !strings.Contains(err.Error(), "ended early") {
+		t.Errorf("stream without done: %v", err)
+	}
+	if _, _, err := runCLI(t, srv, "", "query", "run", "SELECT 1"); ExitCode(err) != ExitInvalid || !strings.Contains(err.Error(), "several workspaces") {
+		t.Errorf("no workspace chosen: %v", err)
+	}
+}
+
+func TestQueryExport(t *testing.T) {
+	f, srv := newFakeServer(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "out.tsv")
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "query", "export", "SELECT 1", "-o", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); string(b) != "id,city\n1,Berlin\n" || !strings.Contains(out, "wrote "+path) {
+		t.Errorf("file %q, output %q", b, out)
+	}
+	if got := f.request("ExportQuery").(*v1.ExportQueryRequest); got.Format != "tsv" {
+		t.Errorf("format from extension: %q", got.Format)
+	}
+
+	f.exportFails = true
+	failed := filepath.Join(dir, "failed.csv")
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "query", "export", "SELECT 1", "-o", failed); err == nil {
+		t.Fatal("want an error")
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 || entries[0].Name() != "out.tsv" {
+		t.Errorf("a failed export left files behind: %v", entries)
+	}
+}
+
+func TestNotebookCommands(t *testing.T) {
+	f, srv := newFakeServer(t)
+
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "notebooks", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "Finance/  (folder 3)") || !strings.Contains(out, "12    Revenue") || !strings.Contains(out, "(top level)") {
+		t.Errorf("list:\n%s", out)
+	}
+
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "notebooks", "show", "Revenue", "--markdown")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(out, "# Revenue\n") || !strings.Contains(out, "```sql\nSELECT {country:VARCHAR}\n```") {
+		t.Errorf("markdown:\n%s", out)
+	}
+
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "notebooks", "rename", "12", "New title"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("UpdateNotebook").(*v1.UpdateNotebookRequest); got.GetTitle() != "New title" || got.Params != nil {
+		t.Errorf("rename must not send params: %v", got)
+	}
+
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "notebooks", "move", "12", "--top"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("MoveNotebook").(*v1.MoveNotebookRequest); got.FolderId != nil {
+		t.Errorf("move to top sent a folder: %v", got)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "notebooks", "move", "12", "--folder", "Finance"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("MoveNotebook").(*v1.MoveNotebookRequest); got.GetFolderId() != 3 {
+		t.Errorf("move to folder: %v", got)
+	}
+
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "params", "clear", "12", "country"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("SetNotebookParam").(*v1.SetNotebookParamRequest); got.Value != nil || got.Name != "country" {
+		t.Errorf("clear sent a value: %v", got)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "params", "set", "12", "country", ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("SetNotebookParam").(*v1.SetNotebookParamRequest); got.Value == nil || *got.Value != "" {
+		t.Errorf("set empty value: %v", got)
+	}
+
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "cells", "update", "12", "41", "--name", "by_country"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("UpdateCell").(*v1.UpdateCellRequest); got.Content != nil || got.GetName() != "by_country" {
+		t.Errorf("rename-only update touched content: %v", got)
+	}
+
+	f.rows = []string{`["DE"]`}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "cells", "run", "12", "41"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("RunQuery").(*v1.RunQueryRequest); got.GetCellId() != 41 || got.Params["country"] != "DE" || got.Sql != "SELECT {country:VARCHAR}" {
+		t.Errorf("cell run request %v", got)
+	}
+
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "notebooks", "show", "99"); ExitCode(err) != ExitNotFound {
+		t.Errorf("missing notebook: %v", err)
+	}
+}
+
+func TestAnalysisUpdateByName(t *testing.T) {
+	f, srv := newFakeServer(t)
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "analyses", "update", "monthly", "--materialization", "table")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := f.request("UpdateAnalysis").(*v1.UpdateAnalysisRequest)
+	if got.AnalysisId != 99 || got.Sql != nil || got.Materialization != v1.Materialization_MATERIALIZATION_TABLE {
+		t.Errorf("request %v", got)
+	}
+	if !strings.Contains(out, "warning: weekly stopped working") {
+		t.Errorf("output %q", out)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "analyses", "update", "monthly"); ExitCode(err) != ExitInvalid {
+		t.Errorf("nothing to change: %v", err)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "analyses", "refresh", "nope"); ExitCode(err) != ExitNotFound {
+		t.Errorf("unknown analysis: %v", err)
+	}
+}
+
+func TestServerUnreachable(t *testing.T) {
+	_, srv := newFakeServer(t)
+	srv.Close()
+	_, _, err := runCLI(t, srv, "", "workspaces", "list")
+	if ExitCode(err) != ExitUnavailable || !strings.Contains(err.Error(), "cannot reach") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestSettingsFromEnvironment(t *testing.T) {
+	f, srv := newFakeServer(t)
+	f.rows = []string{`[1,"Berlin"]`}
+	env := map[string]string{envServer: srv.URL, envToken: "env-token", envWorkspace: "ops"}
+	if _, _, err := execCLI(context.Background(), t, env, "", "query", "run", "SELECT 1"); err != nil {
+		t.Fatal(err)
+	}
+	if h := f.header("RunQuery"); h.Get("Authorization") != "Bearer env-token" {
+		t.Errorf("token from env: %v", h)
+	}
+	if got := f.request("RunQuery").(*v1.RunQueryRequest); got.WorkspaceId != 8 {
+		t.Errorf("workspace from env: %d", got.WorkspaceId)
+	}
+
+	// Flags win over the environment, and may follow the subcommand.
+	env[envServer] = "http://127.0.0.1:1"
+	out, _, err := execCLI(context.Background(), t, env, "", "query", "run", "SELECT 1", "--json", "-w", "sales", "--token", "flag-token", "--server", srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h := f.header("RunQuery"); h.Get("Authorization") != "Bearer flag-token" {
+		t.Errorf("token flag: %v", h)
+	}
+	if got := f.request("RunQuery").(*v1.RunQueryRequest); got.WorkspaceId != 7 {
+		t.Errorf("workspace flag: %d", got.WorkspaceId)
+	}
+	if out != `{"id":1,"city":"Berlin"}`+"\n" {
+		t.Errorf("--json after the subcommand: %q", out)
+	}
+}
+
+func TestInterruptStopsQuery(t *testing.T) {
+	f, srv := newFakeServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-f.started
+		cancel()
+	}()
+	_, _, err := execCLI(ctx, t, nil, "", "--server", srv.URL, "-w", "sales", "query", "run", "SELECT slow")
+	if ExitCode(err) != ExitCanceled {
+		t.Fatalf("got %v (code %d)", err, ExitCode(err))
+	}
+	select {
+	case <-f.canceled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the server never saw the query canceled")
+	}
+}
+
+func TestFolderCommands(t *testing.T) {
+	f, srv := newFakeServer(t)
+
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "folders", "list")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"3   Finance  Finance       1", "5     2026   Finance/2026  0", "7     2026   Sales/2026    0"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("folders list lacks %q:\n%s", want, out)
+		}
+	}
+
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "folders", "create", "Q1", "--parent", "Sales/2026")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("CreateFolder").(*v1.CreateFolderRequest); got.GetParentId() != 7 || got.Name != "Q1" || !strings.Contains(out, "in Sales/2026") {
+		t.Errorf("create: %v, %q", got, out)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "folders", "create", "Top"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("CreateFolder").(*v1.CreateFolderRequest); got.ParentId != nil {
+		t.Errorf("top-level create sent a parent: %v", got)
+	}
+
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "folders", "move", "finance/2026", "--parent", "Sales"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("MoveFolder").(*v1.MoveFolderRequest); got.FolderId != 5 || got.GetParentId() != 6 {
+		t.Errorf("move: %v", got)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "folders", "move", "5", "--top"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("MoveFolder").(*v1.MoveFolderRequest); got.ParentId != nil {
+		t.Errorf("move to top sent a parent: %v", got)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "folders", "move", "Sales", "--parent", "Sales"); ExitCode(err) != ExitInvalid {
+		t.Errorf("server refusal: %v", err)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "folders", "move", "Sales"); ExitCode(err) != ExitInvalid {
+		t.Errorf("no destination: %v", err)
+	}
+
+	_, _, err = runCLI(t, srv, "", "-w", "sales", "notebooks", "move", "12", "--folder", "2026")
+	if ExitCode(err) != ExitInvalid || !strings.Contains(err.Error(), "Finance/2026") || !strings.Contains(err.Error(), "Sales/2026") {
+		t.Errorf("ambiguous name: %v", err)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "notebooks", "move", "12", "--folder", "Sales/2026"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("MoveNotebook").(*v1.MoveNotebookRequest); got.GetFolderId() != 7 {
+		t.Errorf("notebook move by path: %v", got)
+	}
+}
+
+// imports paste reads a positional PATH, --file PATH or stdin (-); the format follows the file's
+// extension unless --format is given.
+func TestImportsPaste(t *testing.T) {
+	dir := t.TempDir()
+	jsonl := filepath.Join(dir, "events.jsonl")
+	if err := os.WriteFile(jsonl, []byte(`{"a":1}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	txt := filepath.Join(dir, "events.txt")
+	if err := os.WriteFile(txt, []byte("a\n1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name       string
+		stdin      string
+		args       []string
+		wantFormat string
+		wantData   string
+		wantCode   int
+	}{
+		{name: "positional path", args: []string{jsonl}, wantFormat: "jsonl", wantData: `{"a":1}` + "\n"},
+		{name: "--file path", args: []string{"-f", jsonl}, wantFormat: "jsonl", wantData: `{"a":1}` + "\n"},
+		{name: "--format wins", args: []string{"--format", "csv", jsonl}, wantFormat: "csv", wantData: `{"a":1}` + "\n"},
+		{name: "unknown extension", args: []string{txt}, wantFormat: "csv", wantData: "a\n1\n"},
+		{name: "stdin", stdin: "a\tb\n", args: []string{"--format", "tsv", "-"}, wantFormat: "tsv", wantData: "a\tb\n"},
+		{name: "both", args: []string{"-f", jsonl, jsonl}, wantCode: ExitInvalid},
+		{name: "neither", args: nil, wantCode: ExitInvalid},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f, srv := newFakeServer(t)
+			args := append([]string{"-w", "sales", "imports", "paste", "--table", "events"}, c.args...)
+			_, _, err := runCLI(t, srv, c.stdin, args...)
+			if code := ExitCode(err); code != c.wantCode {
+				t.Fatalf("exit code %d (%v), want %d", code, err, c.wantCode)
+			}
+			if c.wantCode != 0 {
+				return
+			}
+			got := f.request("PasteImport").(*v1.PasteImportRequest)
+			if got.Format != c.wantFormat || got.Data != c.wantData || got.Table != "events" {
+				t.Errorf("pasted %q as %s into %s", got.Data, got.Format, got.Table)
+			}
+		})
+	}
+}
+
+// A file that can't be read fails the upload with that reason, not as an unreachable server, and the
+// upload has finished with the file before the command returns.
+func TestImportsFileUnreadable(t *testing.T) {
+	_, srv := newFakeServer(t)
+	_, _, err := runCLI(t, srv, "", "-w", "sales", "imports", "file", t.TempDir())
+	if err == nil || ExitCode(err) == ExitUnavailable || !strings.Contains(err.Error(), "read the file") {
+		t.Fatalf("got %v (exit code %d)", err, ExitCode(err))
+	}
+}

@@ -1,0 +1,326 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// Notebooks, their cells, folders and history. Reading needs viewer, changing needs editor.
+service NotebookService {
+  // The workspace's notebooks and folders.
+  rpc ListNotebooks(ListNotebooksRequest) returns (ListNotebooksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateNotebook(CreateNotebookRequest) returns (CreateNotebookResponse);
+  // A notebook with its cells.
+  rpc GetNotebook(GetNotebookRequest) returns (GetNotebookResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Unset fields stay as they are; params, when set, replaces every value.
+  rpc UpdateNotebook(UpdateNotebookRequest) returns (UpdateNotebookResponse);
+  // Sets (or, without a value, clears) one parameter value.
+  rpc SetNotebookParam(SetNotebookParamRequest) returns (SetNotebookParamResponse);
+  // Puts a notebook in a folder, or (without folder_id) back at the top level.
+  rpc MoveNotebook(MoveNotebookRequest) returns (MoveNotebookResponse);
+  rpc DeleteNotebook(DeleteNotebookRequest) returns (DeleteNotebookResponse);
+
+  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse);
+  rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse);
+  // Puts a folder, with everything in it, inside another folder or (without parent_id) at the top level.
+  // A folder can't go inside itself or one of its subfolders.
+  rpc MoveFolder(MoveFolderRequest) returns (MoveFolderResponse);
+  // Deletes a folder; its notebooks and subfolders move up to its parent.
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse);
+
+  // Adds a cell; without a position it goes last.
+  rpc AddCell(AddCellRequest) returns (AddCellResponse);
+  // Unset fields stay as they are. The previous state is saved to the history first.
+  rpc UpdateCell(UpdateCellRequest) returns (UpdateCellResponse);
+  // The cell's last state is saved to the history, so it can be restored.
+  rpc DeleteCell(DeleteCellRequest) returns (DeleteCellResponse);
+  // New order of all cells, by id.
+  rpc ReorderCells(ReorderCellsRequest) returns (ReorderCellsResponse);
+  // Moves one cell to a 0-based position; past the end means last.
+  rpc MoveCell(MoveCellRequest) returns (MoveCellResponse);
+
+  // Adds a chart cell plotting a SQL cell of the same notebook. Column names are checked against that
+  // cell's result (DESCRIBE of its SQL, without running it); x defaults to the first column, y to the
+  // first numeric one.
+  rpc CreateChart(CreateChartRequest) returns (CreateChartResponse);
+  // Changes a chart cell; unset fields stay as they are. Columns are checked as in CreateChart.
+  rpc UpdateChart(UpdateChartRequest) returns (UpdateChartResponse);
+
+  // Saved cell states, newest first: before each edit (a person's autosave bursts count once) and delete.
+  rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Puts a saved state back into its cell (saving the current one first), or re-adds a deleted cell.
+  rpc RestoreRevision(RestoreRevisionRequest) returns (RestoreRevisionResponse);
+}
+
+message Notebook {
+  int64 id = 1;
+  string title = 2;
+  optional int64 folder_id = 3;
+  google.protobuf.Timestamp created_at = 4;
+  google.protobuf.Timestamp updated_at = 5;
+  // Values for the {name:Type} placeholders of its SQL cells, by name.
+  map<string, string> params = 6;
+}
+
+// Folders nest; names are unique among siblings.
+message Folder {
+  int64 id = 1;
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  google.protobuf.Timestamp updated_at = 4;
+  // Unset: at the top level.
+  optional int64 parent_id = 5;
+}
+
+message ListNotebooksRequest {
+  int64 workspace_id = 1;
+}
+
+message ListNotebooksResponse {
+  // Most recently changed first.
+  repeated Notebook notebooks = 1;
+  // Every folder of the workspace, by name; build the tree from parent_id.
+  repeated Folder folders = 2;
+}
+
+message CreateNotebookRequest {
+  int64 workspace_id = 1;
+  optional string title = 2;
+  optional int64 folder_id = 3;
+}
+
+message CreateNotebookResponse {
+  Notebook notebook = 1;
+}
+
+message GetNotebookRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+}
+
+message GetNotebookResponse {
+  Notebook notebook = 1;
+  // By position.
+  repeated Cell cells = 2;
+}
+
+message NotebookParams {
+  map<string, string> values = 1;
+}
+
+message UpdateNotebookRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  optional string title = 3;
+  // Replaces all values when set.
+  NotebookParams params = 4;
+}
+
+message UpdateNotebookResponse {
+  Notebook notebook = 1;
+}
+
+message SetNotebookParamRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  string name = 3;
+  // Unset clears the value.
+  optional string value = 4;
+}
+
+message SetNotebookParamResponse {
+  Notebook notebook = 1;
+}
+
+message MoveNotebookRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  // Unset: the top level.
+  optional int64 folder_id = 3;
+}
+
+message MoveNotebookResponse {
+  Notebook notebook = 1;
+}
+
+message DeleteNotebookRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+}
+
+message DeleteNotebookResponse {}
+
+message CreateFolderRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  // Unset: at the top level.
+  optional int64 parent_id = 3;
+}
+
+message CreateFolderResponse {
+  Folder folder = 1;
+}
+
+message RenameFolderRequest {
+  int64 workspace_id = 1;
+  int64 folder_id = 2;
+  string name = 3;
+}
+
+message RenameFolderResponse {
+  Folder folder = 1;
+}
+
+message MoveFolderRequest {
+  int64 workspace_id = 1;
+  int64 folder_id = 2;
+  // Unset: the top level.
+  optional int64 parent_id = 3;
+}
+
+message MoveFolderResponse {
+  Folder folder = 1;
+}
+
+message DeleteFolderRequest {
+  int64 workspace_id = 1;
+  int64 folder_id = 2;
+}
+
+message DeleteFolderResponse {}
+
+message AddCellRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  CellKind kind = 3;
+  // 0-based; unset appends.
+  optional int32 position = 4;
+  optional string content = 5;
+  google.protobuf.Struct config = 6;
+}
+
+message AddCellResponse {
+  Cell cell = 1;
+}
+
+message UpdateCellRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  int64 cell_id = 3;
+  optional string content = 4;
+  google.protobuf.Struct config = 5;
+  optional string name = 6;
+}
+
+message UpdateCellResponse {
+  Cell cell = 1;
+}
+
+message DeleteCellRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  int64 cell_id = 3;
+}
+
+message DeleteCellResponse {}
+
+message ReorderCellsRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  repeated int64 ordered_ids = 3;
+}
+
+message ReorderCellsResponse {
+  repeated Cell cells = 1;
+}
+
+message MoveCellRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  int64 cell_id = 3;
+  int32 position = 4;
+}
+
+message MoveCellResponse {
+  repeated Cell cells = 1;
+}
+
+message CreateChartRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  // The SQL cell whose result is plotted.
+  int64 source_cell_id = 3;
+  // bar, line, area, scatter, pie, combo, histogram, heatmap or kpi (default bar).
+  optional string type = 4;
+  // Column for the x axis (pie: the labels).
+  optional string x = 5;
+  // Columns to plot as values (pie: the first one).
+  repeated string y = 6;
+  // 0-based; unset appends.
+  optional int32 position = 7;
+}
+
+message CreateChartResponse {
+  Cell cell = 1;
+}
+
+message UpdateChartRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  int64 cell_id = 3;
+  optional int64 source_cell_id = 4;
+  optional string type = 5;
+  optional string x = 6;
+  // Replaces the value columns when non-empty.
+  repeated string y = 7;
+}
+
+message UpdateChartResponse {
+  Cell cell = 1;
+}
+
+message Revision {
+  int64 id = 1;
+  int64 cell_id = 2;
+  // What replaced it: edit, delete or restore.
+  string action = 3;
+  CellKind kind = 4;
+  int32 position = 5;
+  optional string name = 6;
+  string content = 7;
+  google.protobuf.Struct config = 8;
+  google.protobuf.Timestamp created_at = 9;
+  optional string author = 10;
+  // False when the cell was deleted (restoring adds it back).
+  bool cell_exists = 11;
+}
+
+message GetHistoryRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  // 1–500, default 100.
+  optional int32 limit = 3;
+}
+
+message GetHistoryResponse {
+  repeated Revision revisions = 1;
+}
+
+message RestoreRevisionRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+  int64 revision_id = 3;
+}
+
+message RestoreRevisionResponse {
+  Cell cell = 1;
+}

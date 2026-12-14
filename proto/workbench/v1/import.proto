@@ -1,0 +1,271 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// Imports are drafts: create one (a file upload, or a remote source here), preview and adjust it, then
+// commit it into a table. Editors.
+//
+// Files are uploaded with a plain multipart POST to /api/workspaces/{workspace_id}/uploads (field
+// "file"), which answers with an ImportPreview in JSON.
+service ImportService {
+  // A draft reading a web URL, S3 object(s) or a PostgreSQL / MySQL table through a connection.
+  rpc CreateRemoteImport(CreateRemoteImportRequest) returns (CreateRemoteImportResponse);
+  // The draft's preview with new options.
+  rpc PreviewImport(PreviewImportRequest) returns (PreviewImportResponse);
+  // Creates the table from the draft and deletes the draft.
+  rpc CommitImport(CommitImportRequest) returns (CommitImportResponse);
+  rpc DiscardImport(DiscardImportRequest) returns (DiscardImportResponse);
+  // Creates a table straight from CSV, TSV or JSON-lines text.
+  rpc PasteImport(PasteImportRequest) returns (PasteImportResponse);
+}
+
+// How to read a draft. Unset fields use what was detected.
+message ImportOptions {
+  // Excel: the 0-based sheet.
+  optional int32 sheet = 1;
+  // Excel: A1 range, or several same-width areas ("B4:F20, B30:F55").
+  optional string range = 2;
+  optional int32 header_rows = 3;
+  optional bool skip_blank_rows = 4;
+  optional int32 stop_after_blank_rows = 5;
+  optional bool skip_hidden_rows = 6;
+  optional bool fill_merged = 7;
+  // Every column as text.
+  optional bool raw = 8;
+  optional bool include_row_number = 9;
+  // Row numbers to leave out: "10-12, 25".
+  optional string exclude_rows = 10;
+  // Cell ranges to blank out: "D10:F12".
+  optional string exclude_cells = 11;
+  // Skip rows whose first cell starts with one of these words ("Subtotal").
+  repeated string skip_rows_starting_with = 12;
+  bool has_skip_rows_starting_with = 13;
+  optional bool skip_repeated_headers = 14;
+  // Single-label rows ("Region: North") become a `section` column.
+  optional bool section_rows = 15;
+  // CSV/TSV: title lines above the header.
+  optional int32 skip_rows = 16;
+  optional bool has_header = 17;
+  optional string delimiter = 18;
+}
+
+message SheetInfo {
+  int32 index = 1;
+  string name = 2;
+  bool hidden = 3;
+}
+
+message TableCandidate {
+  string range = 1;
+  int32 header_rows = 2;
+  int32 data_rows = 3;
+  repeated string notes = 4;
+}
+
+message PreviewColumn {
+  // Stable key for column choices.
+  string key = 1;
+  string name = 2;
+  string type = 3;
+  optional int64 non_empty = 4;
+  optional int64 nulls = 5;
+  // Cells that don't fit the chosen type (they become NULL).
+  optional int64 errors = 6;
+  optional string summary = 7;
+  repeated string examples = 8;
+}
+
+// A preview row: null cells are unset.
+message PreviewRow {
+  repeated PreviewCell cells = 1;
+}
+
+message PreviewCell {
+  optional string value = 1;
+}
+
+message ImportPreview {
+  string draft_id = 1;
+  // file | url | s3 | postgresql | mysql
+  string kind = 2;
+  string file_name = 3;
+  // csv | tsv | jsonl | parquet | xlsx | postgresql | mysql
+  string format = 4;
+  int64 size_bytes = 5;
+  ImportOptions options = 6;
+  repeated SheetInfo sheets = 7;
+  repeated TableCandidate candidates = 8;
+  repeated PreviewColumn columns = 9;
+  repeated PreviewRow rows = 10;
+  optional int64 sampled_rows = 11;
+  // Only part of the source was read for the preview.
+  bool partial = 12;
+  repeated string notes = 13;
+  string suggested_table = 14;
+  repeated string type_choices = 15;
+  // The options can't be applied (the draft itself is fine).
+  optional string error = 16;
+}
+
+message RemoteSpec {
+  // url | s3 | postgresql | mysql
+  string kind = 1;
+  // url and s3: the file or object URL (S3 accepts globs like events/*.parquet).
+  optional string url = 2;
+  // url and s3: csv, tsv, jsonl or parquet; detected from the name when unset.
+  optional string format = 3;
+  // postgresql and mysql; s3 with credentials.
+  optional int64 connection_id = 4;
+  // postgresql: schema (default public).
+  optional string schema = 5;
+  // postgresql and mysql: the table or view to read.
+  optional string table = 6;
+}
+
+message CreateRemoteImportRequest {
+  int64 workspace_id = 1;
+  RemoteSpec spec = 2;
+}
+
+message CreateRemoteImportResponse {
+  ImportPreview preview = 1;
+}
+
+message PreviewImportRequest {
+  int64 workspace_id = 1;
+  string draft_id = 2;
+  ImportOptions options = 3;
+}
+
+message PreviewImportResponse {
+  ImportPreview preview = 1;
+}
+
+message ColumnChoice {
+  string key = 1;
+  optional string name = 2;
+  optional string type = 3;
+  optional bool include = 4;
+}
+
+message CommitImportRequest {
+  int64 workspace_id = 1;
+  string draft_id = 2;
+  string table = 3;
+  ImportOptions options = 4;
+  repeated ColumnChoice columns = 5;
+  // Was live remote views; every remote import is now a snapshot.
+  reserved 6;
+  reserved "live";
+}
+
+message CommitImportResponse {
+  Source source = 1;
+  int64 rows = 2;
+  repeated string warnings = 3;
+}
+
+message DiscardImportRequest {
+  int64 workspace_id = 1;
+  string draft_id = 2;
+}
+
+message DiscardImportResponse {}
+
+message PasteImportRequest {
+  int64 workspace_id = 1;
+  string table = 2;
+  // csv, tsv or jsonl (default csv).
+  string format = 3;
+  // With a header row for csv and tsv.
+  string data = 4;
+}
+
+message PasteImportResponse {
+  Source source = 1;
+  int64 rows = 2;
+  repeated string warnings = 3;
+}
+
+// Connections to databases and S3 for remote imports. The password or secret key is stored encrypted by
+// the server, used only by the short-lived DuckDB instance that reads the source, and never returned.
+// Editors.
+service ConnectionService {
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Database connections are tested first.
+  rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse);
+  // Refused while a source still uses it.
+  rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
+  // Tables and views the connection can read.
+  rpc ListConnectionTables(ListConnectionTablesRequest) returns (ListConnectionTablesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Connection {
+  int64 id = 1;
+  string name = 2;
+  // postgresql | mysql | s3
+  string kind = 3;
+  // Non-secret parameters (host, port, database, user, endpoint…), as text.
+  map<string, string> params = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message ListConnectionsRequest {
+  int64 workspace_id = 1;
+}
+
+message ListConnectionsResponse {
+  repeated Connection connections = 1;
+}
+
+message CreateConnectionRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  string kind = 3;
+  optional string host = 4;
+  optional int32 port = 5;
+  optional string database = 6;
+  optional string schema = 7;
+  optional string user = 8;
+  optional string password = 9;
+  optional string endpoint = 10;
+  optional string access_key_id = 11;
+  optional string secret_access_key = 12;
+  // s3: the bucket's region (default us-east-1).
+  optional string region = 13;
+}
+
+message CreateConnectionResponse {
+  Connection connection = 1;
+}
+
+message DeleteConnectionRequest {
+  int64 workspace_id = 1;
+  int64 connection_id = 2;
+}
+
+message DeleteConnectionResponse {}
+
+message TableRef {
+  string schema = 1;
+  string name = 2;
+  optional string type = 3;
+}
+
+message ListConnectionTablesRequest {
+  int64 workspace_id = 1;
+  int64 connection_id = 2;
+}
+
+message ListConnectionTablesResponse {
+  repeated TableRef tables = 1;
+}

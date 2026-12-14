@@ -1,0 +1,96 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - errorlint
+    - gocritic
+    - gosec
+    - govet
+    - ineffassign
+    - misspell
+    - revive
+    - staticcheck
+    - unconvert
+    - unparam
+    - unused
+  settings:
+    errcheck:
+      exclude-functions:
+        # Output to a terminal or an HTTP response: there is nobody to report the failure to.
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        # Closing something that was only read. Files written to are closed with the error checked.
+        - (io.ReadCloser).Close
+        - (*os.File).Close
+    gosec:
+      excludes:
+        # Paths come from the operator's settings, the CLI user's own arguments or names the server generated.
+        - G304
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment
+        - shadow
+    revive:
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: early-return
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: exported
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+        - name: time-naming
+        - name: unexported-return
+        - name: unreachable-code
+        - name: unused-parameter
+        - name: var-declaration
+        - name: var-naming
+  exclusions:
+    paths:
+      - gen
+      - web
+      - internal/store/sqlcdb
+    rules:
+      # Repositories implement the interfaces documented in internal/domain, and RPC handlers the
+      # service interfaces documented in the protos: the contract's comment is the method's comment.
+      - path: internal/(store|server/rpc)/
+        linters: [revive]
+        text: "exported: exported method"
+      # Test fixtures use made-up credentials and math/rand names.
+      - path: _test\.go
+        linters: [gosec]
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/IEP/workbench
+  exclusions:
+    paths:
+      - gen
+      - web
+      - internal/store/sqlcdb
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

@@ -1,0 +1,134 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// SQL against the workspace's own DuckDB database: one statement per request. Editors may change data;
+// viewers and read tokens run SELECT only, inside a transaction that is rolled back.
+service QueryService {
+  // Runs SQL and streams the result: one header, then batches of rows, then exactly one done or error.
+  // Errors before the first message are ordinary RPC errors.
+  // A client that goes away has its query stopped.
+  rpc RunQuery(RunQueryRequest) returns (stream RunQueryResponse);
+
+  // The whole result as a file (CSV, TSV, JSON lines or Parquet) written by DuckDB (COPY). DuckDB
+  // finishes the query before the first chunk, so every error, including more rows than the export
+  // cap, arrives before any data; a stream that ends with an error is never a complete file.
+  rpc ExportQuery(ExportQueryRequest) returns (stream ExportQueryResponse);
+
+  // Rows the query would read: DuckDB's estimated cardinality of each table scan, from EXPLAIN (the
+  // query isn't run). An estimate, not a bound. A warning, never a refusal.
+  rpc EstimateQuery(EstimateQueryRequest) returns (EstimateQueryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Stops a running query of this workspace.
+  rpc CancelQuery(CancelQueryRequest) returns (CancelQueryResponse);
+}
+
+message RunQueryRequest {
+  int64 workspace_id = 1;
+  string sql = 2;
+  // Rows to return; capped by the server's maximum.
+  optional int64 limit = 3;
+  // Client-chosen id ([A-Za-z0-9-], up to 64) to cancel with.
+  optional string query_id = 4;
+  // The notebook cell the SQL comes from, for the server's logs.
+  optional int64 cell_id = 5;
+  // Values for {name:Type} placeholders (Type a DuckDB type: {region:VARCHAR}, {since:DATE}), by name.
+  // Each is cast to its type.
+  map<string, string> params = 6;
+}
+
+message RunQueryResponse {
+  oneof event {
+    // First message: column names and types.
+    ResultHeader header = 1;
+    // Rows as JSON arrays (64-bit and larger integers, decimals and non-finite floats are strings).
+    RowBatch rows = 2;
+    // Last message on success.
+    ResultDone done = 3;
+    // Last message when the query fails after it started.
+    StreamError error = 4;
+  }
+}
+
+message ResultHeader {
+  // The server-side query id (namespaced by workspace).
+  string query_id = 1;
+  repeated string columns = 2;
+  // DuckDB type names: BIGINT, VARCHAR, DECIMAL(18,3), TIMESTAMP WITH TIME ZONE, INTEGER[]…
+  repeated string types = 3;
+}
+
+message RowBatch {
+  // One JSON array per row.
+  repeated string json_rows = 1;
+}
+
+message ResultDone {
+  int64 rows = 1;
+  // More rows existed than the limit allowed.
+  bool truncated = 2;
+}
+
+message ExportQueryRequest {
+  int64 workspace_id = 1;
+  string sql = 2;
+  // csv, tsv, jsonl or parquet
+  string format = 3;
+  // Download name without extension (default "result").
+  optional string filename = 4;
+  optional string query_id = 5;
+  map<string, string> params = 6;
+}
+
+message ExportQueryResponse {
+  oneof event {
+    // First message.
+    ExportHeader header = 1;
+    // File bytes, in order.
+    bytes chunk = 2;
+  }
+}
+
+message ExportHeader {
+  // With extension, e.g. result.csv
+  string filename = 1;
+  string content_type = 2;
+  string query_id = 3;
+}
+
+message EstimateQueryRequest {
+  int64 workspace_id = 1;
+  string sql = 2;
+  map<string, string> params = 3;
+}
+
+message TableEstimate {
+  string table = 1;
+  int64 rows = 2;
+  // Were ClickHouse parts and marks.
+  reserved 3, 4;
+  reserved "parts", "marks";
+}
+
+message EstimateQueryResponse {
+  // False when nothing could be estimated.
+  bool known = 1;
+  int64 rows = 2;
+  // More than the server's warn threshold.
+  bool large = 3;
+  repeated TableEstimate tables = 4;
+  optional string note = 5;
+}
+
+message CancelQueryRequest {
+  int64 workspace_id = 1;
+  string query_id = 2;
+}
+
+message CancelQueryResponse {}

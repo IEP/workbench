@@ -1,0 +1,41 @@
+import { type QueryClient, queryOptions } from '@tanstack/react-query'
+import { redirect } from '@tanstack/react-router'
+import { ApiError, api } from './api'
+
+export const sessionQuery = queryOptions({ queryKey: ['session'], queryFn: api.session, staleTime: 60_000 })
+export const tablesQuery = (ws: number) => queryOptions({ queryKey: ['tables', ws], queryFn: () => api.tables(ws) })
+export const sourcesQuery = (ws: number) => queryOptions({ queryKey: ['sources', ws], queryFn: () => api.sources(ws) })
+export const notebooksQuery = (ws: number) => queryOptions({ queryKey: ['notebooks', ws], queryFn: () => api.notebooks(ws) })
+export const notebookQuery = (ws: number, id: number) =>
+  queryOptions({ queryKey: ['notebook', ws, id], queryFn: () => api.notebook(ws, id), staleTime: Infinity })
+export const connectionsQuery = (ws: number) => queryOptions({ queryKey: ['connections', ws], queryFn: () => api.connections(ws) })
+export const connectionTablesQuery = (ws: number, id: number) =>
+  queryOptions({ queryKey: ['connection-tables', ws, id], queryFn: () => api.connectionTables(ws, id), staleTime: 60_000 })
+export const analysesQuery = (ws: number) => queryOptions({ queryKey: ['analyses', ws], queryFn: () => api.analyses(ws) })
+export const tableQuery = (ws: number, name: string) =>
+  queryOptions({ queryKey: ['table', ws, name], queryFn: () => api.table(ws, name) })
+export const lineageQuery = (ws: number) => queryOptions({ queryKey: ['lineage', ws], queryFn: () => api.lineage(ws) })
+
+/** After anything that creates, changes or drops tables: every view of the catalog is stale. */
+export function invalidateCatalog(qc: QueryClient, ws: number) {
+  for (const key of ['tables', 'sources', 'analyses', 'lineage', 'table']) void qc.invalidateQueries({ queryKey: [key, ws] })
+}
+export const authStatusQuery = queryOptions({ queryKey: ['auth-status'], queryFn: api.authStatus, staleTime: 60_000 })
+export const membersQuery = (ws: number) => queryOptions({ queryKey: ['members', ws], queryFn: () => api.members(ws) })
+export const adminUsersQuery = queryOptions({ queryKey: ['admin-users'], queryFn: api.adminUsers })
+
+/** For beforeLoad: the session, or a redirect to sign in when there is none (multi-user mode). */
+export async function requireSession(qc: QueryClient, next?: string) {
+  try {
+    return await qc.ensureQueryData(sessionQuery)
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) {
+      throw redirect({ to: '/login', search: next ? { next } : {} })
+    }
+    throw e
+  }
+}
+export const tokensQuery = queryOptions({ queryKey: ['tokens'], queryFn: api.tokens })
+export const llmKeysQuery = queryOptions({ queryKey: ['llm-keys'], queryFn: api.llmKeys })
+export const assistantThreadQuery = (wsId: number, notebookId?: number) =>
+  queryOptions({ queryKey: ['assistant', wsId, notebookId ?? null], queryFn: () => api.assistantThread(wsId, notebookId) })

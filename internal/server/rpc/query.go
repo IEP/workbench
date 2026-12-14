@@ -1,0 +1,134 @@
+package rpc
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/IEP/workbench/gen/workbench/v1"
+	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
+	"github.com/IEP/workbench/internal/query"
+)
+
+// QueryHandler serves QueryService: running, exporting, estimating and cancelling SQL, streamed as
+// the rows arrive.
+type QueryHandler struct {
+	access  *Access
+	queries *query.Service
+}
+
+var _ workbenchv1connect.QueryServiceHandler = (*QueryHandler)(nil)
+
+// NewQueryHandler returns the handler: any workspace member (viewer or above) may run, export,
+// estimate and cancel queries.
+func NewQueryHandler(access *Access, queries *query.Service) *QueryHandler {
+	return &QueryHandler{access: access, queries: queries}
+}
+
+func (h *QueryHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
+	return workbenchv1connect.NewQueryServiceHandler(h, opts...)
+}
+
+// streamSink sends a result as it arrives: the header first, then a message per batch of rows.
+type streamSink struct {
+	stream *connect.ServerStream[v1.RunQueryResponse]
+}
+
+func (s streamSink) Header(queryID string, columns, types []string) error {
+	return s.stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Header{
+		Header: &v1.ResultHeader{QueryId: queryID, Columns: columns, Types: types},
+	}})
+}
+
+func (s streamSink) Rows(rows [][]byte) error {
+	batch := make([]string, len(rows))
+	for i, r := range rows {
+		batch[i] = string(r)
+	}
+	return s.stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Rows{Rows: &v1.RowBatch{JsonRows: batch}}})
+}
+
+func (h *QueryHandler) RunQuery(ctx context.Context, req *connect.Request[v1.RunQueryRequest], stream *connect.ServerStream[v1.RunQueryResponse]) error {
+	m := req.Msg
+	a, err := h.access.Viewer(ctx, m.WorkspaceId)
+	if err != nil {
+		return err
+	}
+	origin := ""
+	if m.CellId != nil {
+		origin = fmt.Sprintf("cell=%d", *m.CellId)
+	}
+	out, err := h.queries.Stream(ctx, a, query.Run{
+		SQL: m.Sql, Limit: m.GetLimit(), QueryID: m.GetQueryId(), Origin: origin, Params: m.Params,
+	}, streamSink{stream: stream})
+	if err != nil {
+		return err
+	}
+	if out.Failed {
+		return stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Error{Error: &v1.StreamError{Message: out.Error, Code: out.Code}}})
+	}
+	return stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Done{Done: &v1.ResultDone{Rows: out.Rows, Truncated: out.Truncated}}})
+}
+
+func (h *QueryHandler) ExportQuery(ctx context.Context, req *connect.Request[v1.ExportQueryRequest], stream *connect.ServerStream[v1.ExportQueryResponse]) error {
+	m := req.Msg
+	a, err := h.access.Viewer(ctx, m.WorkspaceId)
+	if err != nil {
+		return err
+	}
+	f, err := query.ParseExportFormat(m.Format)
+	if err != nil {
+		return err
+	}
+	filename := query.ExportFilename(m.GetFilename(), f)
+	start := func(queryID string) error {
+		return stream.Send(&v1.ExportQueryResponse{Event: &v1.ExportQueryResponse_Header{
+			Header: &v1.ExportHeader{Filename: filename, ContentType: f.ContentType, QueryId: queryID},
+		}})
+	}
+	return h.queries.Export(ctx, a, m.Sql, f, m.GetQueryId(), m.Params, start, chunkWriter{stream})
+}
+
+// chunkWriter sends each write as one chunk message.
+type chunkWriter struct {
+	stream *connect.ServerStream[v1.ExportQueryResponse]
+}
+
+func (w chunkWriter) Write(p []byte) (int, error) {
+	chunk := make([]byte, len(p))
+	copy(chunk, p)
+	if err := w.stream.Send(&v1.ExportQueryResponse{Event: &v1.ExportQueryResponse_Chunk{Chunk: chunk}}); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+func (h *QueryHandler) EstimateQuery(ctx context.Context, req *connect.Request[v1.EstimateQueryRequest]) (*connect.Response[v1.EstimateQueryResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	e, err := h.queries.Estimate(ctx, a, req.Msg.Sql, req.Msg.Params)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.EstimateQueryResponse{Known: e.Known, Rows: e.Rows, Large: e.Large}
+	if e.Note != "" {
+		out.Note = &e.Note
+	}
+	for _, t := range e.Tables {
+		out.Tables = append(out.Tables, &v1.TableEstimate{Table: t.Table, Rows: t.Rows})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *QueryHandler) CancelQuery(ctx context.Context, req *connect.Request[v1.CancelQueryRequest]) (*connect.Response[v1.CancelQueryResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	h.queries.Cancel(a, req.Msg.QueryId)
+	return connect.NewResponse(&v1.CancelQueryResponse{}), nil
+}

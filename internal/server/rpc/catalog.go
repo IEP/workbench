@@ -1,0 +1,212 @@
+package rpc
+
+import (
+	"context"
+	"net/http"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/IEP/workbench/gen/workbench/v1"
+	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
+	"github.com/IEP/workbench/internal/analysis"
+	"github.com/IEP/workbench/internal/domain"
+	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/refresh"
+)
+
+// CatalogHandler serves CatalogService: the workspace's tables, sources, profiles, refreshes and
+// lineage.
+type CatalogHandler struct {
+	access    *Access
+	catalog   *analysis.Catalog
+	profiler  *analysis.Profiler
+	refresher *refresh.Refresher
+	sources   domain.DataSourceRepo
+	imports   refresh.SourceRefresher
+}
+
+var _ workbenchv1connect.CatalogServiceHandler = (*CatalogHandler)(nil)
+
+// NewCatalogHandler builds the handler; imports refreshes snapshot sources.
+func NewCatalogHandler(access *Access, catalog *analysis.Catalog, profiler *analysis.Profiler, refresher *refresh.Refresher,
+	sources domain.DataSourceRepo, imports refresh.SourceRefresher,
+) *CatalogHandler {
+	return &CatalogHandler{access: access, catalog: catalog, profiler: profiler, refresher: refresher, sources: sources, imports: imports}
+}
+
+func (h *CatalogHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
+	return workbenchv1connect.NewCatalogServiceHandler(h, opts...)
+}
+
+func (h *CatalogHandler) ListSources(ctx context.Context, req *connect.Request[v1.ListSourcesRequest]) (*connect.Response[v1.ListSourcesResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	ss, err := h.sources.List(ctx, a.WorkspaceID())
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListSourcesResponse{Sources: make([]*v1.Source, len(ss))}
+	for i, s := range ss {
+		out.Sources[i] = SourceToProto(s)
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *CatalogHandler) RefreshSource(ctx context.Context, req *connect.Request[v1.RefreshSourceRequest]) (*connect.Response[v1.RefreshSourceResponse], error) {
+	a, err := h.access.Editor(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	s, err := h.imports.RefreshSource(ctx, a, req.Msg.SourceId)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.RefreshSourceResponse{Source: SourceToProto(s)}), nil
+}
+
+func (h *CatalogHandler) GetTable(ctx context.Context, req *connect.Request[v1.GetTableRequest]) (*connect.Response[v1.GetTableResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	t, err := h.catalog.Describe(ctx, a, req.Msg.Name)
+	if err != nil {
+		return nil, err
+	}
+	d := &v1.TableDetail{
+		Name: t.Name, Kind: tableKindToProto(t.Kind), Engine: t.Engine, Rows: t.Rows.Ptr(), Bytes: t.Bytes.Ptr(),
+		DependsOn: t.DependsOn, UsedBy: t.UsedBy,
+	}
+	for _, c := range t.Columns {
+		d.Columns = append(d.Columns, &v1.Column{Name: c.Name, Type: c.Type})
+	}
+	if t.IsSource {
+		d.Source = SourceToProto(t.Source)
+	}
+	if an := t.Analysis; t.IsAnalysis {
+		d.Analysis = &v1.AnalysisRef{
+			Id: an.ID, Materialization: materializationToProto(an.Materialization), Sql: an.SQL,
+			RefreshedAt: tsNull(an.RefreshedAt), Params: analysis.Params(an.SQL),
+		}
+	}
+	// Only refreshable tables have a schedule: table analyses and remote imports.
+	switch {
+	case t.IsAnalysis && t.Analysis.Materialization == entities.MaterializeTable:
+		d.Schedule = scheduleToProto(t.Analysis.Schedule)
+	case t.IsSource && t.Source.Definition.Valid:
+		d.Schedule = scheduleToProto(t.Source.Schedule)
+	}
+	return connect.NewResponse(&v1.GetTableResponse{Table: d}), nil
+}
+
+func (h *CatalogHandler) ProfileTable(ctx context.Context, req *connect.Request[v1.ProfileTableRequest]) (*connect.Response[v1.ProfileTableResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.profiler.Profile(ctx, a, req.Msg.Name)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ProfileTableResponse{Rows: p.Rows, Sampled: p.Sampled, Columns: make([]*v1.ColumnProfile, len(p.Columns))}
+	for i, c := range p.Columns {
+		cp := &v1.ColumnProfile{
+			Name: c.Name, Type: c.Type, Nulls: c.Nulls, Distinct: c.Distinct, Min: c.Min.Ptr(), Max: c.Max.Ptr(),
+			Quartiles: c.Quartiles, HasQuartiles: c.Quartiles != nil, HasTop: c.Top != nil,
+		}
+		for _, v := range c.Top {
+			cp.Top = append(cp.Top, &v1.ValueCount{Value: v.Value, Count: v.Count})
+		}
+		out.Columns[i] = cp
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *CatalogHandler) RefreshTable(ctx context.Context, req *connect.Request[v1.RefreshTableRequest]) (*connect.Response[v1.RefreshTableResponse], error) {
+	a, err := h.access.Editor(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	msg, err := h.refresher.Refresh(ctx, a, req.Msg.Name)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.RefreshTableResponse{Message: msg}), nil
+}
+
+func (h *CatalogHandler) ScheduleTable(ctx context.Context, req *connect.Request[v1.ScheduleTableRequest]) (*connect.Response[v1.ScheduleTableResponse], error) {
+	a, err := h.access.Editor(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	var every *int64
+	if req.Msg.EveryMinutes != nil {
+		n := int64(*req.Msg.EveryMinutes)
+		every = &n
+	}
+	s, err := h.refresher.Schedule(ctx, a, req.Msg.Name, nullInt(every))
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.ScheduleTableResponse{Schedule: scheduleToProto(s)}), nil
+}
+
+func (h *CatalogHandler) DeleteTable(ctx context.Context, req *connect.Request[v1.DeleteTableRequest]) (*connect.Response[v1.DeleteTableResponse], error) {
+	a, err := h.access.Editor(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	dropped, err := h.catalog.Delete(ctx, a, req.Msg.Name, req.Msg.Cascade)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.DeleteTableResponse{Dropped: dropped}), nil
+}
+
+func (h *CatalogHandler) GetLineage(ctx context.Context, req *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	l, err := h.catalog.Lineage(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.GetLineageResponse{Nodes: make([]*v1.LineageNode, len(l.Nodes)), Edges: make([]*v1.LineageEdge, len(l.Edges))}
+	for i, n := range l.Nodes {
+		p := &v1.LineageNode{Id: n.ID, Kind: n.Kind, Label: n.Label, Broken: n.Broken, Rows: n.Rows.Ptr()}
+		if n.Detail != "" {
+			p.Detail = &n.Detail
+		}
+		out.Nodes[i] = p
+	}
+	for i, e := range l.Edges {
+		out.Edges[i] = &v1.LineageEdge{From: e.From, To: e.To}
+	}
+	return connect.NewResponse(out), nil
+}
+
+func scheduleToProto(s entities.RefreshSchedule) *v1.RefreshSchedule {
+	p := &v1.RefreshSchedule{LastAttemptAt: tsNull(s.AttemptAt), LastError: s.Error.Ptr()}
+	if s.EveryMinutes.Valid {
+		n := toInt32(s.EveryMinutes.Int64)
+		p.EveryMinutes = &n
+	}
+	return p
+}
+
+func tableKindToProto(k analysis.Kind) v1.TableKind {
+	switch k {
+	case analysis.KindSource:
+		return v1.TableKind_TABLE_KIND_SOURCE
+	case analysis.KindAnalysis:
+		return v1.TableKind_TABLE_KIND_ANALYSIS
+	case analysis.KindView:
+		return v1.TableKind_TABLE_KIND_VIEW
+	case analysis.KindTable:
+		return v1.TableKind_TABLE_KIND_TABLE
+	}
+	return v1.TableKind_TABLE_KIND_UNSPECIFIED
+}

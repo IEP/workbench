@@ -1,0 +1,112 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// Named analyses: a SELECT saved as a view or table in the workspace database, so other SQL uses it by
+// name. Changing needs editor.
+service AnalysisService {
+  rpc ListAnalyses(ListAnalysesRequest) returns (ListAnalysesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // By id, or by name when id is 0.
+  rpc GetAnalysis(GetAnalysisRequest) returns (GetAnalysisResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Saves SQL, or a notebook cell's SQL (the cell then links to it), as an analysis.
+  rpc CreateAnalysis(CreateAnalysisRequest) returns (CreateAnalysisResponse);
+  // Publishes new SQL or materialization; analyses using it are re-checked (see warnings).
+  rpc UpdateAnalysis(UpdateAnalysisRequest) returns (UpdateAnalysisResponse);
+  // Rebuilds a table analysis now.
+  rpc RefreshAnalysis(RefreshAnalysisRequest) returns (RefreshAnalysisResponse);
+  // Refused while other analyses use it (SQL is never rewritten).
+  rpc RenameAnalysis(RenameAnalysisRequest) returns (RenameAnalysisResponse);
+}
+
+message Analysis {
+  int64 id = 1;
+  string name = 2;
+  string sql = 3;
+  Materialization materialization = 4;
+  repeated string depends_on = 5;
+  // Table functions it calls that aren't analyses (range, generate_series…).
+  repeated string external = 6;
+  repeated string used_by = 7;
+  // The notebook cell linked to it, if any.
+  optional int64 cell_id = 8;
+  optional int64 notebook_id = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+  google.protobuf.Timestamp refreshed_at = 12;
+  // After an update: analyses using this one that stopped working.
+  repeated string warnings = 13;
+  // Placeholder name → type: a parameterized analysis (a table macro), read as name(…) with one
+  // argument per parameter, in order of first use in its SQL.
+  map<string, string> params = 14;
+}
+
+message ListAnalysesRequest {
+  int64 workspace_id = 1;
+}
+
+message ListAnalysesResponse {
+  repeated Analysis analyses = 1;
+}
+
+message GetAnalysisRequest {
+  int64 workspace_id = 1;
+  int64 analysis_id = 2;
+  string name = 3;
+}
+
+message GetAnalysisResponse {
+  Analysis analysis = 1;
+}
+
+message CreateAnalysisRequest {
+  int64 workspace_id = 1;
+  // Becomes the table or view name.
+  string name = 2;
+  // The SELECT; may be empty when cell_id is given (the cell's SQL is used).
+  string sql = 3;
+  Materialization materialization = 4;
+  optional int64 cell_id = 5;
+}
+
+message CreateAnalysisResponse {
+  Analysis analysis = 1;
+}
+
+message UpdateAnalysisRequest {
+  int64 workspace_id = 1;
+  int64 analysis_id = 2;
+  optional string sql = 3;
+  Materialization materialization = 4;
+}
+
+message UpdateAnalysisResponse {
+  Analysis analysis = 1;
+}
+
+message RefreshAnalysisRequest {
+  int64 workspace_id = 1;
+  int64 analysis_id = 2;
+}
+
+message RefreshAnalysisResponse {
+  Analysis analysis = 1;
+}
+
+message RenameAnalysisRequest {
+  int64 workspace_id = 1;
+  int64 analysis_id = 2;
+  string name = 3;
+}
+
+message RenameAnalysisResponse {
+  Analysis analysis = 1;
+}

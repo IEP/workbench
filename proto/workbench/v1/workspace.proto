@@ -1,0 +1,115 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// Workspaces and their members. Non-members get NOT_FOUND, so ids don't leak.
+service WorkspaceService {
+  // Workspaces the caller is a member of.
+  rpc ListWorkspaces(ListWorkspacesRequest) returns (ListWorkspacesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Creates a workspace; the caller becomes its owner.
+  rpc CreateWorkspace(CreateWorkspaceRequest) returns (CreateWorkspaceResponse);
+  // Owners.
+  rpc RenameWorkspace(RenameWorkspaceRequest) returns (RenameWorkspaceResponse);
+  // Deletes a workspace with all its data (owners).
+  rpc DeleteWorkspace(DeleteWorkspaceRequest) returns (DeleteWorkspaceResponse);
+
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Owners.
+  rpc AddMember(AddMemberRequest) returns (AddMemberResponse);
+  // Owners. A workspace keeps at least one owner.
+  rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse);
+  // Owners remove anyone; every member may remove themselves (leave).
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
+
+  // Tables and views in the workspace database, with their columns.
+  rpc ListTables(ListTablesRequest) returns (ListTablesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message ListWorkspacesRequest {}
+
+message ListWorkspacesResponse {
+  repeated Workspace workspaces = 1;
+}
+
+message CreateWorkspaceRequest {
+  string name = 1;
+}
+
+message CreateWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message RenameWorkspaceRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+}
+
+message RenameWorkspaceResponse {
+  Workspace workspace = 1;
+}
+
+message DeleteWorkspaceRequest {
+  int64 workspace_id = 1;
+}
+
+message DeleteWorkspaceResponse {}
+
+message Member {
+  int64 user_id = 1;
+  string username = 2;
+  string display_name = 3;
+  Role role = 4;
+}
+
+message ListMembersRequest {
+  int64 workspace_id = 1;
+}
+
+message ListMembersResponse {
+  repeated Member members = 1;
+}
+
+message AddMemberRequest {
+  int64 workspace_id = 1;
+  string username = 2;
+  Role role = 3;
+}
+
+message AddMemberResponse {
+  Member member = 1;
+}
+
+message SetMemberRoleRequest {
+  int64 workspace_id = 1;
+  int64 user_id = 2;
+  Role role = 3;
+}
+
+message SetMemberRoleResponse {
+  Member member = 1;
+}
+
+message RemoveMemberRequest {
+  int64 workspace_id = 1;
+  int64 user_id = 2;
+}
+
+message RemoveMemberResponse {}
+
+message ListTablesRequest {
+  int64 workspace_id = 1;
+}
+
+message ListTablesResponse {
+  repeated TableInfo tables = 1;
+}

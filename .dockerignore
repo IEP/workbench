@@ -1,0 +1,12 @@
+.git
+.idea
+.vscode
+.DS_Store
+.workbench
+web/node_modules
+web/dist
+bin
+docker-compose.yml
+Dockerfile
+internal/duck/extensions/*
+!internal/duck/extensions/.gitkeep

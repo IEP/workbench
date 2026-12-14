@@ -1,0 +1,139 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Paper-and-ink palette: warm neutrals, one oxide-green accent for "run". */
+:root {
+  --radius: 0.5rem;
+  --background: oklch(0.985 0.003 85);
+  --foreground: oklch(0.2 0.01 60);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.22 0.01 60);
+  --primary-foreground: oklch(0.985 0.003 85);
+  --secondary: oklch(0.955 0.004 85);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.955 0.004 85);
+  --muted-foreground: oklch(0.5 0.01 60);
+  --accent: oklch(0.94 0.006 85);
+  --accent-foreground: var(--foreground);
+  --run: oklch(0.55 0.14 155);
+  --run-foreground: oklch(0.99 0 0);
+  --destructive: oklch(0.55 0.2 27);
+  --border: oklch(0.905 0.006 85);
+  --input: oklch(0.88 0.006 85);
+  --ring: oklch(0.55 0.14 155);
+  --sidebar: oklch(0.965 0.004 85);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.925 0.006 85);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+.dark {
+  --background: oklch(0.17 0.006 60);
+  --foreground: oklch(0.93 0.005 85);
+  --card: oklch(0.2 0.006 60);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.21 0.006 60);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.93 0.005 85);
+  --primary-foreground: oklch(0.2 0.01 60);
+  --secondary: oklch(0.25 0.006 60);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.25 0.006 60);
+  --muted-foreground: oklch(0.68 0.01 60);
+  --accent: oklch(0.27 0.006 60);
+  --accent-foreground: var(--foreground);
+  --run: oklch(0.7 0.15 155);
+  --run-foreground: oklch(0.17 0.006 60);
+  --destructive: oklch(0.65 0.2 27);
+  --border: oklch(0.3 0.006 60);
+  --input: oklch(0.34 0.006 60);
+  --ring: oklch(0.7 0.15 155);
+  --sidebar: oklch(0.15 0.006 60);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.235 0.006 60);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-run: var(--run);
+  --color-run-foreground: var(--run-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html, body, #root { @apply h-full; }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+/* Markdown notes */
+.prose-notes { @apply text-[0.925rem] leading-relaxed; }
+.prose-notes h1 { @apply text-2xl font-semibold tracking-tight mt-1 mb-3; }
+.prose-notes h2 { @apply text-xl font-semibold tracking-tight mt-4 mb-2; }
+.prose-notes h3 { @apply text-base font-semibold mt-3 mb-1.5; }
+.prose-notes p { @apply my-2; }
+.prose-notes ul { @apply list-disc pl-5 my-2; }
+.prose-notes ol { @apply list-decimal pl-5 my-2; }
+.prose-notes code { @apply font-mono text-[0.85em] bg-muted rounded px-1 py-0.5; }
+.prose-notes pre { @apply bg-muted rounded-md p-3 overflow-x-auto my-2; }
+.prose-notes pre code { @apply bg-transparent p-0; }
+.prose-notes a { @apply underline underline-offset-2 decoration-run; }
+.prose-notes blockquote { @apply border-l-2 border-run pl-3 text-muted-foreground my-2; }
+.prose-notes table { @apply text-sm my-2; }
+.prose-notes th, .prose-notes td { @apply border px-2 py-1; }
+
+/* CodeMirror inside cells */
+.cm-editor { @apply text-[13px]; background: transparent !important; }
+.cm-editor.cm-focused { outline: none !important; }
+.cm-scroller { font-family: var(--font-mono) !important; }
+.cm-gutters { background: transparent !important; border: none !important; }

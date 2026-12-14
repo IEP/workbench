@@ -1,0 +1,25 @@
+services:
+  # The workbench, with every workspace's DuckDB database on the wbdata volume: `docker compose up -d --build`.
+  # Nothing else is needed (no database server); to run without Docker, see `make run`.
+  workbench:
+    build: .
+    image: workbench:local
+    environment:
+      # Single-user mode has no login. The container listens on all interfaces, but the port below is published
+      # on the host's loopback only, so the workbench stays reachable from this machine alone.
+      WORKBENCH_SINGLE_ALLOW_REMOTE: "true"
+      # Also answer to this Host name, so clients in other containers (e.g. the CLI in a dev container) can reach
+      # the workbench at http://host.docker.internal:8080. Loopback names are always allowed.
+      WORKBENCH_SINGLE_ALLOWED_HOSTS: host.docker.internal
+    # Docker Desktop defines host.docker.internal; this defines it on Linux too, so remote imports can read a
+    # PostgreSQL or MySQL running on the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - wbdata:/data
+    restart: unless-stopped
+
+volumes:
+  wbdata:

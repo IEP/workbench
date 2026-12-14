@@ -1,0 +1,163 @@
+package rpc
+
+import (
+	"context"
+	"net/http"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/IEP/workbench/gen/workbench/v1"
+	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
+	"github.com/IEP/workbench/internal/analysis"
+	"github.com/IEP/workbench/internal/domain/entities"
+)
+
+// AnalysisHandler serves AnalysisService: saved queries materialized as views or tables.
+type AnalysisHandler struct {
+	access   *Access
+	analyses *analysis.Service
+}
+
+var _ workbenchv1connect.AnalysisServiceHandler = (*AnalysisHandler)(nil)
+
+// NewAnalysisHandler returns the handler: viewers read analyses, editors create and change them.
+func NewAnalysisHandler(access *Access, analyses *analysis.Service) *AnalysisHandler {
+	return &AnalysisHandler{access: access, analyses: analyses}
+}
+
+func (h *AnalysisHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
+	return workbenchv1connect.NewAnalysisServiceHandler(h, opts...)
+}
+
+func (h *AnalysisHandler) ListAnalyses(ctx context.Context, req *connect.Request[v1.ListAnalysesRequest]) (*connect.Response[v1.ListAnalysesResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	all, err := h.analyses.List(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListAnalysesResponse{Analyses: make([]*v1.Analysis, 0, len(all))}
+	for _, x := range all {
+		p, err := h.toProto(ctx, x, all, nil)
+		if err != nil {
+			return nil, err
+		}
+		out.Analyses = append(out.Analyses, p)
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *AnalysisHandler) GetAnalysis(ctx context.Context, req *connect.Request[v1.GetAnalysisRequest]) (*connect.Response[v1.GetAnalysisResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	var x entities.Analysis
+	if req.Msg.AnalysisId != 0 {
+		x, err = h.analyses.Get(ctx, a, req.Msg.AnalysisId)
+	} else {
+		x, err = h.analyses.ByName(ctx, a, req.Msg.Name)
+	}
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.describe(ctx, a, x, nil)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.GetAnalysisResponse{Analysis: p}), nil
+}
+
+func (h *AnalysisHandler) CreateAnalysis(ctx context.Context, req *connect.Request[v1.CreateAnalysisRequest]) (*connect.Response[v1.CreateAnalysisResponse], error) {
+	a, err := h.access.Editor(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	x, err := h.analyses.Create(ctx, a, analysis.NewAnalysis{
+		Name: req.Msg.Name, SQL: req.Msg.Sql, Materialization: MaterializationFromProto(req.Msg.Materialization),
+		CellID: nullInt(req.Msg.CellId),
+	})
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.describe(ctx, a, x, nil)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.CreateAnalysisResponse{Analysis: p}), nil
+}
+
+func (h *AnalysisHandler) UpdateAnalysis(ctx context.Context, req *connect.Request[v1.UpdateAnalysisRequest]) (*connect.Response[v1.UpdateAnalysisResponse], error) {
+	a, err := h.access.Editor(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	saved, err := h.analyses.Update(ctx, a, req.Msg.AnalysisId, nullString(req.Msg.Sql), MaterializationFromProto(req.Msg.Materialization))
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.describe(ctx, a, saved.Analysis, saved.Warnings)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.UpdateAnalysisResponse{Analysis: p}), nil
+}
+
+func (h *AnalysisHandler) RefreshAnalysis(ctx context.Context, req *connect.Request[v1.RefreshAnalysisRequest]) (*connect.Response[v1.RefreshAnalysisResponse], error) {
+	a, err := h.access.Editor(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	x, err := h.analyses.Refresh(ctx, a, req.Msg.AnalysisId)
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.describe(ctx, a, x, nil)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.RefreshAnalysisResponse{Analysis: p}), nil
+}
+
+func (h *AnalysisHandler) RenameAnalysis(ctx context.Context, req *connect.Request[v1.RenameAnalysisRequest]) (*connect.Response[v1.RenameAnalysisResponse], error) {
+	a, err := h.access.Editor(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	x, err := h.analyses.Rename(ctx, a, req.Msg.AnalysisId, req.Msg.Name)
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.describe(ctx, a, x, nil)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.RenameAnalysisResponse{Analysis: p}), nil
+}
+
+// describe maps one analysis, with the analyses using it.
+func (h *AnalysisHandler) describe(ctx context.Context, a entities.WorkspaceAccess, x entities.Analysis, warnings []string) (*v1.Analysis, error) {
+	all, err := h.analyses.List(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	return h.toProto(ctx, x, all, warnings)
+}
+
+func (h *AnalysisHandler) toProto(ctx context.Context, x entities.Analysis, all []entities.Analysis, warnings []string) (*v1.Analysis, error) {
+	p := &v1.Analysis{
+		Id: x.ID, Name: x.Name, Sql: x.SQL, Materialization: materializationToProto(x.Materialization), DependsOn: x.DependsOn,
+		External: x.External, UsedBy: analysis.UsedBy(all, x.Name), CreatedAt: ts(x.CreatedAt), UpdatedAt: ts(x.UpdatedAt),
+		RefreshedAt: tsNull(x.RefreshedAt), Warnings: warnings, Params: analysis.Params(x.SQL),
+	}
+	c, ok, err := h.analyses.LinkedCell(ctx, x.ID)
+	if err != nil {
+		return nil, err
+	}
+	if ok {
+		p.CellId, p.NotebookId = &c.ID, &c.NotebookID
+	}
+	return p, nil
+}

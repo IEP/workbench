@@ -1,0 +1,264 @@
+package client
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+
+	"connectrpc.com/connect"
+	"github.com/spf13/cobra"
+
+	v1 "github.com/IEP/workbench/gen/workbench/v1"
+)
+
+func parseID(what, s string) (int64, error) {
+	id, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || id <= 0 {
+		return 0, usageError("bad %s id %q: want a number", what, s)
+	}
+	return id, nil
+}
+
+func parseCellKind(s string) (v1.CellKind, error) {
+	switch s {
+	case "sql":
+		return v1.CellKind_CELL_KIND_SQL, nil
+	case "markdown", "md", "note":
+		return v1.CellKind_CELL_KIND_MARKDOWN, nil
+	}
+	return 0, usageError("--kind must be sql or markdown (charts: workbench charts create)")
+}
+
+func (a *app) cellsCmd() *cobra.Command {
+	return group("cells", "Add, edit, move, delete and run notebook cells", []string{"cell"},
+		a.cellAddCmd(), a.cellNoteCmd(), a.cellUpdateCmd(), a.cellDeleteCmd(), a.cellMoveCmd(), a.cellRunCmd())
+}
+
+func (a *app) cellAddCmd() *cobra.Command {
+	var kind, file string
+	var position int32
+	cmd := &cobra.Command{
+		Use:   "add NOTEBOOK [CONTENT | -]",
+		Short: "Add a SQL or markdown cell (last, or at --position)",
+		Example: "  workbench cells add 12 'SELECT country, count(*) AS orders FROM orders GROUP BY country'\n" +
+			"  workbench cells add 12 --kind markdown --file notes.md --position 0\n" +
+			"  cat query.sql | workbench cells add 12 -",
+		Args: cobra.MinimumNArgs(1),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			k, err := parseCellKind(kind)
+			if err != nil {
+				return err
+			}
+			content, err := readText(cmd, args[1:], file)
+			if err != nil {
+				return err
+			}
+			ws, nb, err := a.notebookArg(ctx, args[0])
+			if err != nil {
+				return err
+			}
+			req := &v1.AddCellRequest{WorkspaceId: ws, NotebookId: nb, Kind: k, Content: &content}
+			if cmd.Flags().Changed("position") {
+				req.Position = &position
+			}
+			return a.addCell(ctx, cmd, req)
+		}),
+	}
+	cmd.Flags().StringVarP(&kind, "kind", "k", "sql", "sql or markdown")
+	cmd.Flags().StringVarP(&file, "file", "f", "", "read the content from a file (- for stdin)")
+	cmd.Flags().Int32Var(&position, "position", 0, "0-based position (default: last)")
+	return cmd
+}
+
+func (a *app) cellNoteCmd() *cobra.Command {
+	var file string
+	cmd := &cobra.Command{
+		Use:     "note NOTEBOOK [TEXT | -]",
+		Short:   "Add a markdown note at the end of a notebook",
+		Example: "  workbench cells note 12 'Revenue dipped in March because of the outage on 2026-03-14.'",
+		Args:    cobra.MinimumNArgs(1),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			content, err := readText(cmd, args[1:], file)
+			if err != nil {
+				return err
+			}
+			ws, nb, err := a.notebookArg(ctx, args[0])
+			if err != nil {
+				return err
+			}
+			return a.addCell(ctx, cmd, &v1.AddCellRequest{WorkspaceId: ws, NotebookId: nb, Kind: v1.CellKind_CELL_KIND_MARKDOWN, Content: &content})
+		}),
+	}
+	cmd.Flags().StringVarP(&file, "file", "f", "", "read the text from a file (- for stdin)")
+	return cmd
+}
+
+func (a *app) addCell(ctx context.Context, cmd *cobra.Command, req *v1.AddCellRequest) error {
+	res, err := a.clients().notebooks.AddCell(ctx, connect.NewRequest(req))
+	if err != nil {
+		return err
+	}
+	if a.json {
+		return printJSON(cmd.OutOrStdout(), res.Msg)
+	}
+	c := res.Msg.Cell
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "added %s cell %d at position %d\n", enumName(c.Kind), c.Id, c.Position)
+	return err
+}
+
+func (a *app) cellUpdateCmd() *cobra.Command {
+	var file, name string
+	cmd := &cobra.Command{
+		Use:   "update NOTEBOOK CELL [CONTENT | -]",
+		Short: "Replace a cell's content (and/or its --name); the old state stays in the history",
+		Example: "  workbench cells update 12 41 'SELECT country, sum(total) AS revenue FROM orders GROUP BY country'\n" +
+			"  workbench cells update 12 41 --file query.sql\n" +
+			"  workbench cells update 12 41 --name revenue_by_country",
+		Args: cobra.MinimumNArgs(2),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			cell, err := parseID("cell", args[1])
+			if err != nil {
+				return err
+			}
+			req := &v1.UpdateCellRequest{CellId: cell}
+			if len(args) > 2 || file != "" || !cmd.Flags().Changed("name") {
+				content, err := readText(cmd, args[2:], file)
+				if err != nil {
+					return err
+				}
+				req.Content = &content
+			}
+			if cmd.Flags().Changed("name") {
+				req.Name = &name
+			}
+			ws, nb, err := a.notebookArg(ctx, args[0])
+			if err != nil {
+				return err
+			}
+			req.WorkspaceId, req.NotebookId = ws, nb
+			res, err := a.clients().notebooks.UpdateCell(ctx, connect.NewRequest(req))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "updated cell %d\n", res.Msg.Cell.Id)
+			return err
+		}),
+	}
+	cmd.Flags().StringVarP(&file, "file", "f", "", "read the content from a file (- for stdin)")
+	cmd.Flags().StringVar(&name, "name", "", "set the cell's name")
+	return cmd
+}
+
+func (a *app) cellDeleteCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "delete NOTEBOOK CELL",
+		Short: "Delete a cell (restorable from the history)",
+		Args:  cobra.ExactArgs(2),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			cell, err := parseID("cell", args[1])
+			if err != nil {
+				return err
+			}
+			ws, nb, err := a.notebookArg(ctx, args[0])
+			if err != nil {
+				return err
+			}
+			res, err := a.clients().notebooks.DeleteCell(ctx, connect.NewRequest(&v1.DeleteCellRequest{WorkspaceId: ws, NotebookId: nb, CellId: cell}))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "deleted cell %d (undo: workbench history list %d, then history restore)\n", cell, nb)
+			return err
+		}),
+	}
+}
+
+func (a *app) cellMoveCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:     "move NOTEBOOK CELL POSITION",
+		Short:   "Move a cell to a 0-based position (past the end means last)",
+		Example: "  workbench cells move 12 41 0",
+		Args:    cobra.ExactArgs(3),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			cell, err := parseID("cell", args[1])
+			if err != nil {
+				return err
+			}
+			pos, err := strconv.ParseInt(args[2], 10, 32)
+			if err != nil || pos < 0 {
+				return usageError("bad position %q: want a number from 0", args[2])
+			}
+			ws, nb, err := a.notebookArg(ctx, args[0])
+			if err != nil {
+				return err
+			}
+			res, err := a.clients().notebooks.MoveCell(ctx, connect.NewRequest(&v1.MoveCellRequest{
+				WorkspaceId: ws, NotebookId: nb, CellId: cell, Position: int32(pos),
+			}))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			t := newTable(cmd.OutOrStdout(), "POSITION", "CELL", "KIND")
+			for _, c := range res.Msg.Cells {
+				t.row(strconv.Itoa(int(c.Position)), strconv.FormatInt(c.Id, 10), enumName(c.Kind))
+			}
+			return t.flush()
+		}),
+	}
+}
+
+func (a *app) cellRunCmd() *cobra.Command {
+	var limit int64
+	cmd := &cobra.Command{
+		Use:   "run NOTEBOOK CELL",
+		Short: "Run a SQL cell with the notebook's parameters",
+		Example: "  workbench cells run 12 41\n" +
+			"  workbench cells run 12 41 --limit 500 --json",
+		Args: cobra.ExactArgs(2),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			cell, err := parseID("cell", args[1])
+			if err != nil {
+				return err
+			}
+			ws, nb, err := a.notebookArg(ctx, args[0])
+			if err != nil {
+				return err
+			}
+			res, err := a.getNotebook(ctx, ws, nb)
+			if err != nil {
+				return err
+			}
+			req, err := cellQuery(res, cell)
+			if err != nil {
+				return err
+			}
+			req.WorkspaceId = ws
+			return a.runQuery(ctx, cmd, req, limit)
+		}),
+	}
+	cmd.Flags().Int64VarP(&limit, "limit", "n", defaultLimit, "rows to return (at most 500 unless --json)")
+	return cmd
+}
+
+// cellQuery is the query a SQL cell runs: its SQL with the notebook's parameter values.
+func cellQuery(nb *v1.GetNotebookResponse, cellID int64) (*v1.RunQueryRequest, error) {
+	i := indexOf(nb.Cells, cellID)
+	if i < 0 {
+		return nil, &Error{Code: ExitNotFound, Message: fmt.Sprintf("notebook %d has no cell %d", nb.Notebook.Id, cellID)}
+	}
+	c := nb.Cells[i]
+	if c.Kind != v1.CellKind_CELL_KIND_SQL {
+		return nil, usageError("cell %d is a %s cell, not SQL", cellID, enumName(c.Kind))
+	}
+	id := c.Id
+	return &v1.RunQueryRequest{Sql: c.Content, CellId: &id, Params: nb.Notebook.Params}, nil
+}

@@ -1,0 +1,270 @@
+# Workbench
+
+A self-hosted data workbench: import data into an embedded DuckDB database per workspace, analyze it with SQL in notebooks, chart the results and keep
+notes alongside. A single Go binary serves the API (Connect RPC) and an embedded React UI (Vite, TanStack, shadcn/ui,
+Tailwind), and doubles as the command-line client agents and scripts use.
+
+- **Import:** CSV, TSV, JSON lines and Parquet uploads, paste, messy Excel workbooks, web URLs, S3 objects and
+  PostgreSQL / MySQL tables, each with a preview step.
+- **Notebooks**, organized in nested folders: SQL cells with streamed, virtualized results, charts and markdown notes;
+  query parameters, history with restore, a report view.
+- **Named analyses** (views and tables other SQL uses by name), lineage, scheduled refresh, column profiles, exports.
+- **AI assistant** with your own provider key; **CLI and agent skill** for the same operations.
+
+## Run (development)
+
+Requirements: Go 1.27+ with a C toolchain (the DuckDB driver uses cgo: Xcode command line tools on macOS, `gcc`/`g++`
+on Linux), [bun](https://bun.sh), `curl`, and for code generation [buf](https://buf.build). No database server and no
+Docker: DuckDB is linked into the binary.
+
+```sh
+make run                                 # builds the UI, server and extensions, serves http://127.0.0.1:8080
+make dev                                 # or: the server plus the UI's dev server with hot reload on :5173
+```
+
+Everything lives under `.workbench/` in the directory the server starts in (`workbench serve --home` uses
+`~/.workbench` instead): metadata (accounts, workspaces, notebooks, …) in SQLite at `workbench.db`, and each workspace's
+data in its own DuckDB database at `workspaces/<id>/data.duckdb`, next to its scratch files (`workspaces/<id>/files/`:
+staged uploads, remote-import transfers, export files) and spill directory.
+
+Single-user mode (`mode = "single"`, the default) has no login. The server therefore binds to `127.0.0.1` and refuses to
+start on any other address unless `single.allow_remote = true`.
+
+## Run (Docker)
+
+```sh
+docker compose up -d --build   # http://127.0.0.1:8080
+```
+
+Compose runs just the workbench; there is nothing else to start. The image is the cgo binary on distroless `cc`
+(glibc and libstdc++ for DuckDB), with the DuckDB extensions for the image's architecture built in. The container listens on all interfaces with `WORKBENCH_SINGLE_ALLOW_REMOTE=true`, which is
+safe only because compose publishes the port on the host's `127.0.0.1`: keep it that way in single-user mode. The
+`wbdata` volume holds `/data`: the metadata database, every workspace's DuckDB database and the generated `secret.key`
+that encrypts stored provider keys and connection secrets. Back it up.
+
+## Configuration
+
+`workbench serve --config workbench.toml` (or `WORKBENCH_CONFIG`) reads a TOML file; `WORKBENCH_*` environment variables
+override it (`duckdb.memory_limit_bytes` → `WORKBENCH_DUCKDB_MEMORY_LIMIT_BYTES`). Every setting, with its default and
+meaning, is in [`workbench.example.toml`](workbench.example.toml). Unknown keys are errors, so a typo isn't silently
+ignored.
+
+The `[duckdb]` section sizes each workspace's database: `memory_limit_bytes` (past it, queries spill to disk) and
+`threads` (0: one per CPU) per workspace; `idle_close`, after which an unused workspace database is closed and its memory
+given back; `max_execution_time_seconds`, the upper bound for long jobs (imports, refreshes, analysis builds; queries
+have `query.max_execution_time_seconds`); and `extension_dir`, a directory of extensions to load instead of the
+built-in ones (default: none, the built-in ones).
+
+## Build and test
+
+```sh
+make build       # bin/workbench with the UI and the DuckDB extensions embedded
+make install     # the same, installed into GOBIN (default ~/go/bin)
+make extensions  # only the DuckDB extensions, for this machine's platform (DUCKDB_PLATFORM=linux_amd64 for another)
+make gen         # after changing proto/ or internal/store/queries: buf generate + sqlc generate
+make test        # go test ./... and the UI's lint (DuckDB is embedded, so every test runs without services)
+make lint        # go vet, golangci-lint (.golangci.yml), buf lint and the UI's lint
+```
+
+**Bundled extensions.** Remote imports (web URLs, S3, PostgreSQL, MySQL) use DuckDB's `httpfs`, `postgres_scanner` and
+`mysql_scanner` extensions. The server never downloads them: `make extensions` fetches the builds for DuckDB v2.0.1 and
+the host platform (`osx_arm64`, `osx_amd64`, `linux_amd64`, `linux_arm64`) from extensions.duckdb.org, gzipped, into
+`internal/duck/extensions/<platform>/` once, and the Go build embeds them (about 44 MB), so the binary is all you deploy.
+On first use the server unpacks one, unchanged (DuckDB still checks its signature), into `<data_dir>/extensions/`.
+`duckdb.extension_dir` loads `<name>.duckdb_extension` files from a directory of yours instead. A binary built without
+them (a plain `go build` before `make extensions`) still does file uploads, paste and everything else; remote imports
+say the extension isn't included in this build.
+
+## Code layout
+
+| Path | What |
+| --- | --- |
+| `cmd/workbench` | The binary: `serve` plus the client commands |
+| `proto/workbench/v1` | The API contract; `gen/` (Go) and `web/src/gen` (TypeScript) are generated from it |
+| `internal/domain/entities` | Entities: plain values, no storage or transport types |
+| `internal/domain` | Repository interfaces only |
+| `internal/tx` | Transactions carried in the context (`Runner.Execute`; nested calls join the outer one) |
+| `internal/store` | SQLite: schema in `migrations/`, queries in `queries/`, sqlc output in `sqlcdb/`, repositories that map rows to entities |
+| `internal/duck` | The DuckDB engine: one locked-down database per workspace, the statement gate, and the fetcher for remote sources |
+| `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `assistant` |
+| `internal/server` | HTTP server, request guard, uploads and sign-in endpoints; `server/rpc` maps services to Connect |
+| `internal/cli` | Cobra commands; `cli/client` is the API client side |
+| `skills/workbench` | The agent skill, embedded in the binary |
+| `web` | The React app |
+
+Dependency injection is [fx](https://uber-go.github.io/fx/): each package wires itself in its own `fx.go`, and
+`internal/cli/serve.go` lists the modules. Nullable values use `guregu/null`, not pointers.
+
+## API
+
+Connect RPC (Connect, gRPC and gRPC-Web protocols) under `/workbench.v1.<Service>/<Method>`; the services and messages are
+documented in [`proto/workbench/v1`](proto/workbench/v1). Errors carry a Connect code and a message; DuckDB's error
+class (`Parser`, `Binder`, `Catalog`, `Conversion`, …), when there is one, is in the `Workbench-Error-Code` header. Query results and exports stream as server-streaming
+RPCs (`QueryService.RunQuery`, `ExportQuery`). Two endpoints are plain HTTP because browsers can't do them over Connect:
+
+- `POST /api/workspaces/{ws}/uploads`: multipart file upload (field `file`, up to `imports.max_upload_bytes`), answering
+  with an `ImportPreview` in JSON, or `{"error", "code"}` with an HTTP status.
+- `GET /api/auth/oidc/login`: organization sign-in (redirect flow).
+
+Single-user mode needs no authentication (loopback only). Multi-user mode takes a personal access token:
+
+```sh
+curl -H "Authorization: Bearer wbk_…" -H 'content-type: application/json' \
+     -d '{}' http://localhost:8080/workbench.v1.WorkspaceService/ListWorkspaces
+```
+
+Tokens are created under *your account → access tokens*: scope `read` (acts as a viewer, so its SQL runs read-only),
+`write` (editor) or `admin` (owner; plus site administration for
+administrators), optionally bound to one workspace and expiring. Only a hash is stored. Tokens can't create tokens or
+change passwords.
+
+## CLI and agent skill
+
+There is no MCP endpoint: agents use the `workbench` CLI, guided by its skill. A running server explains this to agents
+at `/llms.txt` (with its own URL and whether a token is needed), and MCP clients probing `/mcp` are pointed there.
+
+The same binary is the client. Point it at a server and go:
+
+```sh
+export WORKBENCH_URL=http://127.0.0.1:8080   # default
+export WORKBENCH_TOKEN=wbk_…                 # multi-user mode
+workbench tables list
+workbench query run "SELECT region, sum(amount) FROM sales GROUP BY region"
+workbench notebooks create "Q1 review" --folder Sales/2026
+workbench --help
+```
+
+- Every command takes `-w/--workspace` (id or slug; optional when you have one workspace) and `--json`.
+- Exit codes: 2 invalid, 3 not signed in or not allowed, 4 not found, 5 server unreachable, 130 interrupted.
+- `workbench skill install` writes the agent skill to `~/.claude/skills/workbench/SKILL.md` (`skill show` prints it).
+- Edits made through the CLI are each kept in a notebook's history (an agent's change between two of a person's edits
+  never hides the state in between), so they're undoable.
+- Not offered on purpose: creating connections (their secrets would pass through an agent), dropping tables or analyses,
+  and account, token and member management. Use the UI for those.
+
+## Multi-user mode
+
+```sh
+WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTSTRAP_PASSWORD='…' make run
+```
+
+- The bootstrap settings create the first administrator when no account exists (remove them afterwards).
+  Administrators create accounts; anyone signed in can create workspaces and owns what they create.
+- Roles per workspace: **viewer** (browse, query), **editor** (import, notebooks, analyses, connections), **owner**
+  (also members and deletion). The UI hides what a role can't do; the server enforces it (see *Isolation* below).
+- Sessions: HttpOnly cookie with a random token (only its hash is stored); `multi.secure_cookie = true` behind HTTPS.
+  Failed sign-ins are throttled per username and address.
+- Each workspace is its own DuckDB database with its own memory and thread limits (`[duckdb]`); a query can't name
+  another workspace's database or file. There are no hourly quotas: queries are bounded by
+  `query.max_execution_time_seconds` and the memory limit.
+- **Sign in with your organization (OIDC):** set `oidc.issuer`, `oidc.client_id`, `oidc.client_secret`, and register
+  `https://<host>/api/auth/oidc/login` as redirect URI. Code flow with PKCE; the user then gets a normal workbench
+  session. Accounts are matched by issuer + subject (never by username or email); first sign-ins create an account
+  unless `oidc.auto_create = false`. With a provider that isn't your organization's own, set
+  `oidc.allowed_email_domains` (verified emails only).
+- Connections are used only by imports and refreshes (editors), never by SQL a person writes: no one can query or
+  write through a connection directly. Its account still decides what editors can import.
+
+## AI assistant (bring your own key)
+
+- Add a key under *your account → AI assistant keys* (single-user mode: click your name in the sidebar):
+  **Anthropic** (official Go SDK; default model `claude-opus-5-5`), **OpenAI**, **Google Gemini** (its
+  OpenAI-compatible endpoint) or any **OpenAI-compatible** server (Ollama, vLLM, LM Studio…: give the base URL up to
+  `/v1`). For providers other than Anthropic, type the model id.
+- Open **Assistant** in a notebook. It sees the notebook's cells and can list and describe tables, sample rows and run
+  SELECTs, always **read-only** (like a viewer), whatever your role. It never changes anything
+  itself: it suggests cells (SQL, notes, or a query with a chart of its result, its columns checked against the query),
+  and you click *Add to notebook*. The conversation is kept per notebook and user; switching to another key carries a
+  summary of it over.
+- Keys are encrypted with AES-256-GCM under the server's secret key (`secret_key`, or a file generated at
+  `<data_dir>/secret.key`), as are connection passwords and S3 secret keys. **Back it up**: without it stored keys and
+  connections can't be decrypted and must be entered again. Keys are
+  never returned (only their last four characters) and can't be read or used with a `read` token.
+- In multi-user mode, OpenAI-compatible base URLs must resolve to public unicast addresses only (no loopback, private,
+  link-local, CGNAT, reserved or IPv4-embedding IPv6 ranges); the server then connects to exactly the address it
+  checked, so a DNS answer can't change in between, and doesn't follow redirects. Allow private endpoints with
+  `llm.allow_private_base_urls = true` when every user is trusted.
+- Remote imports follow the same rule in multi-user mode: web URLs, S3 endpoints and PostgreSQL / MySQL hosts must be
+  public addresses unless `imports.allow_private_hosts = true` (the default in single-user mode; set it for a team
+  server whose databases are on the internal network). The check happens when each connection is dialed: URL downloads
+  use a client that checks every address, redirects included (at most 5); S3 requests from DuckDB go through a
+  loopback proxy in the server that does the same; database connections are made to the exact address that was
+  checked (`hostaddr=` for PostgreSQL), so a DNS answer can't change in between.
+- Assistant replies never render images (a prompt-injected reply could leak data through an image URL), and HTML pages
+  carry `Content-Security-Policy: img-src 'self' data: blob:`.
+
+## Architecture notes
+
+- **Embedded DuckDB** (`internal/duck`, driver `github.com/duckdb/duckdb-go/v2`, DuckDB v2.0.1): each workspace's
+  database is opened on first use and closed after `duckdb.idle_close` unused. Results are read row by row and
+  written as JSON arrays: BIGINT, UBIGINT, HUGEINT and DECIMAL values, and non-finite floats, are strings so nothing
+  loses precision in JavaScript. Column types are DuckDB's names (`BIGINT`, `VARCHAR`, `DECIMAL(18,3)`,
+  `TIMESTAMP WITH TIME ZONE`, `INTEGER[]`, `STRUCT(…)`); there is no `Nullable` wrapper.
+- **Query stream** (`QueryService.RunQuery`): a header (query id, column names and types), batches of rows, then
+  exactly one `done` (rows, truncated) or `error`. Errors before the first message are ordinary RPC errors.
+  `CancelQuery` interrupts a query; a client that goes away has its query interrupted too. One statement per request.
+- **SQL dialect**: DuckDB's, which is close to PostgreSQL's (`"double-quoted"` identifiers, `'single-quoted'` strings,
+  `date_trunc`, `count(*) FILTER (WHERE …)`, `list`, `unnest`). Notebooks written for the ClickHouse version of the
+  workbench (`toStartOfMonth`, `countIf`, `{x:String}`, backticks, …) need editing.
+- **Query parameters**: notebook SQL cells use typed placeholders with DuckDB types, `WHERE region = {region:VARCHAR}`
+  or `{since:DATE}`. The notebook keeps one value per name; before a query runs, each placeholder becomes
+  `CAST($name AS Type)` and its value is bound, so nothing is spliced into SQL. Only a DuckDB type name makes a
+  placeholder: braces with anything else (`{k: 1}`, `{'k': date}`) are struct literals and stay as written. Viewers can
+  try values without saving them.
+- **Parameterized analyses**: a *view* analysis with placeholders becomes a DuckDB table macro, the way to reuse a
+  parameterized query across notebooks. Arguments go by position, in order of first use in its SQL:
+  `region_daily('North')` or, from a notebook, `region_daily({region:VARCHAR})`. A *table* analysis can't have
+  placeholders.
+- **Folders** nest; names are unique among siblings. Deleting a folder moves its notebooks and subfolders up to its
+  parent; a folder can't move into its own subtree.
+- **History**: a cell's previous state is saved before every change and delete. Autosave bursts by one person within
+  5 minutes count once; CLI changes are always kept. Restoring saves the current state first (so it can be undone) or
+  brings a deleted cell back at its old position. The last 500 states per notebook are kept.
+- **Report** (`/w/{ws}/r/{notebook}`): the notebook's notes and charts without the SQL. Opening it runs the SQL cells
+  the charts plot with the notebook's parameter values; anyone in the workspace can try other values there.
+- **Cost guard** (`QueryService.EstimateQuery`): running a query also asks DuckDB's `EXPLAIN` for the estimated rows of
+  each table scan; past `query.warn_rows` a warning offers to stop it. A warning, never a refusal, and an estimate,
+  not a bound.
+- **Export** (`QueryService.ExportQuery`): CSV, TSV, JSON lines or Parquet, written by DuckDB's `COPY` into the
+  workspace's scratch directory, then streamed and deleted. The file is complete before the first chunk, so every
+  error, including more than `query.max_export_rows`, arrives before any data. `query.max_export_bytes` is counted by the
+  server as it streams and can't be lifted by SQL.
+- **Imports** are drafts: upload (or describe a remote source), preview, adjust and commit. DuckDB reads CSV, TSV, JSON
+  lines and Parquet from the staged file (`read_csv`, `read_json`, `read_parquet`; columns inferred by `DESCRIBE`,
+  retyped ones converted with `TRY_CAST`, so a value that doesn't fit becomes NULL); column types to choose from are
+  `VARCHAR`, `BIGINT`, `DOUBLE`, `DECIMAL(38,10)`, `BOOLEAN`, `DATE` and `TIMESTAMP`. Excel workbooks are read by the
+  server, which detects the table layout (titles, multi-row headers, gapped and side-by-side tables, totals) with every
+  choice overridable.
+- **Remote imports are snapshots**: a web URL is downloaded by the server (size-capped like an upload) and imported as
+  a file. S3 objects and PostgreSQL / MySQL tables are read by a separate short-lived in-memory DuckDB instance (the
+  *fetcher*), with network access and the bundled extensions, using SQL the server builds from the import's
+  description (never SQL a person wrote), which hands the data to the workspace as Parquet. Refreshing re-reads
+  the source into a new table swapped in within one transaction. Connection secrets are stored encrypted in the
+  metadata database and given only to the fetcher, as temporary secrets.
+- **Named analyses**: a SELECT saved as a view (always current) or a table (refreshed on demand, swapped in within one
+  transaction). Dependencies come from DuckDB's parse tree (`json_serialize_sql`); loops are refused; rename and
+  delete are refused while other analyses use the object (`DeleteTable` with `cascade` drops dependents deepest first).
+  The table page shows each object's engine: `Table`, `View` or `Macro` (a parameterized analysis); DuckDB doesn't
+  always report a byte size.
+- **Scheduled refresh**: snapshot imports and table analyses can refresh every 5 minutes to 7 days. A sweep each minute
+  starts what's due (at most 4 at once, one per workspace). Each run acts as whoever set the schedule and first
+  re-checks they're still an active editor; if not, the schedule is cleared.
+- **One identity seam.** `auth.Identity` produces the caller for every request (RPC, uploads, UI). Nothing else knows
+  whether the server runs in single or multi mode.
+- **Isolation is enforced in the server**, around DuckDB, since all workspaces share one process:
+  - *A database per workspace.* Each workspace's DuckDB database is its own file; there is nothing to grant or revoke.
+  - *External access off, configuration locked.* When a workspace database opens, the server sets its memory and
+    thread limits, turns off extension autoloading and autoinstalling, limits file access to that workspace's scratch
+    directory (`allowed_directories`), turns off external access (no other files, `..`, `ATTACH` of other databases,
+    http(s), `INSTALL` or `LOAD`) and then locks the configuration, so no `SET` can undo any of it.
+  - *Statement checks.* Every request is prepared on its own first: more than one statement is refused before anything
+    runs. Editors' statements must be of an allowed type (no `ATTACH`/`DETACH`, `COPY`, `EXPORT`, `LOAD`, `SET`,
+    transaction control or `CALL`).
+  - *Viewers are read-only.* Viewers, `read` tokens, the assistant and previews may run only `SELECT`, and it runs
+    inside a transaction that is always rolled back, so even a data-changing CTE (`WITH d AS (DELETE … RETURNING *)`)
+    leaves nothing behind.
+- **No live remote views, no hourly quotas.** Workspace SQL has no network, so remote sources are always imported as
+  snapshots (refresh them, or schedule a refresh); the ClickHouse version's live views and per-workspace hourly quotas
+  are gone.
+- **Browser request guard.** In every mode a state-changing request with a foreign `Origin` is refused (CSRF); in
+  single-user mode only loopback `Host` names (plus `single.allowed_hosts`) are answered, which defeats DNS rebinding.

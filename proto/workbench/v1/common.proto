@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// Workspace roles, ordered by privilege.
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_VIEWER = 1;
+  ROLE_EDITOR = 2;
+  ROLE_OWNER = 3;
+}
+
+message Workspace {
+  int64 id = 1;
+  string slug = 2;
+  string name = 3;
+  // Was the workspace's ClickHouse database; each workspace is now its own DuckDB database.
+  reserved 4;
+  reserved "database";
+  // The role the caller may act with (a token's scope caps it).
+  Role role = 5;
+}
+
+message User {
+  int64 id = 1;
+  string username = 2;
+  bool admin = 3;
+}
+
+message Column {
+  string name = 1;
+  string type = 2;
+}
+
+// What a workspace table is: an import, an analysis, or anything else in its DuckDB database.
+enum TableKind {
+  TABLE_KIND_UNSPECIFIED = 0;
+  TABLE_KIND_SOURCE = 1;
+  TABLE_KIND_ANALYSIS = 2;
+  TABLE_KIND_TABLE = 3;
+  TABLE_KIND_VIEW = 4;
+}
+
+message TableInfo {
+  string name = 1;
+  TableKind kind = 2;
+  string engine = 3;
+  optional int64 rows = 4;
+  repeated Column columns = 5;
+}
+
+message Source {
+  int64 id = 1;
+  string table = 2;
+  // upload | paste | url | s3 | postgresql | mysql
+  string kind = 3;
+  optional string origin = 4;
+  optional string format = 5;
+  // Was live remote views; every remote import is now a snapshot.
+  reserved 6;
+  reserved "live";
+  // A snapshot that can be re-read from its origin.
+  bool refreshable = 7;
+  optional int64 row_count = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp refreshed_at = 10;
+}
+
+enum Materialization {
+  MATERIALIZATION_UNSPECIFIED = 0;
+  // Always current: every read runs the SQL.
+  MATERIALIZATION_VIEW = 1;
+  // A stored copy, refreshed on demand and swapped in atomically.
+  MATERIALIZATION_TABLE = 2;
+}
+
+enum CellKind {
+  CELL_KIND_UNSPECIFIED = 0;
+  CELL_KIND_SQL = 1;
+  CELL_KIND_CHART = 2;
+  CELL_KIND_MARKDOWN = 3;
+  CELL_KIND_AI = 4;
+}
+
+message Cell {
+  int64 id = 1;
+  int32 position = 2;
+  CellKind kind = 3;
+  optional string name = 4;
+  string content = 5;
+  // Chart cells: {sourceCellId, type, x, y}. Free-form for other kinds.
+  google.protobuf.Struct config = 6;
+  optional int64 analysis_id = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+// A query failure or rejected request, reported inside a stream after it started.
+message StreamError {
+  string message = 1;
+  // DuckDB's error class ("Catalog" for an unknown table, "Binder", "Parser", "Conversion"…), when
+  // there is one.
+  string code = 2;
+}

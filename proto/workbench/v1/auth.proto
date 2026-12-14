@@ -1,0 +1,216 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+import "workbench/v1/common.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// Sign-in. Every method here works without being signed in.
+service AuthService {
+  // Server mode and whether the caller is signed in.
+  rpc GetAuthStatus(GetAuthStatusRequest) returns (GetAuthStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Password sign-in (multi-user mode). Sets the session cookie.
+  rpc Login(LoginRequest) returns (LoginResponse);
+  // Ends the session and clears its cookie.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+}
+
+message GetAuthStatusRequest {}
+
+message GetAuthStatusResponse {
+  // single | multi
+  string mode = 1;
+  bool authenticated = 2;
+  // Organization sign-in (OpenID Connect) is configured.
+  bool oidc = 3;
+}
+
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message LoginResponse {}
+
+message LogoutRequest {}
+
+message LogoutResponse {}
+
+// The signed-in caller.
+service SessionService {
+  // Who am I, which mode is the server in, and which workspaces can I open.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetSessionRequest {}
+
+message GetSessionResponse {
+  // single | multi
+  string mode = 1;
+  User user = 2;
+  repeated Workspace workspaces = 3;
+}
+
+// The caller's own account: password, access tokens and AI provider keys. Not usable with a token.
+service AccountService {
+  // Self-service password change; other sessions of the user end.
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+
+  rpc ListTokens(ListTokensRequest) returns (ListTokensResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Creates a personal access token. Its value is returned once and never again.
+  rpc CreateToken(CreateTokenRequest) returns (CreateTokenResponse);
+  rpc RevokeToken(RevokeTokenRequest) returns (RevokeTokenResponse);
+
+  rpc ListProviderKeys(ListProviderKeysRequest) returns (ListProviderKeysResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Stores an LLM provider key (encrypted). Keys are never returned, only their last four characters.
+  rpc AddProviderKey(AddProviderKeyRequest) returns (AddProviderKeyResponse);
+  rpc DeleteProviderKey(DeleteProviderKeyRequest) returns (DeleteProviderKeyResponse);
+}
+
+message ChangePasswordRequest {
+  string current_password = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {}
+
+message ApiToken {
+  int64 id = 1;
+  string name = 2;
+  // read | write | admin
+  string scope = 3;
+  optional int64 workspace_id = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  google.protobuf.Timestamp last_used_at = 7;
+}
+
+message ListTokensRequest {}
+
+message ListTokensResponse {
+  repeated ApiToken tokens = 1;
+}
+
+message CreateTokenRequest {
+  string name = 1;
+  // read (viewer), write (editor) or admin (owner, plus site administration for administrators).
+  string scope = 2;
+  // Bind the token to one workspace; unset: every workspace of the user.
+  optional int64 workspace_id = 3;
+  // 1–3650; unset: never expires.
+  optional int32 expires_in_days = 4;
+}
+
+message CreateTokenResponse {
+  ApiToken info = 1;
+  // wbk_<id>_<secret>
+  string token = 2;
+}
+
+message RevokeTokenRequest {
+  int64 id = 1;
+}
+
+message RevokeTokenResponse {}
+
+message ProviderKey {
+  int64 id = 1;
+  // anthropic | openai | openai_compatible | gemini
+  string provider = 2;
+  string label = 3;
+  string model = 4;
+  optional string base_url = 5;
+  string key_last4 = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message ListProviderKeysRequest {}
+
+message ListProviderKeysResponse {
+  repeated ProviderKey keys = 1;
+}
+
+message AddProviderKeyRequest {
+  string provider = 1;
+  optional string label = 2;
+  optional string model = 3;
+  // OpenAI-compatible servers: the base URL up to /v1.
+  optional string base_url = 4;
+  string api_key = 5;
+}
+
+message AddProviderKeyResponse {
+  ProviderKey key = 1;
+}
+
+message DeleteProviderKeyRequest {
+  int64 id = 1;
+}
+
+message DeleteProviderKeyResponse {}
+
+// Site administration (administrators; through a token, admin scope not bound to a workspace).
+service AdminService {
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  // Unset fields stay as they are.
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+  // Refused while the user is the only owner of a workspace that has other members.
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
+}
+
+message AdminUser {
+  int64 id = 1;
+  string username = 2;
+  string display_name = 3;
+  bool admin = 4;
+  bool disabled = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated AdminUser users = 1;
+}
+
+message CreateUserRequest {
+  string username = 1;
+  optional string display_name = 2;
+  string password = 3;
+  bool admin = 4;
+}
+
+message CreateUserResponse {
+  AdminUser user = 1;
+}
+
+message UpdateUserRequest {
+  int64 id = 1;
+  optional string display_name = 2;
+  optional bool admin = 3;
+  optional bool disabled = 4;
+  optional string password = 5;
+}
+
+message UpdateUserResponse {
+  AdminUser user = 1;
+}
+
+message DeleteUserRequest {
+  int64 id = 1;
+}
+
+message DeleteUserResponse {}

@@ -1,0 +1,170 @@
+import { useId, useMemo } from 'react'
+import { AreaChartIcon, BarChart3Icon, ChartColumnBigIcon, ChartSplineIcon, Grid3x3Icon, HashIcon, LineChartIcon, PieChartIcon, ScatterChartIcon } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Card } from '@/components/ui/card'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Field, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Chart } from '@/components/chart'
+import { buildOption } from '@/lib/chart-options'
+import type { ChartConfig, ChartType } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { isTemporalType } from '@/lib/query-runner'
+
+const TYPES: { type: ChartType; icon: typeof BarChart3Icon }[] = [
+  { type: 'bar', icon: BarChart3Icon },
+  { type: 'line', icon: LineChartIcon },
+  { type: 'area', icon: AreaChartIcon },
+  { type: 'scatter', icon: ScatterChartIcon },
+  { type: 'pie', icon: PieChartIcon },
+  { type: 'combo', icon: ChartSplineIcon },
+  { type: 'histogram', icon: ChartColumnBigIcon },
+  { type: 'heatmap', icon: Grid3x3Icon },
+  { type: 'kpi', icon: HashIcon },
+]
+
+const TITLES: Record<ChartType, string> = {
+  bar: 'Bar',
+  line: 'Line',
+  area: 'Area',
+  scatter: 'Scatter',
+  pie: 'Pie',
+  combo: 'Bars and lines (second axis)',
+  histogram: 'Histogram of one value',
+  heatmap: 'Heatmap: x by a row column, coloured by a value',
+  kpi: 'Single number',
+}
+
+/** What the two pickers mean for each chart type. */
+const AXES: Partial<Record<ChartType, { x: string; y: string }>> = {
+  pie: { x: 'Labels', y: 'Value' },
+  histogram: { x: 'X axis (unused)', y: 'Value to bin' },
+  heatmap: { x: 'Columns', y: 'Rows, then value' },
+  kpi: { x: 'Order by', y: 'Value' },
+  combo: { x: 'X axis', y: 'Bars, then lines' },
+}
+
+export function ChartTypePicker({ value, onChange, disabled }: { value?: ChartType; onChange: (t: ChartType) => void; disabled?: boolean }) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      value={value ?? 'bar'}
+      onValueChange={(v) => v && onChange(v as ChartType)}
+      disabled={disabled}
+    >
+      {TYPES.map(({ type, icon: Icon }) => (
+        <Tooltip key={type}>
+          <TooltipTrigger asChild>
+            <ToggleGroupItem value={type} aria-label={type} className="h-6 min-w-6 px-1 text-muted-foreground data-[state=on]:text-foreground">
+              <Icon className="size-3.5" />
+            </ToggleGroupItem>
+          </TooltipTrigger>
+          <TooltipContent>{TITLES[type]}</TooltipContent>
+        </Tooltip>
+      ))}
+    </ToggleGroup>
+  )
+}
+
+/** X axis and value pickers. */
+export function ChartAxes({ effective, columns, onChange, disabled }: {
+  effective: ChartConfig
+  columns: string[]
+  onChange: (patch: Partial<ChartConfig>) => void
+  disabled?: boolean
+}) {
+  const xId = useId()
+  return (
+    <>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={xId}>{AXES[effective.type ?? 'bar']?.x ?? 'X axis'}</FieldLabel>
+        <Select value={effective.x ?? ''} onValueChange={(x) => onChange({ x })} disabled={disabled || !columns.length}>
+          <SelectTrigger id={xId} className="w-full"><SelectValue placeholder="—" /></SelectTrigger>
+          <SelectContent>
+            {columns.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </Field>
+      <FieldSet className="min-w-0 gap-1">
+        <FieldLegend variant="label" className="mb-0 leading-none">{AXES[effective.type ?? 'bar']?.y ?? 'Values'}</FieldLegend>
+        {columns.length ? (
+          // Values keep the order they were picked in: for combo and heatmap the first ones mean something else.
+          <ToggleGroup
+            type="multiple"
+            variant="outline"
+            size="sm"
+            spacing={1}
+            value={effective.y ?? []}
+            onValueChange={(y) => onChange({ y })}
+            disabled={disabled}
+            className="min-h-8 w-full flex-wrap"
+          >
+            {columns.filter((c) => c !== effective.x || effective.type === 'kpi' || effective.type === 'histogram').map((c) => (
+              <ToggleGroupItem
+                key={c}
+                value={c}
+                className="h-6 min-w-0 px-2 font-mono text-xs font-normal text-muted-foreground shadow-none data-[state=on]:border-run/40 data-[state=on]:bg-run/10 data-[state=on]:text-foreground"
+              >
+                {c}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        ) : (
+          <div className="flex min-h-8 items-center text-xs text-muted-foreground">Run the query to pick columns</div>
+        )}
+      </FieldSet>
+    </>
+  )
+}
+
+export function ResultChart({ effective, columns, types, rows, empty }: {
+  effective: ChartConfig
+  columns: string[]
+  types: string[]
+  rows: unknown[][]
+  empty: React.ReactNode
+}) {
+  const option = useMemo(
+    () => (rows.length && effective.type !== 'kpi' ? buildOption(effective, columns, types, rows) : null),
+    [effective, columns, types, rows],
+  )
+  if (effective.type === 'kpi' && rows.length && effective.y?.length) return <Kpi effective={effective} columns={columns} types={types} rows={rows} />
+  return option ? (
+    <Chart option={option} />
+  ) : (
+    <Empty className="h-48 flex-none gap-2 border p-6 md:p-6">
+      <EmptyDescription>{empty}</EmptyDescription>
+    </Empty>
+  )
+}
+
+/**
+ * One number. Over time (x a date) it's the latest row, with the change from the one before;
+ * otherwise the first row, as for `SELECT count(*) …`.
+ */
+function Kpi({ effective, columns, types, rows }: { effective: ChartConfig; columns: string[]; types: string[]; rows: unknown[][] }) {
+  const yi = columns.indexOf(effective.y![0])
+  const xi = effective.x ? columns.indexOf(effective.x) : -1
+  const overTime = xi >= 0 && xi !== yi && isTemporalType(types[xi] ?? '') && rows.length > 1
+  const sorted = overTime ? [...rows].sort((a, b) => String(a[xi]).localeCompare(String(b[xi]))) : rows
+  const last = overTime ? sorted[sorted.length - 1] : sorted[0]
+  const value = last[yi] === null || last[yi] === undefined ? null : Number(last[yi])
+  const prev = overTime ? Number(sorted[sorted.length - 2][yi]) : null
+  const change = value !== null && prev !== null && prev !== 0 && Number.isFinite(prev) ? (value - prev) / Math.abs(prev) : null
+  return (
+    <Card className="h-40 items-center justify-center gap-1 py-0">
+      <div className="font-mono text-xs text-muted-foreground">{columns[yi]}{overTime && ` · ${String(last[xi])}`}</div>
+      <div className="text-5xl font-semibold tracking-tight tabular-nums">
+        {value === null || !Number.isFinite(value) ? '—' : value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+      </div>
+      {change !== null && (
+        <div className={cn('text-xs tabular-nums', change >= 0 ? 'text-run' : 'text-destructive')}>
+          {change >= 0 ? '▲' : '▼'} {(Math.abs(change) * 100).toFixed(1)}% vs {String(sorted[sorted.length - 2][xi])}
+        </div>
+      )}
+    </Card>
+  )
+}

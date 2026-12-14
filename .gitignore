@@ -1,0 +1,10 @@
+/bin/
+.idea/
+.vscode/
+.DS_Store
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+.workbench/
+internal/duck/extensions/*
+!internal/duck/extensions/.gitkeep

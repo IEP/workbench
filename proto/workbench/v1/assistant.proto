@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// The AI assistant, with the caller's own provider key. Its SQL runs read-only (SELECT only, rolled
+// back) and it never changes anything itself: it proposes cells for the user to add.
+service AssistantService {
+  // The conversation for a notebook (or the free-standing one) of the caller.
+  rpc GetThread(GetThreadRequest) returns (GetThreadResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Forgets the conversation.
+  rpc ResetThread(ResetThreadRequest) returns (ResetThreadResponse);
+  // Sends a message and streams the reply. Ends with done or error.
+  rpc Ask(AskRequest) returns (stream AskResponse);
+}
+
+message ChartSpec {
+  // bar, line, area, scatter, pie, combo, histogram, heatmap or kpi
+  string type = 1;
+  string x = 2;
+  repeated string y = 3;
+}
+
+// A cell the assistant suggests. Kind chart: a query plus a chart of its result (adding it adds both).
+message ProposedCell {
+  // sql | markdown | chart
+  string kind = 1;
+  string content = 2;
+  optional string title = 3;
+  ChartSpec chart = 4;
+}
+
+message ToolUse {
+  string name = 1;
+  google.protobuf.Value input = 2;
+  optional bool ok = 3;
+  optional string summary = 4;
+}
+
+message AssistantEntry {
+  // user | assistant
+  string role = 1;
+  string text = 2;
+  repeated ToolUse tools = 3;
+  repeated ProposedCell proposals = 4;
+  repeated string notices = 5;
+}
+
+message Thread {
+  int64 id = 1;
+  optional int64 notebook_id = 2;
+  repeated AssistantEntry messages = 3;
+}
+
+message GetThreadRequest {
+  int64 workspace_id = 1;
+  optional int64 notebook_id = 2;
+}
+
+message GetThreadResponse {
+  Thread thread = 1;
+}
+
+message ResetThreadRequest {
+  int64 workspace_id = 1;
+  optional int64 notebook_id = 2;
+}
+
+message ResetThreadResponse {}
+
+message AskRequest {
+  int64 workspace_id = 1;
+  // The provider key to use.
+  int64 key_id = 2;
+  string message = 3;
+  optional int64 notebook_id = 4;
+}
+
+message ToolCall {
+  string name = 1;
+  google.protobuf.Value input = 2;
+}
+
+message ToolResult {
+  string name = 1;
+  bool ok = 2;
+  string summary = 3;
+}
+
+message AskResponse {
+  oneof event {
+    // A piece of the reply's text.
+    string text = 1;
+    ToolCall tool = 2;
+    ToolResult tool_result = 3;
+    ProposedCell proposal = 4;
+    // Something the user should know (a model fallback, a carried-over summary).
+    string notice = 5;
+    string error = 6;
+    // The reply is complete.
+    bool done = 7;
+  }
+}

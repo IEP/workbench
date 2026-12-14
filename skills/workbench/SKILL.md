@@ -1,0 +1,175 @@
+---
+name: workbench
+description: Drive a Workbench data server with the `workbench` CLI. Covers browsing a workspace's tables, running DuckDB SQL, editing notebooks (cells, charts, parameters, history), importing files, URLs, S3 and databases, and saving named analyses. Use when asked to query or analyze data in Workbench, change a Workbench notebook, import data into Workbench, or save an analysis there.
+---
+
+# Workbench CLI
+
+Workbench stores data in DuckDB, one database per workspace. Each workspace has tables, notebooks (SQL, markdown and chart cells, grouped in folders), and named analyses (SQL saved as a view or table). The `workbench` CLI drives a running server.
+
+## Connect
+
+Point the CLI at the server once with environment variables. The same values also work as flags.
+
+```sh
+export WORKBENCH_URL=https://workbench.example.com   # --server, default http://127.0.0.1:8080
+export WORKBENCH_TOKEN=wbk_...                        # --token, multi-user servers only
+export WORKBENCH_WORKSPACE=sales                      # -w/--workspace, an id or slug
+```
+
+- A single-user server needs no token.
+- On a multi-user server, the person creates a token in the web UI on their account page. A token has a scope (`read` for viewer, `write` for editor, `admin` for owner) and can be bound to one workspace. If a command fails with "not signed in" or "permission denied", ask the person for a token with the right scope. Never ask for their password.
+- Without `-w`, the CLI uses your only workspace. If you have several, it errors and lists them. Run `workbench workspaces list` to see them.
+
+## Workflow
+
+1. Find the data. Read the schema before you write SQL.
+   ```sh
+   workbench tables list
+   workbench tables describe orders     # columns, kind, rows, dependencies, schedule
+   workbench tables profile orders      # nulls, distinct values, min/max, quartiles, top values
+   workbench lineage                    # what feeds what
+   ```
+2. Estimate a query before running it on a big table, then run it with a limit.
+   ```sh
+   workbench query estimate 'SELECT * FROM events WHERE day >= current_date - 7'
+   workbench query run --limit 50 'SELECT country, count(*) AS orders FROM orders GROUP BY country ORDER BY orders DESC'
+   ```
+   `--limit` defaults to 100 and goes up to 500 in table output. If stderr says the result was truncated, aggregate or filter it instead of raising the limit. Use `query export` when you need a whole result.
+3. Keep durable work where the person can see it. Put it in a notebook (SQL cells, notes and charts), or save SQL that others should reuse as a named analysis.
+
+Use `--json` when you parse output. Most commands then print the response as JSON. `query run` and `cells run` print NDJSON: one object per row, keyed by column name, in column order. 64-bit and larger integers (BIGINT, UBIGINT, HUGEINT), decimals and non-finite floats arrive as strings.
+
+## DuckDB SQL rules
+
+- Use query parameters for values, and never splice values into SQL text. Write placeholders as `{name:Type}` with a DuckDB type: `{country:VARCHAR}`, `{since:DATE}`, `{n:INTEGER}`, `{amount:DECIMAL(18,2)}`. Pass values with `--param name=value` on `query run`/`estimate`/`export`. For notebook cells, use the notebook's parameters (`workbench params set`). Each value is cast to its type.
+  ```sh
+  workbench query run --param country=DE --param since=2026-01-01 \
+    'SELECT count(*) FROM orders WHERE country = {country:VARCHAR} AND day >= {since:DATE}'
+  ```
+- Braces whose part after the colon isn't a DuckDB type are struct literals, not placeholders: `{k: 1}` stays a struct. Quote the key (`{'k': date}`) when a struct value is a column named like a type.
+- Send one statement per request. Viewers and `read` tokens may only run `SELECT`, and it changes nothing.
+- An analysis with placeholders is a table macro. Call it with one argument per parameter, in order of first use in its SQL: `SELECT * FROM revenue_by_country('DE')`, or `revenue_by_country({country:VARCHAR})` with a parameter. `workbench analyses show NAME` lists its parameters.
+- Use DuckDB dialect (close to PostgreSQL): `"double-quoted"` identifiers, `count(*)`, `date_trunc('month', day)`, `count(DISTINCT user_id)`, `quantile_cont(x, 0.9)`, `coalesce(x, 0)`, `count(*) FILTER (WHERE …)`, `unnest(list)`. Workspace SQL can't read files or URLs: import data first.
+
+## Notebooks
+
+You can address a notebook by id or exact title, and a cell by id. `notebooks show` lists cell ids. Folders nest. Address a folder by id, by its path from the top (`Sales/2026`), or by a bare name when only one folder has it; an ambiguous name fails and lists the candidate paths. Names are unique among siblings, ignoring case.
+
+```sh
+workbench notebooks list                          # folders and the notebooks in each
+workbench notebooks show 12                       # cells: id, position, kind, content
+workbench notebooks show 12 --markdown            # the notebook as a markdown document
+workbench notebooks create 'Churn deep dive' --folder Sales/2026
+workbench notebooks rename 12 'Churn, Q4'
+workbench notebooks move 12 --folder Sales/2026   # or --top for the top level
+workbench folders list                            # the tree, with each folder's path
+workbench folders create Sales
+workbench folders create 2026 --parent Sales
+workbench folders move Sales/2026 --parent Archive   # with everything in it; or --top
+workbench folders rename Sales/2026 FY2026
+workbench folders delete Archive                  # its notebooks and subfolders move up to its parent
+```
+
+To edit cells, pass content as an argument, with `--file PATH`, or on stdin with `-`. If the content starts with `-` (a markdown list, a `-- comment` line), the CLI would read it as a flag. Put `--` before it, or send it through stdin or `--file`:
+
+```sh
+workbench cells add 12 "SELECT date_trunc('month', day) AS month, sum(total) AS revenue FROM orders GROUP BY month ORDER BY month"
+workbench cells add 12 --kind markdown --position 0 'Revenue by month, all countries.'
+workbench cells update 12 41 --file query.sql
+workbench cells update 12 41 --name monthly_revenue
+workbench cells move 12 41 0                       # 0-based position
+workbench cells run 12 41                          # runs the cell's SQL with the notebook's params
+workbench cells note 12 'March dips because of the outage on 2026-03-14.'   # markdown at the end
+workbench cells note 12 -- '- churn is up 3% since the EU plan change'
+workbench cells delete 12 44
+workbench params show 12
+workbench params set 12 country DE
+workbench params clear 12 country
+```
+
+Run a SQL cell before you build a chart on it. When you finish, leave a short note that explains what you found.
+
+## Charts
+
+A chart cell plots the result of a SQL cell in the same notebook. Chart types are `bar`, `line`, `area`, `scatter`, `pie`, `combo`, `histogram`, `heatmap` and `kpi`. The server checks the column names against the cell's result. `x` defaults to the first column and `y` to the first numeric column.
+
+```sh
+workbench charts create 12 --source 41 --type line --x month --y revenue,orders
+workbench charts create 12 --source 42 --type pie --x country --y orders
+workbench charts update 12 43 --type bar           # options you leave out stay as they are
+```
+
+## History and undo
+
+The CLI marks its requests with the `X-Workbench-Via: cli` header. The server uses it to save every CLI edit to a cell as its own revision. It never merges your edits with a person's autosave burst, so each change you make can be undone. Deleted cells can be restored too.
+
+```sh
+workbench history list 12 --limit 20
+workbench history restore 12 311                   # the current state is saved first
+```
+
+## Named analyses
+
+An analysis is SQL saved under a name. Other SQL reads it like a table. Commands address analyses by name. A `view` (the default) is always current. A `table` is a stored copy that you refresh.
+
+```sh
+workbench analyses list
+workbench analyses show monthly_revenue
+workbench analyses save monthly_revenue --notebook 12 --cell 41      # links the cell to it
+workbench analyses save active_users --materialization table --sql 'SELECT ...'
+workbench analyses update monthly_revenue --file monthly_revenue.sql # prints analyses it broke
+workbench analyses refresh active_users
+workbench analyses rename active_users weekly_active_users           # refused while others use it
+```
+
+When `update` prints warnings, other analyses that use this one have stopped working. Fix them, or put the old SQL back.
+
+## Imports
+
+```sh
+workbench imports file ./orders.csv --table orders        # csv, tsv, jsonl, parquet, xlsx
+workbench imports file ./budget.xlsx --dry-run            # preview only, nothing imported
+printf 'city,population\nBerlin,3850000\n' | workbench imports paste --table cities -
+workbench imports paste --table events ./events.jsonl     # csv, tsv, jsonl text; format from the extension
+workbench imports remote --kind url --url https://example.com/cities.csv --table cities
+workbench imports remote --kind s3 --url 's3://bucket/events/*.parquet' --connection lake --table events
+workbench imports remote --kind postgresql --connection crm --remote-table accounts
+workbench connections list
+workbench sources list
+workbench tables refresh events                           # re-read a snapshot now
+workbench tables schedule events --every 60               # minutes; --clear removes it
+```
+
+If you leave out `--table`, the table gets the preview's suggested name. Remote imports are snapshots: the data is copied once. Refresh it, or schedule a refresh, to pick up changes.
+
+## Export
+
+```sh
+workbench query export 'SELECT * FROM orders' -o orders.parquet    # format from the extension
+workbench query export --file report.sql --format csv -o report.csv
+```
+
+The CLI writes the file only after the export succeeds, so a failed export never leaves a partial file.
+
+## Errors
+
+Errors go to stderr with a non-zero exit code:
+
+| Code | Meaning |
+|------|---------|
+| 2 | Invalid request or arguments |
+| 3 | Not signed in, or not allowed |
+| 4 | Not found |
+| 5 | Server unreachable |
+| 130 | Interrupted |
+
+Ctrl-C stops a running query on the server.
+
+## Not available here
+
+The CLI leaves these out on purpose. If one is needed, ask the person to do it in the web UI:
+
+- **Creating connections.** Their passwords and secret keys would pass through your context. You can list connections and use them by name.
+- **Dropping tables or analyses.** Data loss should be a person's decision.
+- **Accounts, tokens, members and administration.**

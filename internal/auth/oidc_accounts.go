@@ -1,0 +1,120 @@
+package auth
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/guregu/null/v6"
+
+	"github.com/IEP/workbench/internal/apperr"
+	"github.com/IEP/workbench/internal/domain/entities"
+)
+
+// Claims identify someone signed in through the OpenID Connect provider.
+type Claims struct {
+	Issuer            string
+	Subject           string
+	PreferredUsername string
+	Email             string
+	EmailVerified     bool
+	Name              string
+}
+
+var (
+	nonUsername    = regexp.MustCompile(`[^a-z0-9._-]+`)
+	leadingNonWord = regexp.MustCompile(`^[^a-z0-9]+`)
+)
+
+// ResolveOIDC maps a provider identity to an account by issuer + subject only. Never by username or
+// email: that would let whoever can pick a name or address at the provider take over an account.
+func (a *Accounts) ResolveOIDC(ctx context.Context, c Claims) (entities.User, error) {
+	if c.Issuer == "" || c.Subject == "" {
+		return entities.User{}, apperr.Forbidden("The sign-in provider didn't identify you")
+	}
+	if err := a.checkDomain(c); err != nil {
+		return entities.User{}, err
+	}
+	key := c.Issuer + "|" + c.Subject
+	var out entities.User
+	err := a.tx.Execute(ctx, func(ctx context.Context) error {
+		u, err := a.users.ByOIDCSubject(ctx, key)
+		if err == nil {
+			if u.Disabled {
+				return apperr.Forbidden("This account is disabled")
+			}
+			out = u
+			return nil
+		}
+		if !errors.Is(err, entities.ErrNotFound) {
+			return err
+		}
+		if !a.cfg.OIDC.AutoCreate {
+			return apperr.Forbidden("No workbench account is linked to this sign-in; ask an administrator")
+		}
+		name, err := a.freeUsername(ctx, usernameBase(c))
+		if err != nil {
+			return err
+		}
+		display := strings.TrimSpace(c.Name)
+		if display == "" {
+			display = name
+		}
+		out = entities.User{Username: name, DisplayName: display, OIDCSubject: null.StringFrom(key), CreatedAt: entities.Now()}
+		out.ID, err = a.users.Create(ctx, out)
+		return err
+	})
+	return out, err
+}
+
+func (a *Accounts) checkDomain(c Claims) error {
+	domains := a.cfg.OIDC.AllowedEmailDomains
+	if len(domains) == 0 {
+		return nil
+	}
+	email := strings.ToLower(c.Email)
+	at := strings.LastIndex(email, "@")
+	if c.EmailVerified && at > 0 {
+		for _, d := range domains {
+			if email[at+1:] == strings.ToLower(strings.TrimSpace(d)) {
+				return nil
+			}
+		}
+	}
+	return apperr.Forbidden("Sign-in is limited to verified addresses of: %s", strings.Join(domains, ", "))
+}
+
+func usernameBase(c Claims) string {
+	raw := "user"
+	if c.PreferredUsername != "" {
+		raw = c.PreferredUsername
+	} else if c.Email != "" {
+		raw, _, _ = strings.Cut(c.Email, "@")
+	}
+	s := leadingNonWord.ReplaceAllString(nonUsername.ReplaceAllString(strings.ToLower(raw), "-"), "")
+	if len(s) < 2 {
+		s = "user-" + s
+	}
+	if len(s) > 34 {
+		s = s[:34]
+	}
+	return s
+}
+
+func (a *Accounts) freeUsername(ctx context.Context, base string) (string, error) {
+	for i := 1; ; i++ {
+		candidate := base
+		if i > 1 {
+			candidate = fmt.Sprintf("%s-%d", base, i)
+		}
+		_, err := a.users.ByUsername(ctx, candidate)
+		if errors.Is(err, entities.ErrNotFound) {
+			return candidate, nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+}

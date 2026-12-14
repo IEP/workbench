@@ -1,0 +1,123 @@
+import { useCallback, useState } from 'react'
+import { AlertCircleIcon, PlayIcon, SquareIcon, UploadIcon, WorkflowIcon } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { SaveAnalysisDialog } from '@/components/save-analysis-dialog'
+import { api } from '@/lib/api'
+import { analysesQuery, invalidateCatalog } from '@/lib/queries'
+import { normalizeSql } from '@/lib/sql'
+import { Button } from '@/components/ui/button'
+import { SqlEditor } from '@/components/sql-editor'
+import { ResultGrid } from '@/components/result-grid'
+import { cancelQuery, cellKey, runQuery, useQueryResult } from '@/lib/query-runner'
+import type { Cell } from '@/lib/api'
+import { QueryStatus } from '@/components/query-status'
+import { ExportMenu } from '@/components/export-menu'
+import { warnIfLarge } from '@/lib/cost-guard'
+import { CellShell } from './cell-shell'
+import { cellLabel, useNotebook } from './context'
+import { useCellSave } from './use-cell-save'
+
+export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
+  const { wsId, notebookId, tables, cells, canEdit, params } = useNotebook()
+  const [sql, setSql] = useState(cell.content)
+  const { save } = useCellSave(wsId, notebookId, cell.id)
+  const key = cellKey(cell.id)
+  const result = useQueryResult(key)
+  const running = result.status === 'running'
+
+  const [publishing, setPublishing] = useState(false)
+  const qc = useQueryClient()
+  const { data: analyses = [] } = useQuery(analysesQuery(wsId))
+  const analysis = analyses.find((a) => a.id === cell.analysisId)
+  const stale = analysis && normalizeSql(analysis.sql) !== normalizeSql(sql)
+  const publish = useMutation({
+    mutationFn: () => api.updateAnalysis(wsId, analysis!.id, { sql }),
+    onSuccess: (a) => {
+      invalidateCatalog(qc, wsId)
+      if (a.warnings.length) toast.warning(`Updated ${a.name}`, { description: a.warnings.join('\n'), duration: 12_000 })
+      else toast.success(`Updated ${a.name}`)
+    },
+    onError: (e) => toast.error((e as Error).message, { duration: 10_000 }),
+  })
+
+  const run = useCallback(() => {
+    if (!sql.trim()) return
+    save({ content: sql }, true)
+    void runQuery(wsId, key, sql, { cellId: cell.id, params })
+    void warnIfLarge(wsId, key, sql, params)
+  }, [sql, save, wsId, key, cell.id, params])
+
+  return (
+    <CellShell
+      accent="sql"
+      canEdit={canEdit}
+      onMove={onMove}
+      onDelete={onDelete}
+      label={
+        <>
+          <span className="font-mono font-medium text-foreground/80">{cellLabel(cell, cells)}</span>
+          {analysis && (
+            <Link to="/w/$ws/t/$table" params={{ ws: String(wsId), table: analysis.name }} title="Open the analysis">
+              <Badge variant="run" className="font-mono">→ {analysis.name} · {analysis.materialization}</Badge>
+            </Link>
+          )}
+          <QueryStatus result={result} />
+        </>
+      }
+      toolbar={
+        <div className="flex items-center gap-1">
+          {canEdit && !analysis && (
+            <Button size="xs" variant="ghost" onClick={() => setPublishing(true)} disabled={!sql.trim()} title="Save as a named analysis other queries can use">
+              <WorkflowIcon className="size-3" /> Save as analysis
+            </Button>
+          )}
+          {canEdit && stale && (
+            <Button size="xs" variant="outline" onClick={() => publish.mutate()} disabled={publish.isPending} title="The cell's SQL differs from the saved analysis">
+              <UploadIcon className="size-3" /> Update {analysis!.name}
+            </Button>
+          )}
+          <ExportMenu wsId={wsId} sql={sql} params={params} filename={analysis?.name ?? cell.name ?? `cell-${cell.id}`} />
+          {running ? (
+          <Button size="xs" variant="outline" onClick={() => void cancelQuery(wsId, key)}>
+            <SquareIcon className="size-3" /> Stop
+          </Button>
+        ) : (
+          <Button size="xs" variant="run" onClick={run} disabled={!sql.trim()}>
+            <PlayIcon className="size-3" /> Run
+          </Button>
+        )}
+        </div>
+      }
+    >
+      <div className="-mx-1">
+        <SqlEditor
+          value={sql}
+          tables={tables}
+          onRun={run}
+          readOnly={!canEdit}
+          autoFocus={!cell.content}
+          onChange={(v) => {
+            setSql(v)
+            save({ content: v })
+          }}
+        />
+      </div>
+      <SaveAnalysisDialog wsId={wsId} sql={sql} cellId={cell.id} open={publishing} onOpenChange={setPublishing} />
+      {result.status === 'error' && (
+        <Alert variant="destructive" className="mt-2 px-3 py-2.5">
+          <AlertCircleIcon />
+          <AlertDescription className="min-w-0 font-mono text-xs break-words whitespace-pre-wrap">{result.error}</AlertDescription>
+        </Alert>
+      )}
+      {result.columns.length > 0 && result.status !== 'error' && (
+        <div className="mt-2">
+          <ResultGrid columns={result.columns} types={result.types} rows={result.rows} />
+        </div>
+      )}
+    </CellShell>
+  )
+}

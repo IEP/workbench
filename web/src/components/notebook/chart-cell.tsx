@@ -1,0 +1,78 @@
+import { useState } from 'react'
+import { PlayIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { ChartAxes, ChartTypePicker, ResultChart} from '@/components/chart-builder'
+import { useEffectiveChart } from '@/lib/use-effective-chart'
+import { cellKey, runQuery, useQueryResult } from '@/lib/query-runner'
+import type { Cell, ChartConfig } from '@/lib/api'
+import { CellShell } from './cell-shell'
+import { cellLabel, useNotebook } from './context'
+import { useCellSave } from './use-cell-save'
+
+/** Visualizes another SQL cell's result. Config: source cell, chart type, x column, y columns. */
+export function ChartCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
+  const { wsId, notebookId, cells, canEdit, params } = useNotebook()
+  const [cfg, setCfg] = useState<ChartConfig>(cell.config as ChartConfig)
+  const { save } = useCellSave(wsId, notebookId, cell.id)
+  const sqlCells = cells.filter((c) => c.kind === 'sql')
+  const source = sqlCells.find((c) => c.id === cfg.sourceCellId)
+  const result = useQueryResult(source ? cellKey(source.id) : undefined)
+
+  const update = (patch: Partial<ChartConfig>) => {
+    const next = { ...cfg, ...patch }
+    setCfg(next)
+    save({ config: next }, true)
+  }
+
+  const columns = result.columns
+  const effective = useEffectiveChart(cfg, columns, result.types)
+
+  return (
+    <CellShell
+      accent="chart"
+      canEdit={canEdit}
+      onMove={onMove}
+      onDelete={onDelete}
+      label={<span className="font-mono font-medium text-foreground/80">{cellLabel(cell, cells)}</span>}
+      toolbar={<ChartTypePicker value={cfg.type} onChange={(type) => update({ type })} disabled={!canEdit} />
+      }
+    >
+      <div className="mb-3 grid grid-cols-[1.2fr_1fr_2fr] gap-2">
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`chart-${cell.id}-source`}>Source</FieldLabel>
+          <Select value={cfg.sourceCellId ? String(cfg.sourceCellId) : ''} onValueChange={(v) => update({ sourceCellId: Number(v), x: undefined, y: [] })} disabled={!canEdit}>
+            <SelectTrigger id={`chart-${cell.id}-source`} className="w-full"><SelectValue placeholder="Pick a SQL cell" /></SelectTrigger>
+            <SelectContent>
+              {sqlCells.map((c) => (
+                <SelectItem key={c.id} value={String(c.id)}>{cellLabel(c, cells)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <ChartAxes effective={effective} columns={columns} onChange={update} disabled={!canEdit} />
+      </div>
+
+      <ResultChart
+        effective={effective}
+        columns={result.columns}
+        types={result.types}
+        rows={result.rows}
+        empty={
+          !source ? (
+            'Pick a SQL cell to visualize'
+          ) : result.status === 'running' ? (
+            'Running…'
+          ) : result.rows.length ? (
+            'Pick at least one value column'
+          ) : (
+            <Button size="xs" variant="outline" onClick={() => void runQuery(wsId, cellKey(source.id), source.content, { cellId: source.id, params })}>
+              <PlayIcon className="size-3" /> Run {cellLabel(source, cells)}
+            </Button>
+          )
+        }
+      />
+    </CellShell>
+  )
+}

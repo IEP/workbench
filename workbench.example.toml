@@ -1,0 +1,77 @@
+# Workbench server settings. Pass with `workbench serve --config workbench.toml` (or WORKBENCH_CONFIG).
+# Every key can also be set as an environment variable, which wins over this file: the key path in upper case
+# with WORKBENCH_ in front and dots as underscores, e.g. duckdb.memory_limit_bytes → WORKBENCH_DUCKDB_MEMORY_LIMIT_BYTES.
+# Values shown are the defaults.
+
+# single: no login, one local user, loopback only. multi: accounts, workspaces with roles, tokens.
+mode = "single"
+addr = "127.0.0.1:8080"
+# The metadata database (workbench.db), the generated secret.key and staged uploads. Back it up.
+# A relative path is resolved against the directory the server starts in; `serve --home` uses ~/.workbench instead.
+data_dir = ".workbench"
+# database_path = "<data_dir>/workbench.db"
+# Base64 of 32 random bytes; encrypts stored AI provider keys. Unset: generated into <data_dir>/secret.key.
+# secret_key = ""
+
+[single]
+# Single-user mode has no login: refuse non-loopback addresses unless this is set.
+allow_remote = false
+# Host names (besides loopback) the server answers to; any other Host header is refused (DNS rebinding).
+allowed_hosts = []
+
+[multi]
+# Created as an administrator on first start when no account exists yet; remove afterwards.
+bootstrap_admin = ""
+bootstrap_password = ""
+session_ttl = "336h"
+# Mark the session cookie Secure (serve over HTTPS, directly or behind a proxy).
+secure_cookie = false
+# Failed sign-ins allowed per username (and per client address) in 15 minutes.
+max_failed_logins = 10
+
+[oidc]
+# Organization sign-in (OpenID Connect). Register https://<host>/api/auth/oidc/login as the redirect URI.
+issuer = ""
+client_id = ""
+client_secret = ""
+# Create an account the first time someone signs in through the provider.
+auto_create = true
+# Only verified emails of these domains may sign in. Set it whenever the provider isn't your organization's own.
+allowed_email_domains = []
+
+[llm]
+# Let OpenAI-compatible base URLs reach private, loopback or link-local addresses (a local Ollama).
+# Default: allowed in single-user mode, refused in multi-user mode.
+# allow_private_base_urls = false
+# Tool-use rounds per assistant reply.
+max_tool_rounds = 10
+
+[duckdb]
+# Each workspace is its own DuckDB database in <data_dir>/workspaces/<id>, opened on first use.
+# Memory and threads one workspace's database may use (past the memory limit, queries spill to disk).
+memory_limit_bytes = 2147483648
+# threads = 0 (one per CPU)
+# A workspace database unused this long is closed, giving its memory back.
+idle_close = "10m0s"
+# Upper bound for long jobs (imports, refreshes, analysis builds).
+max_execution_time_seconds = 3600
+# A directory of the extensions remote imports load (httpfs, postgres_scanner, mysql_scanner), as
+# <name>.duckdb_extension files, to use instead of the ones built into the binary.
+# extension_dir = ""
+
+[query]
+max_result_rows = 100000
+max_execution_time_seconds = 300
+# An export with more rows (or bytes) is an error, never a file cut short.
+max_export_rows = 5000000
+max_export_bytes = 2147483648
+# Queries estimated to read more rows get a warning (never a refusal).
+warn_rows = 100000000
+
+[imports]
+draft_ttl = "6h"
+xlsx_max_uncompressed_bytes = 2147483648
+max_upload_bytes = 4294967296
+# Let remote imports (URLs, S3 endpoints, PostgreSQL / MySQL hosts) reach private, loopback or link-local
+# addresses. Default: allowed in single-user mode, refused in multi-user mode.
+# allow_private_hosts = false
