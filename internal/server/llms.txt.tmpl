@@ -1,8 +1,8 @@
 # Workbench
 
-> A data workbench: data imported into an embedded DuckDB database per workspace, analyzed with SQL (DuckDB's dialect) in notebooks (in nested folders), charted, saved as named analyses, with lineage between them. This server is at {{.BaseURL}} ({{.Mode}}-user mode).
+> A data workbench: data imported into an embedded DuckDB database per workspace, analyzed with SQL (DuckDB's dialect) in notebooks (in nested folders), charted, saved as named analyses, with lineage between them, and cubes: metrics (measures by dimensions) defined in YAML. This server is at {{.BaseURL}} ({{.Mode}}-user mode).
 
-This server has **no MCP endpoint**. Agents use the `workbench` command-line client instead: it covers browsing and querying data, notebooks, folders, cells, charts, parameters, history, imports and analyses, with readable output (or `--json`) and exit codes that say what went wrong.
+This server has **no MCP endpoint**. Agents use the `workbench` command-line client instead: it covers browsing and querying data, notebooks, folders, cells, charts, parameters, history, imports, analyses and cubes, with readable output (or `--json`) and exit codes that say what went wrong.
 
 ## Set up the CLI
 
@@ -23,6 +23,7 @@ This server has **no MCP endpoint**. Agents use the `workbench` command-line cli
 - `workbench workspaces list` — the workspaces you can use; pick one with `-w <id or slug>` when there are several
 - `workbench tables list`, `workbench tables describe <table>` — what data there is
 - `workbench query estimate "<sql>"`, then `workbench query run "<sql>" -n 100` — query with a row limit
+- `workbench cubes list`, `workbench cubes query -m <cube.measure> -d <cube.dimension>` — the workspace's agreed metrics, if it defines any
 - `workbench notebooks list`, `workbench notebooks show <notebook> --markdown` — existing work
 - `workbench --help`, `workbench <command> --help` — everything else
 
@@ -31,4 +32,4 @@ This server has **no MCP endpoint**. Agents use the `workbench` command-line cli
 - Query parameters are placeholders with a DuckDB type (`{region:VARCHAR}`, `{since:DATE}`) whose values are sent separately (`-p region=North`) and cast to that type; never paste values into SQL.
 - Run one statement at a time; use `--json` or `workbench query export` for other output formats.
 - Each notebook change made through the CLI is kept in the notebook's history, so a person can undo it.
-- Not available to agents on purpose: creating connections (their secrets would pass through the agent), dropping tables or analyses, and account, token and member management. Ask the user to do those in the web UI.
+- Not available to agents on purpose: creating connections (their secrets would pass through the agent), dropping tables, analyses or cubes, and account, token and member management. Ask the user to do those in the web UI.

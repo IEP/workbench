@@ -1,11 +1,11 @@
 ---
 name: workbench
-description: Drive a Workbench data server with the `workbench` CLI. Covers browsing a workspace's tables, running DuckDB SQL, editing notebooks (cells, charts, parameters, history), importing files, URLs, S3 and databases, and saving named analyses. Use when asked to query or analyze data in Workbench, change a Workbench notebook, import data into Workbench, or save an analysis there.
+description: Drive a Workbench data server with the `workbench` CLI. Covers browsing a workspace's tables, running DuckDB SQL, editing notebooks (cells, charts, parameters, history), importing files, URLs, S3 and databases, saving named analyses, and defining and querying cubes (a semantic layer of measures and dimensions in YAML). Use when asked to query or analyze data in Workbench, change a Workbench notebook, import data into Workbench, save an analysis there, or define or query metrics in Workbench.
 ---
 
 # Workbench CLI
 
-Workbench stores data in DuckDB, one database per workspace. Each workspace has tables, notebooks (SQL, markdown and chart cells, grouped in folders), and named analyses (SQL saved as a view or table). The `workbench` CLI drives a running server.
+Workbench stores data in DuckDB, one database per workspace. Each workspace has tables, notebooks (SQL, markdown, chart and cube cells, grouped in folders), named analyses (SQL saved as a view or table), and cubes (metrics defined in YAML). The `workbench` CLI drives a running server.
 
 ## Connect
 
@@ -29,7 +29,9 @@ export WORKBENCH_WORKSPACE=sales                      # -w/--workspace, an id or
    workbench tables describe orders     # columns, kind, rows, dependencies, schedule
    workbench tables profile orders      # nulls, distinct values, min/max, quartiles, top values
    workbench lineage                    # what feeds what
+   workbench cubes list                 # agreed metrics, if the workspace defines any
    ```
+   If a cube defines the metric you're asked about, query it with `workbench cubes query` (see Cubes) instead of writing the SQL yourself: its measures are the workspace's agreed definitions.
 2. Estimate a query before running it on a big table, then run it with a limit.
    ```sh
    workbench query estimate 'SELECT * FROM events WHERE day >= current_date - 7'
@@ -125,6 +127,54 @@ workbench analyses rename active_users weekly_active_users           # refused w
 
 When `update` prints warnings, other analyses that use this one have stopped working. Fix them, or put the old SQL back.
 
+## Cubes
+
+A cube is a semantic model in YAML over workspace tables. It defines dimensions (to group and filter by), measures (aggregates, or `number` formulas over other measures), segments (named filters), joins to other cubes, and pre-aggregations (rollup tables that serve matching queries faster). Members are named `cube.member`.
+
+```sh
+workbench cubes list
+workbench cubes show orders                 # members, types, pre-aggregations: built, building, or why a build failed
+workbench cubes query -m orders.revenue -d customers.country
+workbench cubes query -m orders.count -t orders.created_at:month --filter orders.status=paid,shipped
+workbench cubes query -m orders.revenue -t orders.created_at:day:2026-01-01..2026-01-31 --order orders.revenue:desc -n 10
+workbench cubes query -m orders.revenue -d orders.status --sql    # the compiled SQL and its parameters
+```
+
+- `-t member:granularity[:from..to]` groups a time dimension by hour, day, week, month, quarter or year. With `member::from..to`, it only filters by date. Both dates are included.
+- Filters: `member=a,b`, `!=`, `>`, `>=`, `<`, `<=`, `~text` (contains), `!~text`, `^=prefix`, `member:set`, `member:not_set`, `member:in_date_range:from,to`. A filter on a measure applies to the aggregate (HAVING).
+- Measures are aggregated over the cube that owns them. The CLI refuses to mix measures of two cubes joined many-to-one, because the "one" side would be counted once per row. Query each cube separately.
+- Result columns are named by member: `orders.revenue`, or `orders.created_at.month` for a time dimension.
+- Stderr says when a pre-aggregation served the query and when it was built. Its data can be older than the tables.
+
+Defining cubes needs editor (a `write` token):
+
+```sh
+workbench cubes show orders --yaml                 # save it as orders.yaml, edit, then:
+workbench cubes validate -f orders.yaml            # problems with their YAML line
+workbench cubes apply -f orders.yaml               # creates or updates it; pre-aggregations build in the background
+workbench cubes refresh orders daily               # rebuild a pre-aggregation now
+```
+
+```yaml
+name: orders
+sql_table: orders              # or sql: SELECT …
+joins:
+  - {name: customers, relationship: many_to_one, sql: "{CUBE}.customer_id = {customers}.id"}
+dimensions:
+  - {name: status, sql: status, type: string}            # string | number | time | boolean
+  - {name: created_at, sql: created_at, type: time}
+measures:
+  - {name: count, type: count}                            # count | count_distinct | sum | avg | min | max | number
+  - {name: revenue, sql: amount, type: sum}
+  - {name: aov, type: number, sql: "{revenue} / NULLIF({count}, 0)"}
+segments:
+  - {name: paid, sql: "{CUBE}.status = 'paid'"}
+pre_aggregations:
+  - {name: daily, measures: [count, revenue], dimensions: [status], time_dimension: created_at, granularity: day, refresh_every_minutes: 60}
+```
+
+In `sql`, a bare column belongs to the cube. `{CUBE}` is the cube itself, `{member}` is another of its members, and `{customers}` or `{customers.country}` refer to a joined cube. A cube's name can't change. A cube can't be deleted from the CLI.
+
 ## Imports
 
 ```sh
@@ -171,5 +221,5 @@ Ctrl-C stops a running query on the server.
 The CLI leaves these out on purpose. If one is needed, ask the person to do it in the web UI:
 
 - **Creating connections.** Their passwords and secret keys would pass through your context. You can list connections and use them by name.
-- **Dropping tables or analyses.** Data loss should be a person's decision.
+- **Dropping tables, analyses or cubes.** Data loss should be a person's decision.
 - **Accounts, tokens, members and administration.**

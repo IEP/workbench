@@ -1,9 +1,9 @@
-import { BarChart3Icon, DatabaseIcon, TextIcon } from 'lucide-react'
+import { BarChart3Icon, BoxIcon, DatabaseIcon, TextIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { CellKind } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-/** The thin "+ SQL / + Chart / + Note" strip between cells; fully visible on hover or when it's the last one. */
+/** The thin "+ SQL / + Cube / + Chart / + Note" strip between cells; fully visible on hover or when it's the last one. */
 export function AddCell({ onAdd, persistent }: { onAdd: (kind: CellKind) => void; persistent?: boolean }) {
   return (
     <div className={cn('group/add relative flex h-8 items-center justify-center', persistent && 'h-12')}>
@@ -15,6 +15,7 @@ export function AddCell({ onAdd, persistent }: { onAdd: (kind: CellKind) => void
         )}
       >
         <Button variant="outline" size="xs" onClick={() => onAdd('sql')}><DatabaseIcon /> SQL</Button>
+        <Button variant="outline" size="xs" onClick={() => onAdd('cube')} title="A query over a semantic model, without SQL"><BoxIcon /> Cube</Button>
         <Button variant="outline" size="xs" onClick={() => onAdd('chart')}><BarChart3Icon /> Chart</Button>
         <Button variant="outline" size="xs" onClick={() => onAdd('markdown')}><TextIcon /> Note</Button>
       </div>

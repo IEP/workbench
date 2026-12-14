@@ -47,6 +47,8 @@ message Analysis {
   // Placeholder name → type: a parameterized analysis (a table macro), read as name(…) with one
   // argument per parameter, in order of first use in its SQL.
   map<string, string> params = 14;
+  // Set when it is a cube's pre-aggregation: it then changes only through the cube's YAML.
+  optional string cube = 15;
 }
 
 message ListAnalysesRequest {

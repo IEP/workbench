@@ -5,18 +5,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Field, FieldLabel } from '@/components/ui/field'
 import { ChartAxes, ChartTypePicker, ResultChart} from '@/components/chart-builder'
 import { useEffectiveChart } from '@/lib/use-effective-chart'
-import { cellKey, runQuery, useQueryResult } from '@/lib/query-runner'
+import { cellKey, useQueryResult } from '@/lib/query-runner'
+import { runCell } from '@/lib/cube'
 import type { Cell, ChartConfig } from '@/lib/api'
 import { CellShell } from './cell-shell'
 import { cellLabel, useNotebook } from './context'
 import { useCellSave } from './use-cell-save'
 
-/** Visualizes another SQL cell's result. Config: source cell, chart type, x column, y columns. */
+/** Visualizes another SQL or cube cell's result. Config: source cell, chart type, x column, y columns. */
 export function ChartCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
   const { wsId, notebookId, cells, canEdit, params } = useNotebook()
   const [cfg, setCfg] = useState<ChartConfig>(cell.config as ChartConfig)
   const { save } = useCellSave(wsId, notebookId, cell.id)
-  const sqlCells = cells.filter((c) => c.kind === 'sql')
+  const sqlCells = cells.filter((c) => c.kind === 'sql' || c.kind === 'cube')
   const source = sqlCells.find((c) => c.id === cfg.sourceCellId)
   const result = useQueryResult(source ? cellKey(source.id) : undefined)
 
@@ -43,7 +44,7 @@ export function ChartCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: 
         <Field className="gap-1">
           <FieldLabel htmlFor={`chart-${cell.id}-source`}>Source</FieldLabel>
           <Select value={cfg.sourceCellId ? String(cfg.sourceCellId) : ''} onValueChange={(v) => update({ sourceCellId: Number(v), x: undefined, y: [] })} disabled={!canEdit}>
-            <SelectTrigger id={`chart-${cell.id}-source`} className="w-full"><SelectValue placeholder="Pick a SQL cell" /></SelectTrigger>
+            <SelectTrigger id={`chart-${cell.id}-source`} className="w-full"><SelectValue placeholder="Pick a SQL or cube cell" /></SelectTrigger>
             <SelectContent>
               {sqlCells.map((c) => (
                 <SelectItem key={c.id} value={String(c.id)}>{cellLabel(c, cells)}</SelectItem>
@@ -61,13 +62,13 @@ export function ChartCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: 
         rows={result.rows}
         empty={
           !source ? (
-            'Pick a SQL cell to visualize'
+            'Pick a SQL or cube cell to visualize'
           ) : result.status === 'running' ? (
             'Running…'
           ) : result.rows.length ? (
             'Pick at least one value column'
           ) : (
-            <Button size="xs" variant="outline" onClick={() => void runQuery(wsId, cellKey(source.id), source.content, { cellId: source.id, params })}>
+            <Button size="xs" variant="outline" onClick={() => void runCell(wsId, source, params)}>
               <PlayIcon className="size-3" /> Run {cellLabel(source, cells)}
             </Button>
           )

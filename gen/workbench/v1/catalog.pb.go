@@ -359,7 +359,9 @@ type TableDetail struct {
 	DependsOn []string     `protobuf:"bytes,9,rep,name=depends_on,json=dependsOn,proto3" json:"depends_on,omitempty"`
 	UsedBy    []string     `protobuf:"bytes,10,rep,name=used_by,json=usedBy,proto3" json:"used_by,omitempty"`
 	// Set for refreshable tables (snapshot imports, table analyses).
-	Schedule      *RefreshSchedule `protobuf:"bytes,11,opt,name=schedule,proto3" json:"schedule,omitempty"`
+	Schedule *RefreshSchedule `protobuf:"bytes,11,opt,name=schedule,proto3" json:"schedule,omitempty"`
+	// Set when it's a cube's pre-aggregation: that cube's name (it changes only through the cube's YAML).
+	Cube          *string `protobuf:"bytes,12,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -469,6 +471,13 @@ func (x *TableDetail) GetSchedule() *RefreshSchedule {
 		return x.Schedule
 	}
 	return nil
+}
+
+func (x *TableDetail) GetCube() string {
+	if x != nil && x.Cube != nil {
+		return *x.Cube
+	}
+	return ""
 }
 
 type GetTableRequest struct {
@@ -1157,7 +1166,7 @@ func (x *DeleteTableResponse) GetDropped() []string {
 type LineageNode struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// source | analysis | table | view | external | missing
+	// source | analysis | table | view | cube | external | missing
 	Kind          string  `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	Label         string  `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
 	Detail        *string `protobuf:"bytes,4,opt,name=detail,proto3,oneof" json:"detail,omitempty"`
@@ -1416,7 +1425,7 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\x06params\x18\x05 \x03(\v2%.workbench.v1.AnalysisRef.ParamsEntryR\x06params\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb5\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd7\x03\n" +
 	"\vTableDetail\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.workbench.v1.TableKindR\x04kind\x12\x16\n" +
@@ -1430,9 +1439,11 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"depends_on\x18\t \x03(\tR\tdependsOn\x12\x17\n" +
 	"\aused_by\x18\n" +
 	" \x03(\tR\x06usedBy\x129\n" +
-	"\bschedule\x18\v \x01(\v2\x1d.workbench.v1.RefreshScheduleR\bscheduleB\a\n" +
+	"\bschedule\x18\v \x01(\v2\x1d.workbench.v1.RefreshScheduleR\bschedule\x12\x17\n" +
+	"\x04cube\x18\f \x01(\tH\x02R\x04cube\x88\x01\x01B\a\n" +
 	"\x05_rowsB\b\n" +
-	"\x06_bytes\"H\n" +
+	"\x06_bytesB\a\n" +
+	"\x05_cube\"H\n" +
 	"\x0fGetTableRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"C\n" +

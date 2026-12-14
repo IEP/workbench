@@ -150,6 +150,8 @@ func cellKindToProto(k entities.CellKind) v1.CellKind {
 		return v1.CellKind_CELL_KIND_MARKDOWN
 	case entities.CellAI:
 		return v1.CellKind_CELL_KIND_AI
+	case entities.CellCube:
+		return v1.CellKind_CELL_KIND_CUBE
 	}
 	return v1.CellKind_CELL_KIND_UNSPECIFIED
 }
@@ -164,8 +166,10 @@ func cellKindFromProto(k v1.CellKind) (entities.CellKind, error) {
 		return entities.CellMarkdown, nil
 	case v1.CellKind_CELL_KIND_AI:
 		return entities.CellAI, nil
+	case v1.CellKind_CELL_KIND_CUBE:
+		return entities.CellCube, nil
 	}
-	return "", apperr.Invalid("kind is required: sql, chart, markdown or ai")
+	return "", apperr.Invalid("kind is required: sql, chart, markdown, ai or cube")
 }
 
 func cellToProto(c entities.Cell) *v1.Cell {

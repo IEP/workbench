@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link, useMatchRoute, useNavigate, useParams, useRouter } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ChevronRightIcon, ChevronsUpDownIcon, DatabaseIcon, EyeIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon,
+  BoxIcon, ChevronRightIcon, ChevronsUpDownIcon, DatabaseIcon, EyeIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon,
   FolderPlusIcon, GitForkIcon, HomeIcon, KeyRoundIcon, LogOutIcon, MoreHorizontalIcon, PlusIcon, ShieldIcon, TableIcon,
-  TerminalSquareIcon, UploadIcon, UsersIcon, WorkflowIcon,
+  TerminalSquareIcon, TriangleAlertIcon, UploadIcon, UsersIcon, WorkflowIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type NotebookSummary, type Session, type TableInfo, type Workspace } from '@/lib/api'
-import { tablesQuery } from '@/lib/queries'
+import { cubesQuery, tablesQuery } from '@/lib/queries'
 import type { FolderNode } from '@/lib/folders'
 import { FolderMenuContent, NotebookMenuContent } from '@/components/notebook/folders'
 import { useNotebookFolders } from '@/components/notebook/folders-context'
@@ -39,6 +39,7 @@ export function AppSidebar({ workspace, session }: { workspace: Workspace; sessi
       <SidebarContent>
         <Destinations wsId={workspace.id} />
         <Notebooks />
+        <SemanticModels wsId={workspace.id} canEdit={workspace.role !== 'viewer'} />
         <Tables wsId={workspace.id} />
       </SidebarContent>
       <SidebarFooter>
@@ -53,6 +54,7 @@ const DESTINATIONS = [
   { to: '/w/$ws', label: 'Overview', icon: HomeIcon, exact: true },
   { to: '/w/$ws/sources', label: 'Import data', icon: UploadIcon },
   { to: '/w/$ws/sql', label: 'SQL console', icon: TerminalSquareIcon },
+  { to: '/w/$ws/explore', label: 'Explore', icon: BoxIcon },
   { to: '/w/$ws/lineage', label: 'Lineage', icon: GitForkIcon },
   { to: '/w/$ws/settings', label: 'Members & settings', icon: UsersIcon },
 ] as const
@@ -175,6 +177,46 @@ function NotebookItem({ notebook }: { notebook: NotebookSummary }) {
   )
 }
 
+/** Cubes, linking to their editor. */
+function SemanticModels({ wsId, canEdit }: { wsId: number; canEdit: boolean }) {
+  const { data = [], isSuccess } = useQuery(cubesQuery(wsId))
+  const params = useParams({ strict: false })
+  const ws = String(wsId)
+  return (
+    <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+      <SidebarGroupLabel asChild>
+        <Link to="/w/$ws/cubes" params={{ ws }}>Semantic models</Link>
+      </SidebarGroupLabel>
+      {canEdit && (
+        <SidebarGroupAction asChild title="New cube">
+          <Link to="/w/$ws/cubes/new" params={{ ws }}>
+            <PlusIcon />
+            <span className="sr-only">New cube</span>
+          </Link>
+        </SidebarGroupAction>
+      )}
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {data.map((c) => (
+            <SidebarMenuItem key={c.name}>
+              <SidebarMenuButton asChild isActive={params.cube === c.name} title={c.description || c.title || c.name}>
+                <Link to="/w/$ws/cubes/$cube" params={{ ws, cube: c.name }}>
+                  <BoxIcon className="text-sidebar-foreground/70" />
+                  <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">{c.name}</span>
+                  {(c.problems.length > 0 || c.buildError) && <TriangleAlertIcon className="text-destructive" />}
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+          {isSuccess && !data.length && (
+            <li className="px-2 py-1 text-xs text-sidebar-foreground/60">{canEdit ? 'Describe a table once, explore it without SQL' : 'No cubes yet'}</li>
+          )}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  )
+}
+
 const TABLE_ICON = { source: DatabaseIcon, analysis: WorkflowIcon, view: EyeIcon, table: TableIcon } as const
 
 function Tables({ wsId }: { wsId: number }) {
@@ -199,9 +241,11 @@ function TableItem({ wsId, table }: { wsId: number; table: TableInfo }) {
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <SidebarMenuItem>
-        <SidebarMenuButton asChild isActive={params.table === table.name} title={`${table.name} (${table.kind})`}>
+        <SidebarMenuButton asChild isActive={params.table === table.name} title={table.cube ? `${table.name} (pre-aggregation of cube ${table.cube})` : `${table.name} (${table.kind})`}>
           <Link to="/w/$ws/t/$table" params={{ ws: String(wsId), table: table.name }}>
-            <Icon className={cn('text-sidebar-foreground/70', table.kind === 'analysis' && 'text-run')} />
+            {table.cube
+              ? <BoxIcon className="text-sidebar-foreground/70" aria-label="cube pre-aggregation" />
+              : <Icon className={cn('text-sidebar-foreground/70', table.kind === 'analysis' && 'text-run')} />}
             <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">{table.name}</span>
             {table.rows != null && <span className="text-[11px] text-sidebar-foreground/60 tabular">{formatCount(table.rows)}</span>}
           </Link>

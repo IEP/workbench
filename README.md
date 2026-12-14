@@ -9,6 +9,8 @@ Tailwind), and doubles as the command-line client agents and scripts use.
 - **Notebooks**, organized in nested folders: SQL cells with streamed, virtualized results, charts and markdown notes;
   query parameters, history with restore, a report view.
 - **Named analyses** (views and tables other SQL uses by name), lineage, scheduled refresh, column profiles, exports.
+- **Cubes**: a semantic layer defined in YAML (dimensions, measures, segments, joins, pre-aggregations), explored
+  by picking measures and dimensions, in notebooks as cube cells, and from the CLI and the assistant.
 - **AI assistant** with your own provider key; **CLI and agent skill** for the same operations.
 
 ## Run (development)
@@ -86,7 +88,7 @@ say the extension isn't included in this build.
 | `internal/tx` | Transactions carried in the context (`Runner.Execute`; nested calls join the outer one) |
 | `internal/store` | SQLite: schema in `migrations/`, queries in `queries/`, sqlc output in `sqlcdb/`, repositories that map rows to entities |
 | `internal/duck` | The DuckDB engine: one locked-down database per workspace, the statement gate, and the fetcher for remote sources |
-| `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `assistant` |
+| `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `cube`, `assistant` |
 | `internal/server` | HTTP server, request guard, uploads and sign-in endpoints; `server/rpc` maps services to Connect |
 | `internal/cli` | Cobra commands; `cli/client` is the API client side |
 | `skills/workbench` | The agent skill, embedded in the binary |
@@ -246,6 +248,20 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
   delete are refused while other analyses use the object (`DeleteTable` with `cascade` drops dependents deepest first).
   The table page shows each object's engine: `Table`, `View` or `Macro` (a parameterized analysis); DuckDB doesn't
   always report a byte size.
+- **Cubes** (`internal/cube`): YAML per cube in the metadata database, parsed strictly (unknown keys are errors,
+  problems carry their line) and checked against the workspace on save: one probe SELECT of every member through the
+  same dependency check analyses use. A query (measures, dimensions, time dimensions with a granularity, filters,
+  segments, order, limit) compiles to **one SELECT** that runs through the ordinary query path, so viewers stay
+  read-only and the statement gate applies; the compiler itself never touches a database. Filter values never enter
+  the SQL text: they become typed parameters (`{cube__p1:VARCHAR}`) sent with the query. Joins follow `many_to_one`
+  and `one_to_one` relationships from the cube owning the measures; measures of a cube on the "one" side of a join
+  are refused (they'd be counted once per row). **Pre-aggregations** are table analyses the cube owns
+  (`<cube>__<name>`), built in the background after a save (a save never waits for them; a failure is shown on the
+  cube, and a save during a build queues one more from the latest YAML) and refreshed like any table analysis (by hand or on their schedule), and changed
+  only through the YAML. A query is served from one only when it's built from the current YAML and covers the query:
+  its dimensions, additive measures (`avg` is kept as sum and count; `count_distinct` only at the rollup's own grain),
+  a granularity derivable from the rollup's (a week rollup serves only weeks), and date ranges on its grain;
+  otherwise the cube's own tables answer. Renaming or dropping a table a cube reads is refused, as for analyses.
 - **Scheduled refresh**: snapshot imports and table analyses can refresh every 5 minutes to 7 days. A sweep each minute
   starts what's due (at most 4 at once, one per workspace). Each run acts as whoever set the schedule and first
   re-checks they're still an active editor; if not, the schedule is cleared.

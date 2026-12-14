@@ -58,8 +58,8 @@ func (q *Queries) CreateAIThread(ctx context.Context, arg CreateAIThreadParams) 
 
 const createAnalysis = `-- name: CreateAnalysis :one
 INSERT INTO analysis (workspace_id, name, sql, materialization, depends_on, external, created_by, created_at,
-    updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by, cube_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -78,6 +78,7 @@ type CreateAnalysisParams struct {
 	RefreshAttemptAt    null.Time
 	RefreshError        null.String
 	RefreshScheduledBy  null.Int
+	CubeID              null.Int
 }
 
 func (q *Queries) CreateAnalysis(ctx context.Context, arg CreateAnalysisParams) (int64, error) {
@@ -96,6 +97,7 @@ func (q *Queries) CreateAnalysis(ctx context.Context, arg CreateAnalysisParams) 
 		arg.RefreshAttemptAt,
 		arg.RefreshError,
 		arg.RefreshScheduledBy,
+		arg.CubeID,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -316,7 +318,7 @@ func (q *Queries) GetAIThread(ctx context.Context, id int64) (AiThread, error) {
 }
 
 const getAnalysis = `-- name: GetAnalysis :one
-SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by FROM analysis WHERE workspace_id = ? AND id = ?
+SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by, cube_id FROM analysis WHERE workspace_id = ? AND id = ?
 `
 
 type GetAnalysisParams struct {
@@ -343,12 +345,13 @@ func (q *Queries) GetAnalysis(ctx context.Context, arg GetAnalysisParams) (Analy
 		&i.RefreshAttemptAt,
 		&i.RefreshError,
 		&i.RefreshScheduledBy,
+		&i.CubeID,
 	)
 	return i, err
 }
 
 const getAnalysisByName = `-- name: GetAnalysisByName :one
-SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by FROM analysis WHERE workspace_id = ? AND name = ?
+SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by, cube_id FROM analysis WHERE workspace_id = ? AND name = ?
 `
 
 type GetAnalysisByNameParams struct {
@@ -375,6 +378,7 @@ func (q *Queries) GetAnalysisByName(ctx context.Context, arg GetAnalysisByNamePa
 		&i.RefreshAttemptAt,
 		&i.RefreshError,
 		&i.RefreshScheduledBy,
+		&i.CubeID,
 	)
 	return i, err
 }
@@ -524,7 +528,7 @@ func (q *Queries) GetImportDraft(ctx context.Context, arg GetImportDraftParams) 
 }
 
 const listAnalyses = `-- name: ListAnalyses :many
-SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by FROM analysis WHERE workspace_id = ? ORDER BY name
+SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by, cube_id FROM analysis WHERE workspace_id = ? ORDER BY name
 `
 
 func (q *Queries) ListAnalyses(ctx context.Context, workspaceID int64) ([]Analysis, error) {
@@ -552,6 +556,7 @@ func (q *Queries) ListAnalyses(ctx context.Context, workspaceID int64) ([]Analys
 			&i.RefreshAttemptAt,
 			&i.RefreshError,
 			&i.RefreshScheduledBy,
+			&i.CubeID,
 		); err != nil {
 			return nil, err
 		}
@@ -686,7 +691,7 @@ func (q *Queries) ListExpiredImportDrafts(ctx context.Context, expiresAt time.Ti
 }
 
 const listScheduledAnalyses = `-- name: ListScheduledAnalyses :many
-SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by FROM analysis WHERE refresh_every_minutes IS NOT NULL ORDER BY id
+SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by, cube_id FROM analysis WHERE refresh_every_minutes IS NOT NULL ORDER BY id
 `
 
 func (q *Queries) ListScheduledAnalyses(ctx context.Context) ([]Analysis, error) {
@@ -714,6 +719,7 @@ func (q *Queries) ListScheduledAnalyses(ctx context.Context) ([]Analysis, error)
 			&i.RefreshAttemptAt,
 			&i.RefreshError,
 			&i.RefreshScheduledBy,
+			&i.CubeID,
 		); err != nil {
 			return nil, err
 		}

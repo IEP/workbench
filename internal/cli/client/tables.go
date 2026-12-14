@@ -286,15 +286,19 @@ func writeLineage(w io.Writer, l *v1.GetLineageResponse) error {
 	labels := map[string]string{}
 	t := newTable(w, "NODE", "KIND", "ROWS", "NOTES")
 	for _, n := range l.Nodes {
-		labels[n.Id] = n.Label
+		label := n.Label
+		if n.Kind == "cube" {
+			label = "cube " + label // a cube is often named like the table it reads
+		}
+		labels[n.Id] = label
 		var notes []string
 		if n.Broken {
 			notes = append(notes, "broken")
 		}
-		if n.Detail != nil && *n.Detail != "" {
+		if n.Detail != nil && *n.Detail != "" && *n.Detail != n.Kind {
 			notes = append(notes, *n.Detail)
 		}
-		t.row(n.Label, n.Kind, fmtOptInt(n.Rows), orDash(strings.Join(notes, "; ")))
+		t.row(label, n.Kind, fmtOptInt(n.Rows), orDash(strings.Join(notes, "; ")))
 	}
 	if err := t.flush(); err != nil {
 		return err

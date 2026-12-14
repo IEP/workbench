@@ -79,6 +79,9 @@ func (h *CatalogHandler) GetTable(ctx context.Context, req *connect.Request[v1.G
 		Name: t.Name, Kind: tableKindToProto(t.Kind), Engine: t.Engine, Rows: t.Rows.Ptr(), Bytes: t.Bytes.Ptr(),
 		DependsOn: t.DependsOn, UsedBy: t.UsedBy,
 	}
+	if t.Cube != "" {
+		d.Cube = &t.Cube
+	}
 	for _, c := range t.Columns {
 		d.Columns = append(d.Columns, &v1.Column{Name: c.Name, Type: c.Type})
 	}

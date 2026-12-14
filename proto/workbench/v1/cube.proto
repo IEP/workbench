@@ -1,0 +1,238 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// Cubes: a semantic layer over the workspace's tables, defined in YAML: dimensions, measures, segments,
+// joins between cubes, and pre-aggregations (rollup tables the cube owns). A cube query picks measures
+// by dimensions; CompileCubeQuery turns it into SQL to run with QueryService (RunQuery, ExportQuery,
+// EstimateQuery) with the returned params, so the same rules apply as to SQL a person writes. Reading
+// and querying needs viewer, changing needs editor.
+service CubeService {
+  rpc ListCubes(ListCubesRequest) returns (ListCubesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetCube(GetCubeRequest) returns (GetCubeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Checks YAML without saving it: its shape, references, and SQL against the workspace's tables.
+  rpc ValidateCube(ValidateCubeRequest) returns (ValidateCubeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Saves a new cube; its pre-aggregations are built in the background (see Cube.building).
+  rpc CreateCube(CreateCubeRequest) returns (CreateCubeResponse);
+  // Replaces a cube's YAML (its name can't change); the pre-aggregations that changed are rebuilt in
+  // the background. Refused when another cube using it would stop working.
+  rpc UpdateCube(UpdateCubeRequest) returns (UpdateCubeResponse);
+  // Deletes a cube and drops its pre-aggregation tables. Refused while another cube uses it.
+  rpc DeleteCube(DeleteCubeRequest) returns (DeleteCubeResponse);
+  // Rebuilds one pre-aggregation now; one never built (or out of date) starts a background build.
+  rpc RefreshPreAggregation(RefreshPreAggregationRequest) returns (RefreshPreAggregationResponse);
+  // The SQL for a cube query: served from a pre-aggregation when a built, current one covers it.
+  rpc CompileCubeQuery(CompileCubeQueryRequest) returns (CompileCubeQueryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message Cube {
+  int64 id = 1;
+  string name = 2;
+  string title = 3;
+  string description = 4;
+  string yaml = 5;
+  repeated CubeMember dimensions = 6;
+  repeated CubeMember measures = 7;
+  repeated CubeMember segments = 8;
+  // Cubes it joins (it is on their many side).
+  repeated string joins = 9;
+  repeated PreAggregation pre_aggregations = 10;
+  // Workspace tables its SQL reads.
+  repeated string depends_on = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  // Set when the stored YAML no longer validates.
+  repeated CubeProblem problems = 14;
+  // Its pre-aggregations are being built in the background (after a save, or a refresh of one never
+  // built); queries use the cube's own tables until each is ready.
+  bool building = 15;
+  // Why the last background build failed, if it did.
+  optional string build_error = 16;
+}
+
+message CubeMember {
+  // cube.member
+  string name = 1;
+  string title = 2;
+  string description = 3;
+  // Dimensions: string, number, time or boolean. Measures: count, count_distinct, sum, avg, min, max or
+  // number. Segments: empty.
+  string type = 4;
+  string format = 5;
+  bool primary_key = 6;
+}
+
+message PreAggregation {
+  string name = 1;
+  // The table analysis it is kept in (cube__name).
+  string table = 2;
+  repeated string measures = 3;
+  repeated string dimensions = 4;
+  string time_dimension = 5;
+  string granularity = 6;
+  // Built from the current YAML: queries may be served from it.
+  bool ready = 7;
+  google.protobuf.Timestamp refreshed_at = 8;
+  optional int32 refresh_every_minutes = 9;
+  // The last scheduled refresh's error, if it failed.
+  optional string refresh_error = 10;
+}
+
+message CubeProblem {
+  // 0: the whole document.
+  int32 line = 1;
+  string message = 2;
+}
+
+message ListCubesRequest {
+  int64 workspace_id = 1;
+}
+
+message ListCubesResponse {
+  // By name.
+  repeated Cube cubes = 1;
+}
+
+message GetCubeRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+}
+
+message GetCubeResponse {
+  Cube cube = 1;
+}
+
+message ValidateCubeRequest {
+  int64 workspace_id = 1;
+  string yaml = 2;
+  // The cube this YAML is a new version of; unset for a new cube.
+  optional string name = 3;
+}
+
+message ValidateCubeResponse {
+  // Empty when the YAML can be saved.
+  repeated CubeProblem problems = 1;
+  // The cube as it would be (members, pre-aggregations), when the YAML parses.
+  Cube cube = 2;
+}
+
+message CreateCubeRequest {
+  int64 workspace_id = 1;
+  string yaml = 2;
+}
+
+message CreateCubeResponse {
+  Cube cube = 1;
+  // Reserved for problems found while saving; build failures arrive later as Cube.build_error.
+  repeated string warnings = 2;
+}
+
+message UpdateCubeRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  string yaml = 3;
+}
+
+message UpdateCubeResponse {
+  Cube cube = 1;
+  repeated string warnings = 2;
+}
+
+message DeleteCubeRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+}
+
+message DeleteCubeResponse {
+  // Notebooks with cells querying it.
+  repeated string warnings = 1;
+}
+
+message RefreshPreAggregationRequest {
+  int64 workspace_id = 1;
+  string cube = 2;
+  string name = 3;
+}
+
+message RefreshPreAggregationResponse {
+  string message = 1;
+  Cube cube = 2;
+}
+
+// A cube query. Members are cube.member.
+message CubeQuery {
+  repeated string measures = 1;
+  repeated string dimensions = 2;
+  repeated CubeTimeDimension time_dimensions = 3;
+  repeated CubeFilter filters = 4;
+  repeated string segments = 5;
+  repeated CubeOrder order = 6;
+  int64 limit = 7;
+}
+
+message CubeTimeDimension {
+  string dimension = 1;
+  // hour, day, week, month, quarter or year; unset: only the date range applies.
+  string granularity = 2;
+  // [from, to], both included: dates (2026-01-31) or timestamps.
+  repeated string date_range = 3;
+}
+
+message CubeFilter {
+  string member = 1;
+  // equals, not_equals, contains, not_contains, starts_with, gt, gte, lt, lte, set, not_set,
+  // in_date_range, before_date, after_date. On a measure, the filter applies to the aggregate.
+  string operator = 2;
+  repeated string values = 3;
+}
+
+message CubeOrder {
+  // A selected member; a time dimension with a granularity is cube.member.granularity.
+  string member = 1;
+  bool desc = 2;
+}
+
+message CompileCubeQueryRequest {
+  int64 workspace_id = 1;
+  oneof query {
+    CubeQuery cube_query = 2;
+    // The query as JSON, as a cube cell keeps it.
+    string json = 3;
+  }
+}
+
+message CubeColumn {
+  // The result column's name: cube.member or cube.member.granularity.
+  string key = 1;
+  string title = 2;
+  // string, number, time or boolean.
+  string type = 3;
+  string format = 4;
+  // dimension, time or measure.
+  string kind = 5;
+}
+
+message CompileCubeQueryResponse {
+  string sql = 1;
+  // Pass these as RunQueryRequest.params: filter values are bound, never in the SQL.
+  map<string, string> params = 2;
+  repeated CubeColumn columns = 3;
+  // cube.name of the pre-aggregation serving it, if any.
+  optional string pre_aggregation = 4;
+  // When that pre-aggregation was last built: its data may be older than the tables'.
+  google.protobuf.Timestamp refreshed_at = 5;
+  // The query as JSON (for a cube cell).
+  string json = 6;
+}

@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  AlertCircleIcon, BarChart3Icon, FileTextIcon, HistoryIcon, PlayIcon, PlusIcon, SquareIcon, TableIcon, WorkflowIcon, XIcon,
+  AlertCircleIcon, BarChart3Icon, VariableIcon, FileTextIcon, HistoryIcon, PlayIcon, PlusIcon, SquareIcon, TableIcon, WorkflowIcon, XIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type ChartConfig } from '@/lib/api'
 import { notebooksQuery, tablesQuery } from '@/lib/queries'
-import { cancelQuery, runQuery, useQueryResult } from '@/lib/query-runner'
+import { cancelQuery, paramNames, runQuery, useQueryResult } from '@/lib/query-runner'
 import { type ConsoleTab, consoleActions, useConsole } from '@/lib/console-store'
 import { SqlEditor } from '@/components/sql-editor'
 import { ResultGrid } from '@/components/result-grid'
@@ -19,6 +19,7 @@ import { useEffectiveChart } from '@/lib/use-effective-chart'
 import { SaveAnalysisDialog } from '@/components/save-analysis-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toggle } from '@/components/ui/toggle'
@@ -95,12 +96,20 @@ function TabPane({ wsId, tab, canEdit }: { wsId: number; tab: ConsoleTab; canEdi
     }
   }, [result, actions])
 
+  // Values for the SQL's {name:Type} placeholders: sent with the query, never written into it.
+  const names = useMemo(() => paramNames(sql), [sql])
+  const params = useMemo(() => {
+    const all = tab.params ?? {}
+    return Object.fromEntries(names.filter((n) => n in all).map((n) => [n, all[n]]))
+  }, [names, tab.params])
+  const setParam = (name: string, value: string) => actions.update(tab.id, { params: { ...tab.params, [name]: value } })
+
   const run = useCallback(() => {
     if (!sql.trim()) return
     actions.update(tab.id, { sql })
-    void runQuery(wsId, key, sql)
-    void warnIfLarge(wsId, key, sql)
-  }, [sql, actions, tab.id, wsId, key])
+    void runQuery(wsId, key, sql, { params })
+    void warnIfLarge(wsId, key, sql, params)
+  }, [sql, actions, tab.id, wsId, key, params])
 
   const cfg = tab.chart as ChartConfig
   const effective = useEffectiveChart(cfg, result.columns, result.types)
@@ -110,6 +119,25 @@ function TabPane({ wsId, tab, canEdit }: { wsId: number; tab: ConsoleTab; canEdi
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="border-b px-4 py-3">
         <SqlEditor value={sql} tables={tables} onRun={run} autoFocus onChange={setSql} />
+        {names.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <VariableIcon className="size-3.5 text-muted-foreground" aria-hidden />
+            {names.map((n) => (
+              <label key={n} className="flex items-center gap-1.5">
+                <span className="font-mono text-xs text-muted-foreground">{n}</span>
+                <Input
+                  value={params[n] ?? ''}
+                  onChange={(e) => setParam(n, e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') run() }}
+                  placeholder="value"
+                  className="h-7 w-40 px-2 font-mono text-xs md:text-xs"
+                  aria-label={`Parameter ${n}`}
+                />
+              </label>
+            ))}
+            <span className="ml-auto text-[11px] text-muted-foreground">Parameter values are sent with the query, cast to their type</span>
+          </div>
+        )}
         <div className="mt-2 flex items-center gap-2">
           {running ? (
             <Button size="sm" variant="outline" onClick={() => void cancelQuery(wsId, key)}><SquareIcon className="size-3" /> Stop</Button>
@@ -118,7 +146,7 @@ function TabPane({ wsId, tab, canEdit }: { wsId: number; tab: ConsoleTab; canEdi
           )}
           <QueryStatus result={result} />
           <div className="ml-auto flex items-center gap-1">
-            <ExportMenu wsId={wsId} sql={sql} filename={tab.title} size="sm" />
+            <ExportMenu wsId={wsId} sql={sql} params={params} filename={tab.title} size="sm" />
             {canEdit && <SaveToNotebook wsId={wsId} sql={sql} />}
             {canEdit && <Button size="sm" variant="ghost" onClick={() => setSaving(true)} disabled={!sql.trim()}><WorkflowIcon /> Save as analysis</Button>}
           </div>

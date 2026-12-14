@@ -47,6 +47,10 @@ func (c *Catalog) List(ctx context.Context, access entities.WorkspaceAccess) ([]
 	if err != nil {
 		return nil, err
 	}
+	owners, err := c.rollupOwners(ctx, access)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Table, 0, len(objs))
 	for _, o := range objs {
 		// A macro may share a table's or view's name (objects come sorted by name): the table or view
@@ -66,7 +70,7 @@ func (c *Catalog) List(ctx context.Context, access entities.WorkspaceAccess) ([]
 			c = []Column{}
 		}
 		out = append(out, Table{
-			Name: o.Name, Kind: k, Engine: o.Engine, Rows: o.Rows, Columns: c,
+			Name: o.Name, Kind: k, Engine: o.Engine, Rows: o.Rows, Columns: c, Cube: owners[strings.ToLower(o.Name)],
 			DependsOn: []string{}, UsedBy: []string{},
 		})
 	}

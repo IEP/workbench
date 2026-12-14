@@ -55,6 +55,20 @@ type AnalysisRepo interface {
 	Scheduled(ctx context.Context) ([]entities.Analysis, error)
 }
 
+// CubeRepo stores cubes (semantic models).
+type CubeRepo interface {
+	Get(ctx context.Context, workspaceID, id int64) (entities.Cube, error)
+	ByName(ctx context.Context, workspaceID int64, name string) (entities.Cube, error)
+	List(ctx context.Context, workspaceID int64) ([]entities.Cube, error)
+	Create(ctx context.Context, c entities.Cube) (int64, error)
+	// Saves YAML, DependsOn and UpdatedAt.
+	Update(ctx context.Context, c entities.Cube) error
+	SetBuildError(ctx context.Context, id int64, msg null.String) error
+	Delete(ctx context.Context, id int64) error
+	// The workspace's cube cells, of every notebook.
+	Cells(ctx context.Context, workspaceID int64) ([]entities.CubeCell, error)
+}
+
 // AIThreadRepo stores assistant conversations.
 type AIThreadRepo interface {
 	Find(ctx context.Context, workspaceID int64, notebookID null.Int, userID int64) (entities.AIThread, error)

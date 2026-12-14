@@ -13,11 +13,13 @@ function renderValue(v: unknown) {
 }
 
 /** Virtualized grid: only visible rows are in the DOM, so streaming 100k rows stays smooth. */
-export function ResultGrid({ columns, types, rows, maxHeight = 380, sort, onSort }: {
+export function ResultGrid({ columns, types, rows, maxHeight = 380, sort, onSort, labels }: {
   columns: string[]
   types: string[]
   rows: Row[]
   maxHeight?: number
+  /** Header text by column name (a cube result's member titles); the name stays the column's key and tooltip. */
+  labels?: Record<string, string>
   /** When given, headers are buttons; the sort itself happens in SQL (the caller re-queries). */
   sort?: { column: string; desc: boolean } | null
   onSort?: (column: string) => void
@@ -38,14 +40,14 @@ export function ResultGrid({ columns, types, rows, maxHeight = 380, sort, onSort
         id: `${i}:${name}`,
         header: name,
         accessorFn: (r) => r[i],
-        size: Math.min(320, Math.max(96, name.length * 9 + 40)),
+        size: Math.min(320, Math.max(96, (labels?.[name] ?? name).length * 9 + 40)),
         minSize: 48,
         maxSize: 2000,
-        meta: { type: types[i] ?? '' },
+        meta: { type: types[i] ?? '', label: labels?.[name] },
         cell: (c) => renderValue(c.getValue()),
       })),
     ],
-    [columns, types],
+    [columns, types, labels],
   )
 
   // oxlint-disable-next-line react/incompatible-library -- TanStack Table vs React Compiler; this app doesn't use the compiler
@@ -100,7 +102,11 @@ export function ResultGrid({ columns, types, rows, maxHeight = 380, sort, onSort
                   : {})}
               >
                 <div className="flex items-center gap-1 truncate font-sans text-xs font-medium">
-                  <span className="truncate">{flexRender(h.column.columnDef.header, h.getContext())}</span>
+                  {(h.column.columnDef.meta as { label?: string } | undefined)?.label ? (
+                    <span className="truncate" title={String(h.column.columnDef.header)}>{(h.column.columnDef.meta as { label: string }).label}</span>
+                  ) : (
+                    <span className="truncate">{flexRender(h.column.columnDef.header, h.getContext())}</span>
+                  )}
                   {sort && type && sort.column === h.column.columnDef.header && <span className="text-run">{sort.desc ? '↓' : '↑'}</span>}
                 </div>
                 {type ? <div className="truncate text-[10.5px] text-muted-foreground">{baseType(type)}</div> : null}

@@ -56,6 +56,9 @@ function WorkspaceLayout() {
 const PAGE_TITLES: Record<string, string> = {
   '/w/$ws/sources': 'Import data',
   '/w/$ws/sql': 'SQL console',
+  '/w/$ws/explore': 'Explore',
+  '/w/$ws/cubes/': 'Semantic models',
+  '/w/$ws/cubes/new': 'New cube',
   '/w/$ws/lineage': 'Lineage',
   '/w/$ws/settings': 'Members & settings',
   '/w/$ws/account': 'Account',
@@ -68,6 +71,7 @@ function PageTitle({ wsId, workspace }: { wsId: number; workspace: string }) {
   const { data } = useQuery(notebooksQuery(wsId))
   let page = PAGE_TITLES[routeId]
   if (params.table) page = params.table
+  if (params.cube) page = params.cube
   if (params.notebook) {
     const nb = data?.notebooks.find((n) => String(n.id) === params.notebook)
     page = `${nb?.title ?? 'Notebook'}${routeId === '/w/$ws/r/$notebook' ? ' · report' : ''}`

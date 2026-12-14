@@ -63,8 +63,10 @@ type Table struct {
 	// Set when it's an analysis.
 	Analysis   entities.Analysis
 	IsAnalysis bool
-	DependsOn  []string
-	UsedBy     []string
+	// Set when it's a cube's pre-aggregation: that cube's name.
+	Cube      string
+	DependsOn []string
+	UsedBy    []string
 }
 
 // object is a table, view or table macro of a workspace database.
@@ -83,11 +85,13 @@ type Catalog struct {
 	engine   *duck.Engine
 	sources  domain.DataSourceRepo
 	analyses domain.AnalysisRepo
+	cubes    domain.CubeRepo
 }
 
-// NewCatalog reads and drops the objects of workspace databases.
-func NewCatalog(engine *duck.Engine, sources domain.DataSourceRepo, analyses domain.AnalysisRepo) *Catalog {
-	return &Catalog{engine: engine, sources: sources, analyses: analyses}
+// NewCatalog reads and drops the objects of workspace databases. Cubes count as users of the tables
+// they read.
+func NewCatalog(engine *duck.Engine, sources domain.DataSourceRepo, analyses domain.AnalysisRepo, cubes domain.CubeRepo) *Catalog {
+	return &Catalog{engine: engine, sources: sources, analyses: analyses, cubes: cubes}
 }
 
 // RequireNewName validates a new table or analysis name and checks nothing in the workspace uses it:
@@ -150,13 +154,36 @@ func find(objs []object, name string) (object, bool) {
 	return objs[i], true
 }
 
-// Dependents are the analyses that read name directly.
+// Dependents are the analyses, and the cubes ("cube orders"), that read name directly.
 func (c *Catalog) Dependents(ctx context.Context, access entities.WorkspaceAccess, name string) ([]string, error) {
 	all, err := c.analyses.List(ctx, access.WorkspaceID())
 	if err != nil {
 		return nil, err
 	}
-	return UsedBy(all, name), nil
+	cubes, err := c.CubesUsing(ctx, access, name)
+	if err != nil {
+		return nil, err
+	}
+	out := UsedBy(all, name)
+	for _, cb := range cubes {
+		out = append(out, "cube "+cb)
+	}
+	return out, nil
+}
+
+// CubesUsing names the cubes whose SQL reads name.
+func (c *Catalog) CubesUsing(ctx context.Context, access entities.WorkspaceAccess, name string) ([]string, error) {
+	cubes, err := c.cubes.List(ctx, access.WorkspaceID())
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, cb := range cubes {
+		if slices.ContainsFunc(cb.DependsOn, func(d string) bool { return strings.EqualFold(d, name) }) {
+			out = append(out, cb.Name)
+		}
+	}
+	return out, nil
 }
 
 // UsedBy names the analyses of all that read name directly.
@@ -207,6 +234,18 @@ func (c *Catalog) Describe(ctx context.Context, access entities.WorkspaceAccess,
 	}
 	t.Kind = KindOf(obj.Engine, t.IsSource, t.IsAnalysis)
 	t.UsedBy = UsedBy(all, obj.Name)
+	cubes, err := c.CubesUsing(ctx, access, obj.Name)
+	if err != nil {
+		return Table{}, err
+	}
+	for _, cb := range cubes {
+		t.UsedBy = append(t.UsedBy, "cube "+cb)
+	}
+	if t.IsAnalysis && t.Analysis.CubeID.Valid {
+		if cb, err := c.cubes.Get(ctx, access.WorkspaceID(), t.Analysis.CubeID.Int64); err == nil {
+			t.Cube = cb.Name
+		}
+	}
 	if obj.Engine == EngineMacro {
 		// A table macro lists no columns: describe a call with typed NULLs (an analysis's parameter
 		// types) or untyped ones (a macro made with raw SQL).
@@ -284,6 +323,17 @@ func scanColumns(rows *sql.Rows) ([]Column, error) {
 // it, unless cascade: then those analyses, and everything built on them, are dropped first. Returns
 // what was dropped, deepest first.
 func (c *Catalog) Delete(ctx context.Context, access entities.WorkspaceAccess, name string, cascade bool) ([]string, error) {
+	return c.delete(ctx, access, name, cascade, false)
+}
+
+// DeleteOwned drops a cube's pre-aggregation table: only the cube service, reconciling the cube's
+// YAML, may.
+func (c *Catalog) DeleteOwned(ctx context.Context, access entities.WorkspaceAccess, name string) error {
+	_, err := c.delete(ctx, access, name, false, true)
+	return err
+}
+
+func (c *Catalog) delete(ctx context.Context, access entities.WorkspaceAccess, name string, cascade, owned bool) ([]string, error) {
 	if err := requireEditor(access); err != nil {
 		return nil, err
 	}
@@ -300,7 +350,23 @@ func (c *Catalog) Delete(ctx context.Context, access entities.WorkspaceAccess, n
 	if err != nil {
 		return nil, err
 	}
+	if a, ok := findAnalysis(all, name); ok && a.CubeID.Valid && !owned {
+		return nil, apperr.Conflict("'%s' is a cube's pre-aggregation: remove it from the cube's YAML instead", a.Name)
+	}
 	order := downstream(name, all)
+	// Cubes are never dropped along: their YAML would silently stop working.
+	for _, n := range append(slices.Clone(order), name) {
+		cubes, err := c.CubesUsing(ctx, access, n)
+		if err != nil {
+			return nil, err
+		}
+		if len(cubes) > 0 {
+			return nil, apperr.Conflict("'%s' is read by cube %s. Change or delete the cube first.", n, strings.Join(cubes, ", "))
+		}
+		if a, ok := findAnalysis(all, n); ok && a.CubeID.Valid && n != name {
+			return nil, apperr.Conflict("'%s' is used by the cube pre-aggregation '%s'. Change the cube first.", name, n)
+		}
+	}
 	if len(order) > 0 && !cascade {
 		users := slices.Clone(order)
 		slices.Reverse(users)
@@ -334,6 +400,38 @@ func (c *Catalog) Delete(ctx context.Context, access entities.WorkspaceAccess, n
 		return nil, err
 	}
 	return order, nil
+}
+
+// rollupOwners maps each cube pre-aggregation table (lowercased) to its cube's name.
+func (c *Catalog) rollupOwners(ctx context.Context, access entities.WorkspaceAccess) (map[string]string, error) {
+	cubes, err := c.cubes.List(ctx, access.WorkspaceID())
+	if err != nil || len(cubes) == 0 {
+		return map[string]string{}, err
+	}
+	names := map[int64]string{}
+	for _, cb := range cubes {
+		names[cb.ID] = cb.Name
+	}
+	all, err := c.analyses.List(ctx, access.WorkspaceID())
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, a := range all {
+		if a.CubeID.Valid {
+			out[strings.ToLower(a.Name)] = names[a.CubeID.Int64]
+		}
+	}
+	return out, nil
+}
+
+// findAnalysis is the analysis of all called name (any case).
+func findAnalysis(all []entities.Analysis, name string) (entities.Analysis, bool) {
+	i := slices.IndexFunc(all, func(a entities.Analysis) bool { return strings.EqualFold(a.Name, name) })
+	if i < 0 {
+		return entities.Analysis{}, false
+	}
+	return all[i], true
 }
 
 // dropSQL drops an object of the given engine, if it exists.

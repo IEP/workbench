@@ -15,10 +15,14 @@ import { Route as WWsRouteRouteImport } from './routes/w/$ws/route'
 import { Route as WWsIndexRouteImport } from './routes/w/$ws/index'
 import { Route as WWsAccountRouteImport } from './routes/w/$ws/account'
 import { Route as WWsAdminRouteImport } from './routes/w/$ws/admin'
+import { Route as WWsExploreRouteImport } from './routes/w/$ws/explore'
 import { Route as WWsLineageRouteImport } from './routes/w/$ws/lineage'
 import { Route as WWsSettingsRouteImport } from './routes/w/$ws/settings'
 import { Route as WWsSourcesRouteImport } from './routes/w/$ws/sources'
 import { Route as WWsSqlRouteImport } from './routes/w/$ws/sql'
+import { Route as WWsCubesIndexRouteImport } from './routes/w/$ws/cubes/index'
+import { Route as WWsCubesCubeRouteImport } from './routes/w/$ws/cubes/$cube'
+import { Route as WWsCubesNewRouteImport } from './routes/w/$ws/cubes/new'
 import { Route as WWsNNotebookRouteImport } from './routes/w/$ws/n/$notebook'
 import { Route as WWsRNotebookRouteImport } from './routes/w/$ws/r/$notebook'
 import { Route as WWsTTableRouteImport } from './routes/w/$ws/t/$table'
@@ -53,6 +57,11 @@ const WWsAdminRoute = WWsAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => WWsRouteRoute,
 } as any)
+const WWsExploreRoute = WWsExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
+  getParentRoute: () => WWsRouteRoute,
+} as any)
 const WWsLineageRoute = WWsLineageRouteImport.update({
   id: '/lineage',
   path: '/lineage',
@@ -71,6 +80,21 @@ const WWsSourcesRoute = WWsSourcesRouteImport.update({
 const WWsSqlRoute = WWsSqlRouteImport.update({
   id: '/sql',
   path: '/sql',
+  getParentRoute: () => WWsRouteRoute,
+} as any)
+const WWsCubesIndexRoute = WWsCubesIndexRouteImport.update({
+  id: '/cubes/',
+  path: '/cubes/',
+  getParentRoute: () => WWsRouteRoute,
+} as any)
+const WWsCubesCubeRoute = WWsCubesCubeRouteImport.update({
+  id: '/cubes/$cube',
+  path: '/cubes/$cube',
+  getParentRoute: () => WWsRouteRoute,
+} as any)
+const WWsCubesNewRoute = WWsCubesNewRouteImport.update({
+  id: '/cubes/new',
+  path: '/cubes/new',
   getParentRoute: () => WWsRouteRoute,
 } as any)
 const WWsNNotebookRoute = WWsNNotebookRouteImport.update({
@@ -95,28 +119,36 @@ export interface FileRoutesByFullPath {
   '/w/$ws': typeof WWsRouteRouteWithChildren
   '/w/$ws/account': typeof WWsAccountRoute
   '/w/$ws/admin': typeof WWsAdminRoute
+  '/w/$ws/explore': typeof WWsExploreRoute
   '/w/$ws/lineage': typeof WWsLineageRoute
   '/w/$ws/settings': typeof WWsSettingsRoute
   '/w/$ws/sources': typeof WWsSourcesRoute
   '/w/$ws/sql': typeof WWsSqlRoute
   '/w/$ws/': typeof WWsIndexRoute
+  '/w/$ws/cubes/$cube': typeof WWsCubesCubeRoute
+  '/w/$ws/cubes/new': typeof WWsCubesNewRoute
   '/w/$ws/n/$notebook': typeof WWsNNotebookRoute
   '/w/$ws/r/$notebook': typeof WWsRNotebookRoute
   '/w/$ws/t/$table': typeof WWsTTableRoute
+  '/w/$ws/cubes/': typeof WWsCubesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/w/$ws/account': typeof WWsAccountRoute
   '/w/$ws/admin': typeof WWsAdminRoute
+  '/w/$ws/explore': typeof WWsExploreRoute
   '/w/$ws/lineage': typeof WWsLineageRoute
   '/w/$ws/settings': typeof WWsSettingsRoute
   '/w/$ws/sources': typeof WWsSourcesRoute
   '/w/$ws/sql': typeof WWsSqlRoute
   '/w/$ws': typeof WWsIndexRoute
+  '/w/$ws/cubes/$cube': typeof WWsCubesCubeRoute
+  '/w/$ws/cubes/new': typeof WWsCubesNewRoute
   '/w/$ws/n/$notebook': typeof WWsNNotebookRoute
   '/w/$ws/r/$notebook': typeof WWsRNotebookRoute
   '/w/$ws/t/$table': typeof WWsTTableRoute
+  '/w/$ws/cubes': typeof WWsCubesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -125,14 +157,18 @@ export interface FileRoutesById {
   '/w/$ws': typeof WWsRouteRouteWithChildren
   '/w/$ws/account': typeof WWsAccountRoute
   '/w/$ws/admin': typeof WWsAdminRoute
+  '/w/$ws/explore': typeof WWsExploreRoute
   '/w/$ws/lineage': typeof WWsLineageRoute
   '/w/$ws/settings': typeof WWsSettingsRoute
   '/w/$ws/sources': typeof WWsSourcesRoute
   '/w/$ws/sql': typeof WWsSqlRoute
   '/w/$ws/': typeof WWsIndexRoute
+  '/w/$ws/cubes/$cube': typeof WWsCubesCubeRoute
+  '/w/$ws/cubes/new': typeof WWsCubesNewRoute
   '/w/$ws/n/$notebook': typeof WWsNNotebookRoute
   '/w/$ws/r/$notebook': typeof WWsRNotebookRoute
   '/w/$ws/t/$table': typeof WWsTTableRoute
+  '/w/$ws/cubes/': typeof WWsCubesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -142,28 +178,36 @@ export interface FileRouteTypes {
     | '/w/$ws'
     | '/w/$ws/account'
     | '/w/$ws/admin'
+    | '/w/$ws/explore'
     | '/w/$ws/lineage'
     | '/w/$ws/settings'
     | '/w/$ws/sources'
     | '/w/$ws/sql'
     | '/w/$ws/'
+    | '/w/$ws/cubes/$cube'
+    | '/w/$ws/cubes/new'
     | '/w/$ws/n/$notebook'
     | '/w/$ws/r/$notebook'
     | '/w/$ws/t/$table'
+    | '/w/$ws/cubes/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/login'
     | '/w/$ws/account'
     | '/w/$ws/admin'
+    | '/w/$ws/explore'
     | '/w/$ws/lineage'
     | '/w/$ws/settings'
     | '/w/$ws/sources'
     | '/w/$ws/sql'
     | '/w/$ws'
+    | '/w/$ws/cubes/$cube'
+    | '/w/$ws/cubes/new'
     | '/w/$ws/n/$notebook'
     | '/w/$ws/r/$notebook'
     | '/w/$ws/t/$table'
+    | '/w/$ws/cubes'
   id:
     | '__root__'
     | '/'
@@ -171,14 +215,18 @@ export interface FileRouteTypes {
     | '/w/$ws'
     | '/w/$ws/account'
     | '/w/$ws/admin'
+    | '/w/$ws/explore'
     | '/w/$ws/lineage'
     | '/w/$ws/settings'
     | '/w/$ws/sources'
     | '/w/$ws/sql'
     | '/w/$ws/'
+    | '/w/$ws/cubes/$cube'
+    | '/w/$ws/cubes/new'
     | '/w/$ws/n/$notebook'
     | '/w/$ws/r/$notebook'
     | '/w/$ws/t/$table'
+    | '/w/$ws/cubes/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -231,6 +279,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWsAdminRouteImport
       parentRoute: typeof WWsRouteRoute
     }
+    '/w/$ws/explore': {
+      id: '/w/$ws/explore'
+      path: '/explore'
+      fullPath: '/w/$ws/explore'
+      preLoaderRoute: typeof WWsExploreRouteImport
+      parentRoute: typeof WWsRouteRoute
+    }
     '/w/$ws/lineage': {
       id: '/w/$ws/lineage'
       path: '/lineage'
@@ -257,6 +312,27 @@ declare module '@tanstack/react-router' {
       path: '/sql'
       fullPath: '/w/$ws/sql'
       preLoaderRoute: typeof WWsSqlRouteImport
+      parentRoute: typeof WWsRouteRoute
+    }
+    '/w/$ws/cubes/': {
+      id: '/w/$ws/cubes/'
+      path: '/cubes'
+      fullPath: '/w/$ws/cubes/'
+      preLoaderRoute: typeof WWsCubesIndexRouteImport
+      parentRoute: typeof WWsRouteRoute
+    }
+    '/w/$ws/cubes/$cube': {
+      id: '/w/$ws/cubes/$cube'
+      path: '/cubes/$cube'
+      fullPath: '/w/$ws/cubes/$cube'
+      preLoaderRoute: typeof WWsCubesCubeRouteImport
+      parentRoute: typeof WWsRouteRoute
+    }
+    '/w/$ws/cubes/new': {
+      id: '/w/$ws/cubes/new'
+      path: '/cubes/new'
+      fullPath: '/w/$ws/cubes/new'
+      preLoaderRoute: typeof WWsCubesNewRouteImport
       parentRoute: typeof WWsRouteRoute
     }
     '/w/$ws/n/$notebook': {
@@ -286,27 +362,35 @@ declare module '@tanstack/react-router' {
 interface WWsRouteRouteChildren {
   WWsAccountRoute: typeof WWsAccountRoute
   WWsAdminRoute: typeof WWsAdminRoute
+  WWsExploreRoute: typeof WWsExploreRoute
   WWsLineageRoute: typeof WWsLineageRoute
   WWsSettingsRoute: typeof WWsSettingsRoute
   WWsSourcesRoute: typeof WWsSourcesRoute
   WWsSqlRoute: typeof WWsSqlRoute
   WWsIndexRoute: typeof WWsIndexRoute
+  WWsCubesCubeRoute: typeof WWsCubesCubeRoute
+  WWsCubesNewRoute: typeof WWsCubesNewRoute
   WWsNNotebookRoute: typeof WWsNNotebookRoute
   WWsRNotebookRoute: typeof WWsRNotebookRoute
   WWsTTableRoute: typeof WWsTTableRoute
+  WWsCubesIndexRoute: typeof WWsCubesIndexRoute
 }
 
 const WWsRouteRouteChildren: WWsRouteRouteChildren = {
   WWsAccountRoute: WWsAccountRoute,
   WWsAdminRoute: WWsAdminRoute,
+  WWsExploreRoute: WWsExploreRoute,
   WWsLineageRoute: WWsLineageRoute,
   WWsSettingsRoute: WWsSettingsRoute,
   WWsSourcesRoute: WWsSourcesRoute,
   WWsSqlRoute: WWsSqlRoute,
   WWsIndexRoute: WWsIndexRoute,
+  WWsCubesCubeRoute: WWsCubesCubeRoute,
+  WWsCubesNewRoute: WWsCubesNewRoute,
   WWsNNotebookRoute: WWsNNotebookRoute,
   WWsRNotebookRoute: WWsRNotebookRoute,
   WWsTTableRoute: WWsTTableRoute,
+  WWsCubesIndexRoute: WWsCubesIndexRoute,
 }
 
 const WWsRouteRouteWithChildren = WWsRouteRoute._addFileChildren(

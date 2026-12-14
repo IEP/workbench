@@ -5,7 +5,8 @@ import { HistoryIcon, MoreHorizontalIcon, PlayIcon, PresentationIcon, SparklesIc
 import { toast } from 'sonner'
 import { api, type Cell, type CellKind, type Notebook } from '@/lib/api'
 import { notebookQuery, tablesQuery } from '@/lib/queries'
-import { cellKey, paramNames, runQuery } from '@/lib/query-runner'
+import { paramNames } from '@/lib/query-runner'
+import { isRunnable, runCell } from '@/lib/cube'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -21,6 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { NotebookContext } from '@/components/notebook/context'
 import { SqlCell } from '@/components/notebook/sql-cell'
 import { ChartCell } from '@/components/notebook/chart-cell'
+import { CubeCell } from '@/components/notebook/cube-cell'
 import { MarkdownCell } from '@/components/notebook/markdown-cell'
 import { AddCell } from '@/components/notebook/add-cell'
 import { ParamsBar } from '@/components/notebook/params-bar'
@@ -62,7 +64,7 @@ function NotebookPage() {
 
   const addCell = useMutation({
     mutationFn: ({ kind, position }: { kind: CellKind; position: number }) => {
-      const firstSql = nb?.cells.find((c) => c.kind === 'sql')
+      const firstSql = nb?.cells.find(isSource)
       const config = kind === 'chart' ? { type: 'bar', sourceCellId: lastSqlBefore(nb!.cells, position)?.id ?? firstSql?.id } : undefined
       return api.addCell(wsId, notebookId, kind, position, '', config)
     },
@@ -96,7 +98,7 @@ function NotebookPage() {
 
   const runAll = async () => {
     for (const c of nb?.cells ?? []) {
-      if (c.kind === 'sql' && c.content.trim()) await runQuery(wsId, cellKey(c.id), c.content, { cellId: c.id, params })
+      if (isRunnable(c)) await runCell(wsId, c, params)
     }
   }
 
@@ -214,14 +216,19 @@ function NotebookPage() {
   )
 }
 
+/** A cell a chart can plot: SQL or a cube query. */
+const isSource = (c: Cell) => c.kind === 'sql' || c.kind === 'cube'
+
 function lastSqlBefore(cells: Cell[], position: number) {
-  return cells.slice(0, position).reverse().find((c) => c.kind === 'sql')
+  return cells.slice(0, position).reverse().find(isSource)
 }
 
 function CellView({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
   switch (cell.kind) {
     case 'sql':
       return <SqlCell cell={cell} onMove={onMove} onDelete={onDelete} />
+    case 'cube':
+      return <CubeCell cell={cell} onMove={onMove} onDelete={onDelete} />
     case 'chart':
       return <ChartCell cell={cell} onMove={onMove} onDelete={onDelete} />
     case 'markdown':

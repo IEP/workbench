@@ -6,7 +6,8 @@ import remarkGfm from 'remark-gfm'
 import { NotebookPenIcon, RefreshCwIcon } from 'lucide-react'
 import type { Cell, ChartConfig } from '@/lib/api'
 import { notebookQuery } from '@/lib/queries'
-import { cellKey, paramNames, runQuery, useQueryResult } from '@/lib/query-runner'
+import { cellKey, paramNames, useQueryResult } from '@/lib/query-runner'
+import { isRunnable, runCell } from '@/lib/cube'
 import { effectiveChart } from '@/lib/use-effective-chart'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -16,7 +17,7 @@ import { ParamsBar } from '@/components/notebook/params-bar'
 import { cn } from '@/lib/utils'
 
 /**
- * A notebook as a report: its notes and charts, without the SQL. Opening it runs the SQL cells the
+ * A notebook as a report: its notes and charts, without the SQL. Opening it runs the SQL (and cube) cells the
  * charts plot, with the notebook's parameter values; anyone in the workspace can try other values
  * here without changing the notebook.
  */
@@ -38,10 +39,10 @@ function ReportPage() {
   const cells = useMemo(() => nb?.cells ?? [], [nb])
   const sources = useMemo(() => {
     const ids = new Set(cells.filter((c) => c.kind === 'chart').map((c) => (c.config as ChartConfig).sourceCellId))
-    return cells.filter((c) => c.kind === 'sql' && ids.has(c.id) && c.content.trim())
+    return cells.filter((c) => (c.kind === 'sql' || c.kind === 'cube') && ids.has(c.id) && isRunnable(c))
   }, [cells])
   const run = useCallback(() => {
-    for (const c of sources) void runQuery(wsId, cellKey(c.id), c.content, { cellId: c.id, params })
+    for (const c of sources) void runCell(wsId, c, params)
   }, [sources, wsId, params])
   // Run once on open; afterwards on request, so typing a value doesn't fire queries.
   const ran = useRef(false)
@@ -54,7 +55,7 @@ function ReportPage() {
 
   if (!nb) return null
   const shown = cells.filter((c) => c.kind === 'chart' || (c.kind === 'markdown' && c.content.trim()))
-  const names = [...new Set(sources.flatMap((c) => paramNames(c.content)))]
+  const names = [...new Set(sources.filter((c) => c.kind === 'sql').flatMap((c) => paramNames(c.content)))]
 
   return (
     <div className="mx-auto max-w-5xl px-8 py-6">

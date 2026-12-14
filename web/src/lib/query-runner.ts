@@ -99,6 +99,15 @@ export async function runQuery(wsId: number, key: string, sql: string, opts: { l
   }
 }
 
+/**
+ * Records a failure that happened before any SQL ran (a cube query that doesn't compile), so whatever
+ * shows the result under `key` shows the error. Cancels a run still going under it.
+ */
+export async function failQuery(wsId: number, key: string, message: string) {
+  await cancelQuery(wsId, key)
+  set(key, { ...EMPTY, status: 'error', error: message, queryId: crypto.randomUUID() })
+}
+
 export async function cancelQuery(wsId: number, key: string, notifyServer = true) {
   const controller = controllers.get(key)
   if (!controller) return

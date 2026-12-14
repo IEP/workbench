@@ -2,14 +2,18 @@ package assistant
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/IEP/workbench/internal/analysis"
 	"github.com/IEP/workbench/internal/apperr"
+	"github.com/IEP/workbench/internal/cube"
 	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/notebook"
@@ -21,11 +25,13 @@ import (
 type Tools struct {
 	queries *query.Service
 	catalog *analysis.Catalog
+	// Nil: no cube tools.
+	cubes *cube.Service
 }
 
-// NewTools is the assistant's tool set over the query service and the catalog.
-func NewTools(queries *query.Service, catalog *analysis.Catalog) *Tools {
-	return &Tools{queries: queries, catalog: catalog}
+// NewTools is the assistant's tool set over the query service, the catalog and the cubes.
+func NewTools(queries *query.Service, catalog *analysis.Catalog, cubes *cube.Service) *Tools {
+	return &Tools{queries: queries, catalog: catalog, cubes: cubes}
 }
 
 var _ toolRunner = (*Tools)(nil)
@@ -49,7 +55,7 @@ func prop(typ, description string) map[string]any {
 
 // Specs describes every tool to the model, in the order they're offered.
 func (t *Tools) Specs() []ToolSpec {
-	return []ToolSpec{
+	specs := []ToolSpec{
 		{
 			Name:        "list_tables",
 			Description: "List the workspace's tables, views and analyses with row counts and columns.",
@@ -82,11 +88,12 @@ func (t *Tools) Specs() []ToolSpec {
 		{
 			Name: "propose_cell",
 			Description: "Offer a notebook cell to the user (they decide whether to add it). Use for a finished, useful SQL query, " +
-				"a short markdown note of findings, or a chart: kind chart with the SQL as content adds that query " +
-				"and a chart of its result. Chart columns are checked against the query's result.",
+				"a short markdown note of findings, a chart (kind chart with the SQL as content adds that query " +
+				"and a chart of its result; chart columns are checked against the query's result), or a cube query " +
+				"(kind cube with the query_cube query as JSON content).",
 			Properties: []Property{
-				{Name: "kind", Schema: prop("string", "sql, markdown or chart")},
-				{Name: "content", Schema: prop("string", "The SQL or markdown (chart: the SQL whose result is plotted)")},
+				{Name: "kind", Schema: prop("string", "sql, markdown, chart or cube")},
+				{Name: "content", Schema: prop("string", "The SQL or markdown (chart: the SQL whose result is plotted; cube: the cube query as JSON)")},
 				{Name: "title", Schema: prop("string", "One line saying what it is")},
 				{Name: "chart_type", Schema: prop("string", "chart: "+notebook.ChartTypesHelp+" (default bar)")},
 				{Name: "x", Schema: prop("string", "chart: column for the x axis (default: the first column)")},
@@ -98,6 +105,52 @@ func (t *Tools) Specs() []ToolSpec {
 			Required: []string{"kind", "content"},
 		},
 	}
+	if t.cubes == nil {
+		return specs
+	}
+	strs := func(description string) map[string]any {
+		return map[string]any{"type": "array", "description": description, "items": map[string]any{"type": "string"}}
+	}
+	return append(specs,
+		ToolSpec{
+			Name: "list_cubes",
+			Description: "The workspace's cubes: agreed metric definitions (measures) and the dimensions they can be broken down by. " +
+				"Members are named cube.member.",
+		},
+		ToolSpec{
+			Name: "query_cube",
+			Description: "Query cubes by measures and dimensions; get the first rows as TSV with a header. " +
+				"Prefer it over hand-written SQL for metrics a cube defines.",
+			Properties: []Property{
+				{Name: "measures", Schema: strs("Measures, as cube.member")},
+				{Name: "dimensions", Schema: strs("Dimensions to group by, as cube.member")},
+				{Name: "time_dimensions", Schema: map[string]any{
+					"type": "array", "description": "Time dimensions: group by a granularity and/or filter to a date range",
+					"items": map[string]any{"type": "object", "properties": map[string]any{
+						"dimension":   prop("string", "cube.member of type time"),
+						"granularity": prop("string", "hour, day, week, month, quarter or year (omit to only filter)"),
+						"date_range":  strs("[from, to], both included: dates like 2026-01-31"),
+					}, "required": []string{"dimension"}},
+				}},
+				{Name: "filters", Schema: map[string]any{
+					"type": "array", "description": "Filters on dimensions (WHERE) or measures (HAVING)",
+					"items": map[string]any{"type": "object", "properties": map[string]any{
+						"member":   prop("string", "cube.member"),
+						"operator": prop("string", strings.Join(cube.Operators, ", ")),
+						"values":   strs("Values (none for set, not_set)"),
+					}, "required": []string{"member", "operator"}},
+				}},
+				{Name: "segments", Schema: strs("Segments (named filters), as cube.member")},
+				{Name: "order", Schema: map[string]any{
+					"type": "array", "description": "Order by selected members (a time dimension with granularity: cube.member.granularity)",
+					"items": map[string]any{"type": "object", "properties": map[string]any{
+						"member": prop("string", "A selected member"), "desc": prop("boolean", "Descending"),
+					}, "required": []string{"member"}},
+				}},
+				{Name: "limit", Schema: prop("integer", "Rows to return, 1-200 (default 50)")},
+			},
+		},
+	)
 }
 
 // Run runs one call and returns what the model sees. Problems with the call or its SQL become tool
@@ -152,15 +205,23 @@ func (t *Tools) run(ctx context.Context, access entities.WorkspaceAccess, call T
 		if err := t.requireTable(ctx, access, name); err != nil {
 			return "", err
 		}
-		return t.queries.RunText(ctx, access, "SELECT * FROM "+duck.Ident(name), clamp(intArg(in, "limit", 5), 1, 20), nil)
+		return t.queries.RunText(ctx, access, "SELECT * FROM "+duck.Ident(name), clamp(limitArg(in, 5), 1, 20), nil)
 	case "run_query":
 		sql, err := text(in, "sql")
 		if err != nil {
 			return "", err
 		}
-		return t.queries.RunText(ctx, access, sql, clamp(intArg(in, "limit", 50), 1, 200), nil)
+		return t.queries.RunText(ctx, access, sql, clamp(limitArg(in, 50), 1, 200), nil)
 	case "propose_cell":
 		return t.propose(ctx, access, in, sink)
+	case "list_cubes":
+		if t.cubes != nil {
+			return t.listCubes(ctx, access)
+		}
+	case "query_cube":
+		if t.cubes != nil {
+			return t.queryCube(ctx, access, in)
+		}
 	}
 	return "", badInput("Unknown tool %s", call.Name)
 }
@@ -247,7 +308,7 @@ func (t *Tools) propose(ctx context.Context, access entities.WorkspaceAccess, in
 		return "", err
 	}
 	kind = strings.ToLower(kind)
-	if kind != "sql" && kind != "markdown" && kind != "chart" {
+	if kind != "sql" && kind != "markdown" && kind != "chart" && (kind != "cube" || t.cubes == nil) {
 		return "", badInput("kind must be sql, markdown or chart")
 	}
 	content, err := text(in, "content")
@@ -257,6 +318,18 @@ func (t *Tools) propose(ctx context.Context, access entities.WorkspaceAccess, in
 	p := Proposal{Kind: kind, Content: content}
 	if v, ok := in["title"]; ok && v != nil {
 		p.Title.SetValid(stringOf(v))
+	}
+	if kind == "cube" {
+		q, err := cube.ParseQuery(content)
+		if err != nil {
+			return "", badInput("%s", err)
+		}
+		if _, err := t.cubes.Compile(ctx, access, q); err != nil {
+			return "", err
+		}
+		p.Content = q.JSON()
+		sink.Proposal(p)
+		return "Shown to the user as a cube query cell with an 'Add to notebook' button.", nil
 	}
 	if kind != "chart" {
 		sink.Proposal(p)
@@ -315,9 +388,9 @@ func stringOf(v any) string {
 	return fmt.Sprint(v)
 }
 
-// intArg is an integer argument (numbers or numeric strings), def when missing or not a number.
-func intArg(in map[string]any, field string, def int) int {
-	switch v := in[field].(type) {
+// limitArg is the "limit" argument (a number or numeric string), def when missing or not a number.
+func limitArg(in map[string]any, def int) int {
+	switch v := in["limit"].(type) {
 	case float64:
 		if math.IsNaN(v) {
 			return def
@@ -332,3 +405,89 @@ func intArg(in map[string]any, field string, def int) int {
 }
 
 func clamp(v, lo, hi int) int { return max(lo, min(hi, v)) }
+
+// listCubes describes each cube: its members with their types and descriptions.
+func (t *Tools) listCubes(ctx context.Context, access entities.WorkspaceAccess) (string, error) {
+	all, err := t.cubes.List(ctx, access)
+	if err != nil {
+		return "", err
+	}
+	if len(all) == 0 {
+		return "The workspace has no cubes. Use the tables (list_tables) instead.", nil
+	}
+	var sb strings.Builder
+	for _, in := range all {
+		m := in.Model
+		if m.Name == "" {
+			continue // its YAML no longer validates
+		}
+		fmt.Fprintf(&sb, "cube %s", m.Name)
+		if m.Title != "" {
+			fmt.Fprintf(&sb, " (%s)", m.Title)
+		}
+		if m.Description != "" {
+			fmt.Fprintf(&sb, ": %s", oneLine(m.Description))
+		}
+		sb.WriteString("\n")
+		if len(m.Joins) > 0 {
+			names := make([]string, len(m.Joins))
+			for i, j := range m.Joins {
+				names[i] = j.Name
+			}
+			fmt.Fprintf(&sb, "  joins (its dimensions can be used with this cube's measures): %s\n", strings.Join(names, ", "))
+		}
+		for _, d := range m.Dimensions {
+			fmt.Fprintf(&sb, "  dimension %s.%s %s%s\n", m.Name, d.Name, d.Type, describeMember(d.Title, d.Description))
+		}
+		for _, x := range m.Measures {
+			fmt.Fprintf(&sb, "  measure %s.%s (%s)%s\n", m.Name, x.Name, x.Type, describeMember(x.Title, x.Description))
+		}
+		for _, s := range m.Segments {
+			fmt.Fprintf(&sb, "  segment %s.%s%s\n", m.Name, s.Name, describeMember(s.Title, s.Description))
+		}
+	}
+	return sb.String(), nil
+}
+
+func describeMember(title, description string) string {
+	out := ""
+	if title != "" {
+		out += " \"" + title + "\""
+	}
+	if description != "" {
+		out += ": " + oneLine(description)
+	}
+	return out
+}
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// queryCube compiles the query and runs it read-only.
+func (t *Tools) queryCube(ctx context.Context, access entities.WorkspaceAccess, in map[string]any) (string, error) {
+	limit := clamp(limitArg(in, 50), 1, 200)
+	args := maps.Clone(in)
+	delete(args, "limit")
+	raw, err := json.Marshal(args)
+	if err != nil {
+		return "", badInput("the query isn't valid JSON")
+	}
+	q, err := cube.ParseQuery(string(raw))
+	if err != nil {
+		return "", badInput("%s", err)
+	}
+	c, err := t.cubes.Compile(ctx, access, q)
+	if err != nil {
+		return "", err
+	}
+	rows, err := t.queries.RunText(ctx, access, c.SQL, limit, c.Params)
+	if err != nil {
+		return "", err
+	}
+	var sb strings.Builder
+	sb.WriteString(rows)
+	if c.PreAggregation != "" {
+		fmt.Fprintf(&sb, "\n(served from pre-aggregation %s, built %s)", c.PreAggregation, c.RefreshedAt.UTC().Format(time.RFC3339))
+	}
+	fmt.Fprintf(&sb, "\nQuery as JSON (for propose_cell kind cube): %s", q.JSON())
+	return sb.String(), nil
+}

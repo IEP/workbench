@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { api, askAssistant, type AssistantEntry, type ProposedCell } from '@/lib/api'
 import { assistantThreadQuery, llmKeysQuery } from '@/lib/queries'
 import { cellKey, runQuery } from '@/lib/query-runner'
+import { describeCubeQuery, parseCubeQuery, runCubeQuery } from '@/lib/cube'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -251,6 +252,10 @@ function Proposal({ cell, canEdit, wsId, notebookId, onAdded }: {
         await api.addCell(wsId, notebookId, 'chart', undefined, '', { sourceCellId: sql.id, ...cell.chart })
         // Charts draw from the source cell's result in this browser: run it so the chart shows at once.
         void runQuery(wsId, cellKey(sql.id), sql.content, { cellId: sql.id })
+      } else if (cell.kind === 'cube') {
+        const cube = await api.addCell(wsId, notebookId, 'cube', undefined, cell.content)
+        // Like a chart's query: run it, so its result is there to read (and plot) at once.
+        void runCubeQuery(wsId, cellKey(cube.id), cube.content, { cellId: cube.id })
       } else {
         await api.addCell(wsId, notebookId, cell.kind, undefined, cell.content)
       }
@@ -263,7 +268,7 @@ function Proposal({ cell, canEdit, wsId, notebookId, onAdded }: {
   return (
     <div className="rounded-md border">
       <div className="flex items-center gap-2 border-b px-2 py-1.5 text-xs">
-        <span className="font-medium">{cell.title ?? (cell.kind === 'sql' ? 'Suggested query' : cell.kind === 'chart' ? 'Suggested chart' : 'Suggested note')}</span>
+        <span className="font-medium">{cell.title ?? (cell.kind === 'sql' ? 'Suggested query' : cell.kind === 'chart' ? 'Suggested chart' : cell.kind === 'cube' ? 'Suggested cube query' : 'Suggested note')}</span>
         <span className="text-muted-foreground">
           {cell.kind === 'chart' ? `${cell.chart.type} · x ${cell.chart.x} · y ${cell.chart.y.join(', ')}` : cell.kind}
         </span>
@@ -273,7 +278,36 @@ function Proposal({ cell, canEdit, wsId, notebookId, onAdded }: {
           </Button>
         )}
       </div>
-      <pre className="max-h-56 overflow-auto px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap">{cell.content}</pre>
+      {cell.kind === 'cube' ? <CubeProposal json={cell.content} /> : (
+        <pre className="max-h-56 overflow-auto px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap">{cell.content}</pre>
+      )}
+    </div>
+  )
+}
+
+/** A proposed cube query: what it shows and by what, then its filters; the JSON on request. */
+function CubeProposal({ json }: { json: string }) {
+  const q = parseCubeQuery(json)
+  const rows: [string, string[]][] = [
+    ['Measures', q.measures],
+    ['By', [...q.dimensions, ...q.timeDimensions.filter((t) => t.granularity).map((t) => `${t.dimension} (${t.granularity})`)]],
+    ['Filters', q.filters.map((f) => `${f.member} ${f.operator} ${f.values.join(', ')}`.trim())],
+    ['Segments', q.segments],
+    ['Dates', q.timeDimensions.filter((t) => t.dateRange?.length).map((t) => `${t.dimension}: ${t.dateRange!.join(' – ')}`)],
+  ]
+  return (
+    <div className="grid gap-1 px-2 py-1.5 text-xs">
+      <div className="text-muted-foreground">{describeCubeQuery(q)}</div>
+      {rows.filter(([, v]) => v.length).map(([k, v]) => (
+        <div key={k} className="flex gap-2">
+          <span className="w-16 shrink-0 text-muted-foreground">{k}</span>
+          <span className="min-w-0 font-mono text-[11px] break-words">{v.join(', ')}</span>
+        </div>
+      ))}
+      <details>
+        <summary className="cursor-pointer text-[11px] text-muted-foreground">JSON</summary>
+        <pre className="max-h-40 overflow-auto font-mono text-[11px] whitespace-pre-wrap">{json}</pre>
+      </details>
     </div>
   )
 }

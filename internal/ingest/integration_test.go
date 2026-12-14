@@ -82,7 +82,7 @@ func setup(t *testing.T) env {
 	// Tests serve sources from loopback.
 	importer := remote.NewImporter(engine, box, cfg, nil)
 	imports := NewService(engine, workspace.NewTableLocks(), db.Tx(), store.NewImportDraftRepo(db), sources,
-		analysis.NewCatalog(engine, sources, analyses), staging, importer,
+		analysis.NewCatalog(engine, sources, analyses, store.NewCubeRepo(db)), staging, importer,
 		remote.NewConnections(importer, box, connections, sources), cfg, log)
 	access := entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleOwner}
 	return env{ctx: ctx, engine: engine, access: access, imports: imports, sources: sources, conns: connections, staging: staging, cfg: cfg}

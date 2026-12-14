@@ -37,9 +37,10 @@ type ToolUse struct {
 	Summary null.String    `json:"summary,omitzero"`
 }
 
-// Proposal is a cell the assistant suggests. Kind chart is a query plus a chart of its result.
+// Proposal is a cell the assistant suggests. Kind chart is a query plus a chart of its result; kind
+// cube is a cube query, as JSON.
 type Proposal struct {
-	// sql | markdown | chart
+	// sql | markdown | chart | cube
 	Kind    string      `json:"kind"`
 	Content string      `json:"content"`
 	Title   null.String `json:"title,omitzero"`

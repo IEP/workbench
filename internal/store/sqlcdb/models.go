@@ -38,6 +38,7 @@ type Analysis struct {
 	RefreshAttemptAt    null.Time
 	RefreshError        null.String
 	RefreshScheduledBy  null.Int
+	CubeID              null.Int
 }
 
 type ApiToken struct {
@@ -101,6 +102,18 @@ type Connection struct {
 	Secret      string
 	CreatedBy   null.Int
 	CreatedAt   time.Time
+}
+
+type Cube struct {
+	ID          int64
+	WorkspaceID int64
+	Name        string
+	Yaml        string
+	DependsOn   string
+	BuildError  null.String
+	CreatedBy   null.Int
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type DataSource struct {
