@@ -13,7 +13,10 @@ export function Chart({ option, height = 320 }: { option: echarts.EChartsOption;
   useLayoutEffect(() => {
     if (!ref.current) return
     chart.current = echarts.init(ref.current, undefined, { renderer: printing ? 'svg' : 'canvas' })
-    const ro = new ResizeObserver(() => chart.current?.resize())
+    const ro = new ResizeObserver(() => {
+      chart.current?.resize()
+      if (chart.current) fitCategoryLabels(chart.current)
+    })
     ro.observe(ref.current)
     return () => {
       ro.disconnect()
@@ -24,10 +27,25 @@ export function Chart({ option, height = 320 }: { option: echarts.EChartsOption;
 
   // On printing, the redraw lands before the browser lays out the printed page; see forPrint.
   useLayoutEffect(() => {
-    chart.current?.setOption(printing ? forPrint(option) : option, { notMerge: true })
+    if (!chart.current) return
+    chart.current.setOption(printing ? forPrint(option) : option, { notMerge: true })
+    fitCategoryLabels(chart.current)
   }, [option, printing])
 
   return <div ref={ref} style={{ height }} className="echart w-full" />
+}
+
+/**
+ * A category x axis that shows every label (interval 0) wraps each one to its slot's width, so long names
+ * break onto more lines instead of running into their neighbours. The slot is the chart's width over the
+ * category count, less the room the y axis takes and a gap.
+ */
+function fitCategoryLabels(chart: echarts.ECharts) {
+  const opt = chart.getOption() as { xAxis?: { type?: string; data?: unknown[]; axisLabel?: { interval?: unknown } }[] }
+  const x = opt.xAxis?.[0]
+  if (x?.type !== 'category' || x.axisLabel?.interval !== 0 || !x.data?.length) return
+  const width = Math.max(24, Math.floor((chart.getWidth() - 64) / x.data.length) - 8)
+  chart.setOption({ xAxis: { axisLabel: { width, overflow: 'break' } } })
 }
 
 /**
