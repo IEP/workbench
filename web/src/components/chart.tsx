@@ -11,10 +11,16 @@ export function Chart({ option, height = 320 }: { option: echarts.EChartsOption;
 
   // Layout effects both, init first: layout effects all run before plain ones, so a plain init would come
   // after the first setOption below and the chart would start empty. Printed, a chart is SVG: vector shapes
-  // in sRGB, where a canvas would go into the PDF as a bitmap that viewers recolor and clip.
+  // in sRGB, where a canvas would go into the PDF as a bitmap that viewers recolor and clip. It is drawn at the
+  // paper's width (or narrower, as on screen), not the window's, so its text prints at its size; a width given
+  // to init holds through resizes.
   useLayoutEffect(() => {
     if (!ref.current) return
-    chart.current = echarts.init(ref.current, undefined, { renderer: printing ? 'svg' : 'canvas' })
+    const el = ref.current
+    chart.current = echarts.init(el, undefined, printing
+      ? { renderer: 'svg', width: Math.min(el.clientWidth || PRINT_WIDTH, PRINT_WIDTH) }
+      : { renderer: 'canvas' })
+    if (printing) chart.current.on('rendered', () => scalable(el))
     const ro = new ResizeObserver(() => {
       chart.current?.resize()
       if (chart.current) fitCategoryLabels(chart.current, built.current)
@@ -36,6 +42,19 @@ export function Chart({ option, height = 320 }: { option: echarts.EChartsOption;
   }, [option, printing])
 
   return <div ref={ref} style={{ height }} className="echart w-full" />
+}
+
+/**
+ * ECharts draws its SVG at a fixed width and height with no viewBox, so where the paper's width differs from
+ * the drawing's (Letter, a scale setting) the print CSS that sizes it to the page cropped the drawing (the x
+ * axis, the rightmost bars) instead of scaling it. A viewBox of the drawn size makes it scale; set after
+ * every render, as a resize changes it.
+ */
+function scalable(el: HTMLElement) {
+  const svg = el.querySelector('svg')
+  const w = svg?.getAttribute('width')
+  const h = svg?.getAttribute('height')
+  if (svg && w && h) svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
 }
 
 /**
@@ -77,11 +96,13 @@ function widestWord(labels: string[], fontSize: number): number {
 }
 
 /**
- * Paper shrinks a chart to about three quarters of its screen width, and its thin right padding with it, while
- * the left keeps the room the axis labels take: printed, the plot gets more room on the right. No animation:
- * the printed copy would catch it half-drawn.
+ * A report chart's width on A4 (the narrower of A4 and Letter), in CSS px: the 182mm between the page's 14mm
+ * margins (688px), less the report's print padding (8), the card's border (2) and its content's padding (24).
+ * On Letter the drawing scales up by 3%, through its viewBox; see scalable.
  */
+const PRINT_WIDTH = 654
+
+/** No animation: the printed copy would catch it half-drawn. */
 function forPrint(option: echarts.EChartsOption): echarts.EChartsOption {
-  const grid = option.grid && !Array.isArray(option.grid) ? { grid: { ...option.grid, right: 40 } } : {}
-  return { ...option, ...grid, animation: false }
+  return { ...option, animation: false }
 }
