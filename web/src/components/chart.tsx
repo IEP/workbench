@@ -37,9 +37,15 @@ export function Chart({ option, height = 320 }: { option: echarts.EChartsOption;
   useLayoutEffect(() => {
     if (!chart.current) return
     built.current = option
-    chart.current.setOption(printing ? forPrint(option) : option, { notMerge: true })
+    if (printing) {
+      const { option: printed, extra } = forPrint(option, chart.current.getWidth())
+      chart.current.resize({ height: height + extra })
+      chart.current.setOption(printed, { notMerge: true })
+    } else {
+      chart.current.setOption(option, { notMerge: true })
+    }
     fitCategoryLabels(chart.current, option)
-  }, [option, printing])
+  }, [option, printing, height])
 
   return <div ref={ref} style={{ height }} className="echart w-full" />
 }
@@ -102,7 +108,54 @@ function widestWord(labels: string[], fontSize: number): number {
  */
 const PRINT_WIDTH = 654
 
-/** No animation: the printed copy would catch it half-drawn. */
-function forPrint(option: echarts.EChartsOption): echarts.EChartsOption {
-  return { ...option, animation: false }
+/** A legend row's height (an item's 14px) plus the gap between rows, as ECharts lays them out. */
+const LEGEND_ROW = 24
+
+/**
+ * A printed chart has no animation (the printed copy would catch it half-drawn) and no paged legend: its page
+ * arrows do nothing on paper and the series past the first page went unnamed. The legend wraps instead, and the
+ * chart grows by the rows it adds (`extra`), so the plot keeps its size: the plot starts below a top legend, and
+ * a pie sits above a bottom one.
+ */
+function forPrint(option: echarts.EChartsOption, width: number): { option: echarts.EChartsOption; extra: number } {
+  const printed: echarts.EChartsOption = { ...option, animation: false }
+  const legend = option.legend as { type?: string; top?: unknown; textStyle?: { fontSize?: number } } | undefined
+  if (!legend || Array.isArray(legend) || legend.type !== 'scroll') return { option: printed, extra: 0 }
+  printed.legend = { ...legend, type: 'plain' }
+  const series = (Array.isArray(option.series) ? option.series : option.series ? [option.series] : []) as {
+    type?: string
+    name?: string
+    data?: { name?: string }[]
+  }[]
+  const names = series.flatMap((s) => (s.type === 'pie' ? (s.data ?? []).map((d) => String(d.name ?? '')) : [String(s.name ?? '')]))
+  const extra = (legendRows(names, width - 10, legend.textStyle?.fontSize ?? 12) - 1) * LEGEND_ROW
+  if (!extra) return { option: printed, extra }
+  if (legend.top !== undefined) {
+    const grid = option.grid as { top?: number } | undefined
+    if (grid && !Array.isArray(grid)) printed.grid = { ...grid, top: (grid.top ?? 0) + extra }
+  } else {
+    printed.series = series.map((s) => (s.type === 'pie' ? { ...s, bottom: extra } : s)) as echarts.SeriesOption[]
+  }
+  return { option: printed, extra }
+}
+
+/**
+ * How many rows a plain horizontal legend wraps to within `width`: each item is its 25px icon, a 5px gap and its
+ * text, 10px apart, and ECharts starts a new row when the next item would pass the edge.
+ */
+function legendRows(names: string[], width: number, fontSize: number): number {
+  measurer ??= document.createElement('canvas').getContext('2d')
+  if (!measurer || !names.length) return 1
+  measurer.font = `${fontSize}px sans-serif`
+  let rows = 1
+  let x = 0
+  for (const name of names) {
+    const w = 25 + 5 + Math.ceil(measurer.measureText(name).width) + 2
+    if (x > 0 && x + w > width) {
+      rows++
+      x = 0
+    }
+    x += w + 10
+  }
+  return rows
 }
