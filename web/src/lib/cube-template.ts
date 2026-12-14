@@ -1,82 +1,167 @@
-import type { TableInfo } from './api'
+import type { Cube, TableInfo } from './api'
 import { isNumericType, isTemporalType } from './query-runner'
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/
 
-/** A member name for a column: lower case, letters, digits and underscores. */
-const memberName = (column: string) => column.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, '_$1') || 'column'
+/** A member (or cube) name for a column or table: lower case, letters, digits and underscores. */
+export const memberName = (s: string) =>
+  s.toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').replace(/^(\d)/, '_$1') || 'column'
 
 /** A YAML scalar: bare when it's a plain identifier, otherwise double-quoted (JSON strings are YAML). */
 const scalar = (s: string) => (IDENT.test(s) ? s : JSON.stringify(s))
 
-function dimensionType(t: string) {
-  if (isTemporalType(t)) return 'time'
-  if (isNumericType(t)) return 'number'
-  if (/^BOOL/i.test(t.trim())) return 'boolean'
+/** A column as SQL: bare when it's a plain identifier (it then means {CUBE}.column), else quoted. */
+const columnSql = (c: string) => (IDENT.test(c) ? c : `{CUBE}."${c.replace(/"/g, '""')}"`)
+
+export type DimensionType = 'string' | 'number' | 'time' | 'boolean'
+export type ColumnMeasure = 'none' | 'sum' | 'avg' | 'min' | 'max' | 'count_distinct'
+
+export function dimensionType(duckType: string): DimensionType {
+  if (isTemporalType(duckType)) return 'time'
+  if (isNumericType(duckType)) return 'number'
+  if (/^BOOL/i.test(duckType.trim())) return 'boolean'
   return 'string'
 }
 
-/**
- * A starting point for a new cube: over the first workspace table that isn't a cube's own rollup, with a
- * dimension per column and a count, and the rest (joins, sums, segments, pre-aggregations) as comments.
- */
-export function starterCubeYaml(tables: TableInfo[]): string {
-  const table = tables.find((t) => !t.name.includes('__') && t.columns.length) ?? null
-  const name = table ? memberName(table.name) : 'orders'
-  const title = name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
-  const columns = table?.columns.slice(0, 30) ?? [
-    { name: 'id', type: 'BIGINT' },
-    { name: 'status', type: 'VARCHAR' },
-    { name: 'amount', type: 'DOUBLE' },
-    { name: 'created_at', type: 'TIMESTAMP' },
-  ]
-  const used = new Set<string>()
-  const dims = columns.map((c) => {
-    let n = memberName(c.name)
-    while (used.has(n)) n += '_'
-    used.add(n)
-    // A column that isn't a plain identifier is quoted in the SQL.
-    const sql = IDENT.test(c.name) ? c.name : `"${c.name.replace(/"/g, '""')}"`
-    const pk = n === 'id' ? ', primary_key: true' : ''
-    return { n, sql, type: dimensionType(c.type), pk }
+/** What to make of one column of the source table. */
+export type ColumnSpec = {
+  column: string
+  duckType: string
+  member: string
+  dimension: boolean
+  type: DimensionType
+  primaryKey: boolean
+  measure: ColumnMeasure
+}
+
+/** A join to an existing cube, guessed from a *_id column. */
+export type JoinSpec = { cube: string; column: string; key: string; selected: boolean }
+
+export type CubeSpec = {
+  name: string
+  title: string
+  table: string
+  columns: ColumnSpec[]
+  joins: JoinSpec[]
+  /** Add a daily pre-aggregation of the measures over this time dimension (member name), if set. */
+  rollupBy: string | null
+}
+
+const isKey = (c: string) => /(^id$|_id$|^id_)/i.test(c)
+
+/** Tables a cube can be built on: not a cube's own rollup, not a parameterized analysis, with columns. */
+export const cubeSourceTables = (tables: TableInfo[]) => tables.filter((t) => !t.cube && t.engine !== 'Macro' && t.columns.length > 0)
+
+/** A unique cube name for table (not taken by a cube, and not "new", the editor's own address). */
+export function cubeNameFor(table: string, taken: string[]) {
+  const base = memberName(table) === 'new' ? 'new_cube' : memberName(table)
+  let name = base
+  for (let i = 2; taken.includes(name); i++) name = `${base}_${i}`
+  return name
+}
+
+/** A first guess for a table: every column a dimension (id-like ones as keys), sums of numeric measures, joins from *_id columns. */
+export function defaultSpec(table: TableInfo, cubes: Cube[]): CubeSpec {
+  const name = cubeNameFor(table.name, cubes.map((c) => c.name))
+  const used = new Set<string>(['count'])
+  const columns = table.columns.map((c): ColumnSpec => {
+    let member = memberName(c.name)
+    while (used.has(member)) member += '_'
+    used.add(member)
+    const type = dimensionType(c.type)
+    const key = isKey(c.name)
+    return {
+      column: c.name, duckType: c.type, member, dimension: true, type, primaryKey: member === 'id',
+      measure: type === 'number' && !key ? 'sum' : 'none',
+    }
   })
-  const numeric = dims.filter((d) => d.type === 'number' && !d.pk).slice(0, 2)
-  const time = dims.find((d) => d.type === 'time')
+  const joins: JoinSpec[] = []
+  for (const c of table.columns) {
+    const m = /^(.*)_id$/i.exec(c.name)
+    if (!m) continue
+    const base = memberName(m[1])
+    const candidates = [base, `${base}s`, `${base}es`, base.replace(/y$/, 'ies')]
+    const target = cubes.find((cb) => candidates.includes(cb.name) && cb.name !== name)
+    if (!target) continue
+    const pk = target.dimensions.find((d) => d.primaryKey) ?? target.dimensions.find((d) => d.name.endsWith('.id'))
+    if (!pk) continue
+    joins.push({ cube: target.name, column: c.name, key: pk.name.slice(target.name.length + 1), selected: true })
+  }
+  return {
+    name, title: name.replace(/_/g, ' ').replace(/^./, (x) => x.toUpperCase()), table: table.name, columns, joins,
+    rollupBy: null,
+  }
+}
+
+const measureName = (m: ColumnMeasure, member: string) =>
+  m === 'sum' ? `total_${member}` : m === 'avg' ? `avg_${member}` : m === 'count_distinct' ? `unique_${member}` : `${m}_${member}`
+
+/** The YAML for a spec. */
+export function cubeYamlFromSpec(spec: CubeSpec): string {
+  const dims = spec.columns.filter((c) => c.dimension)
+  const measures = spec.columns.filter((c) => c.measure !== 'none')
+  const joins = spec.joins.filter((j) => j.selected)
+  const lines = [
+    `name: ${spec.name}`,
+    `title: ${scalar(spec.title || spec.name)}`,
+    `sql_table: ${scalar(spec.table)}`,
+  ]
+  if (joins.length) {
+    lines.push('', '# Cubes this one points to: their dimensions can break down this cube\'s measures.', 'joins:')
+    for (const j of joins) {
+      lines.push(`  - { name: ${j.cube}, relationship: many_to_one, sql: ${JSON.stringify(`{CUBE}.${columnSql(j.column).replace(/^\{CUBE\}\./, '')} = {${j.cube}.${j.key}}`)} }`)
+    }
+  }
+  lines.push('', '# Types: string, number, time or boolean. A bare column belongs to this cube.', 'dimensions:')
+  if (!dims.length) lines.push('  []')
+  for (const d of dims) {
+    lines.push(`  - { name: ${d.member}, sql: ${scalar(columnSql(d.column))}, type: ${d.type}${d.primaryKey ? ', primary_key: true' : ''} }`)
+  }
+  lines.push('', '# Types: count, count_distinct, sum, avg, min, max, or number (a formula over other measures).', 'measures:')
+  lines.push('  - { name: count, type: count }')
+  const measureNames: string[] = ['count']
+  for (const m of measures) {
+    const n = measureName(m.measure, m.member)
+    measureNames.push(n)
+    lines.push(`  - { name: ${n}, sql: ${scalar(columnSql(m.column))}, type: ${m.measure} }`)
+  }
+  const rollupDim = spec.rollupBy ? dims.find((d) => d.member === spec.rollupBy && d.type === 'time') : undefined
+  if (rollupDim) {
+    const additive = measures.filter((m) => m.measure !== 'count_distinct').map((m) => measureName(m.measure, m.member))
+    lines.push(
+      '',
+      '# Rollup tables that answer matching queries without reading every row (built in the background).',
+      'pre_aggregations:',
+      '  - name: daily',
+      `    measures: [${['count', ...additive].join(', ')}]`,
+      '    dimensions: []',
+      `    time_dimension: ${rollupDim.member}`,
+      '    granularity: day',
+      '    refresh_every_minutes: 60',
+    )
+  }
+  lines.push('')
+  return lines.join('\n')
+}
+
+/** A cube over a SELECT, for data no single table holds. */
+export function sqlStarterYaml(name: string): string {
   return [
-    '# A cube describes a table once, for people who explore it without SQL: dimensions to group and',
-    `# filter by, measures to aggregate. Queries name members as cube.member (e.g. ${name}.count).`,
     `name: ${name}`,
-    `title: ${scalar(title)}`,
-    `description: ${table ? scalar(`One row per ${table.name} row.`) : 'One row per order.'}`,
-    `sql_table: ${scalar(table?.name ?? 'orders')}        # or: sql: SELECT … (exactly one of the two)`,
+    'sql: |',
+    '  SELECT o.*, c.country',
+    '  FROM orders o JOIN customers c ON c.id = o.customer_id',
     '',
-    '# joins:                      # cubes this one points to (it is on their many side)',
-    '#   - name: customers',
-    '#     relationship: many_to_one   # or one_to_one',
-    '#     sql: "{CUBE}.customer_id = {customers}.id"',
-    '',
-    '# Types: string, number, time or boolean. {CUBE} is this cube; a bare column is {CUBE}.column.',
     'dimensions:',
-    ...dims.map((d) => `  - { name: ${d.n}, sql: ${scalar(d.sql)}, type: ${d.type}${d.pk} }`),
+    '  - { name: country, sql: country, type: string }',
     '',
-    '# Types: count, count_distinct, sum, avg, min, max, or number (a formula over other measures: {count}).',
     'measures:',
     '  - { name: count, type: count }',
-    ...(numeric.length
-      ? numeric.map((d) => `  # - { name: total_${d.n}, sql: ${scalar(d.sql)}, type: sum }`)
-      : ['  # - { name: revenue, sql: amount, type: sum, format: currency }']),
-    '  # - { name: average, type: number, sql: "{total} / NULLIF({count}, 0)" }',
-    '',
-    '# segments:                   # named filters people can apply',
-    `#   - { name: recent, sql: "{CUBE}.${time && IDENT.test(time.sql) ? time.sql : 'created_at'} >= current_date - INTERVAL 30 DAY" }`,
-    '',
-    '# pre_aggregations:           # rollup tables that answer matching queries without reading every row',
-    '#   - name: daily',
-    '#     measures: [count]',
-    '#     dimensions: []',
-    `#     time_dimension: ${time?.n ?? 'created_at'}`,
-    '#     granularity: day          # hour, day, week, month, quarter or year',
-    '#     refresh_every_minutes: 60 # optional: 5 to 10080',
     '',
   ].join('\n')
+}
+
+/** The smallest valid cube, to write by hand. */
+export function blankYaml(name: string, table: string): string {
+  return [`name: ${name}`, `sql_table: ${scalar(table)}`, 'dimensions: []', 'measures:', '  - { name: count, type: count }', ''].join('\n')
 }

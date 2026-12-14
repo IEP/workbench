@@ -7,13 +7,12 @@ import { type Diagnostic, lintGutter, setDiagnostics } from '@codemirror/lint'
 import { type EditorView, keymap } from '@codemirror/view'
 import { Prec } from '@codemirror/state'
 import {
-  AlertCircleIcon, BoxIcon, CalendarIcon, CheckCircle2Icon, CompassIcon, FilterIcon, LinkIcon, RefreshCwIcon, SaveIcon, SigmaIcon, TagIcon,
+  AlertCircleIcon, ArrowLeftIcon, BoxIcon, CalendarIcon, CheckCircle2Icon, CompassIcon, FilterIcon, LinkIcon, RefreshCwIcon, SaveIcon, SigmaIcon, TagIcon,
   Trash2Icon, TriangleAlertIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type Cube, type CubeMember, type CubeProblem, type PreAggregation } from '@/lib/api'
-import { cubeQuery, invalidateCubes, tablesQuery } from '@/lib/queries'
-import { starterCubeYaml } from '@/lib/cube-template'
+import { cubeQuery, invalidateCubes } from '@/lib/queries'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -29,17 +28,18 @@ import { ago, cn } from '@/lib/utils'
  * A cube's YAML, checked as you type (problems show on their lines), with the members it defines and
  * its pre-aggregations' state. `cube` null: a new cube, saved under the name its YAML gives.
  */
-export function CubeEditor({ wsId, canEdit, cube }: { wsId: number; canEdit: boolean; cube: Cube | null }) {
+export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSource }: {
+  wsId: number
+  canEdit: boolean
+  cube: Cube | null
+  /** A new cube's YAML to start from (the source picker's). */
+  initialYaml?: string
+  /** A new cube: go back to picking its table. */
+  onChangeSource?: () => void
+}) {
   const qc = useQueryClient()
   const navigate = useNavigate()
-  const { data: tables = [], isSuccess: tablesLoaded } = useQuery({ ...tablesQuery(wsId), enabled: !cube })
-  const [yaml, setYaml] = useState(cube?.yaml ?? '')
-  // A new cube starts from a template over the workspace's first table, once the tables are known.
-  const [seeded, setSeeded] = useState(!!cube)
-  if (!seeded && tablesLoaded) {
-    setSeeded(true)
-    setYaml(starterCubeYaml(tables))
-  }
+  const [yaml, setYaml] = useState(cube?.yaml ?? initialYaml)
   const debounced = useDebounced(yaml, 500)
   const [view, setView] = useState<EditorView | null>(null)
   const dirty = cube ? yaml !== cube.yaml : !!yaml.trim()
@@ -123,6 +123,7 @@ export function CubeEditor({ wsId, canEdit, cube }: { wsId: number; canEdit: boo
             : <span className="flex items-center gap-1 text-xs text-run"><CheckCircle2Icon className="size-3.5" /> Valid</span>
         )}
         <div className="ml-auto flex items-center gap-1">
+          {!cube && onChangeSource && <Button size="sm" variant="ghost" onClick={onChangeSource}><ArrowLeftIcon /> Change table</Button>}
           {cube && (
             <Button size="sm" variant="ghost" asChild>
               <Link to="/w/$ws/explore" params={{ ws: String(wsId) }}><CompassIcon /> Explore</Link>
