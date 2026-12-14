@@ -13,6 +13,7 @@ import { Chart } from '@/components/chart'
 import { buildOption, displayName } from '@/lib/chart-options'
 import type { ChartConfig, ChartLabels, ChartType } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { useIsDark } from '@/lib/theme'
 import { isTemporalType } from '@/lib/query-runner'
 
 const TYPES: { type: ChartType; icon: typeof BarChart3Icon }[] = [
@@ -214,9 +215,10 @@ export function ResultChart({ effective, columns, types, rows, empty }: {
   rows: unknown[][]
   empty: React.ReactNode
 }) {
+  const dark = useIsDark()
   const option = useMemo(
-    () => (rows.length && effective.type !== 'kpi' ? buildOption(effective, columns, types, rows) : null),
-    [effective, columns, types, rows],
+    () => (rows.length && effective.type !== 'kpi' ? buildOption(effective, columns, types, rows, dark) : null),
+    [effective, columns, types, rows, dark],
   )
   if (effective.type === 'kpi' && rows.length && effective.y?.length) return <Kpi effective={effective} columns={columns} types={types} rows={rows} />
   return option ? (

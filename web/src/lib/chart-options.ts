@@ -21,14 +21,13 @@ const axisName = (name: string | undefined, axis: 'x' | 'y', color: string) =>
       : { name: name.trim(), nameTextStyle: { color, align: 'left' as const } }
     : {}
 
-export function buildOption(cfg: ChartConfig, columns: string[], types: string[], rows: unknown[][]): echarts.EChartsOption | null {
+export function buildOption(cfg: ChartConfig, columns: string[], types: string[], rows: unknown[][], dark: boolean): echarts.EChartsOption | null {
   const xi = cfg.x ? columns.indexOf(cfg.x) : -1
   const ys = (cfg.y ?? []).map((y) => columns.indexOf(y)).filter((i) => i >= 0)
   if (xi < 0 || ys.length === 0) return null
 
   const num = (v: unknown) => (v === null || v === undefined ? null : Number(v))
   const type = cfg.type ?? 'bar'
-  const dark = document.documentElement.classList.contains('dark')
   const axisColor = dark ? '#a8a29e' : '#78716c'
   const gridColor = dark ? '#3a3633' : '#ece9e4'
 

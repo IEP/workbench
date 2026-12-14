@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { useIsDark } from '@/lib/theme'
 import CodeMirror from '@uiw/react-codemirror'
 import { sql, PostgreSQL } from '@codemirror/lang-sql'
 import { keymap, EditorView } from '@codemirror/view'
@@ -38,6 +39,7 @@ export function SqlEditor({ value, onChange, onRun, tables, autoFocus, readOnly 
   autoFocus?: boolean
   readOnly?: boolean
 }) {
+  const dark = useIsDark()
   // onRun changes with every keystroke (it closes over the SQL); read it through a ref so the
   // extensions, and with them the whole editor state, aren't rebuilt on each change.
   const onRunRef = useRef(onRun)
@@ -72,7 +74,7 @@ export function SqlEditor({ value, onChange, onRun, tables, autoFocus, readOnly 
       autoFocus={autoFocus}
       readOnly={readOnly}
       indentWithTab={false}
-      theme={document.documentElement.classList.contains('dark') ? 'dark' : 'light'}
+      theme={dark ? 'dark' : 'light'}
       basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: false, highlightActiveLineGutter: false }}
       minHeight="64px"
       placeholder="SELECT … — ⌘↵ to run"

@@ -3,7 +3,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { NotebookPenIcon, RefreshCwIcon } from 'lucide-react'
+import { FileDownIcon, NotebookPenIcon, RefreshCwIcon } from 'lucide-react'
 import type { Cell, ChartConfig } from '@/lib/api'
 import { notebookQuery } from '@/lib/queries'
 import { cellKey, paramNames, useQueryResult } from '@/lib/query-runner'
@@ -57,24 +57,51 @@ function ReportPage() {
     }
   }, [sources, wsId, params])
 
+  // The browser names the PDF after the page's title.
+  const title = nb?.title
+  useEffect(() => {
+    if (!title) return
+    let before = document.title
+    const named = () => { before = document.title; document.title = title }
+    const restore = () => { document.title = before }
+    window.addEventListener('beforeprint', named)
+    window.addEventListener('afterprint', restore)
+    return () => {
+      window.removeEventListener('beforeprint', named)
+      window.removeEventListener('afterprint', restore)
+    }
+  }, [title])
+
   if (!nb) return null
   const shown = cells.filter((c) => c.kind === 'chart' || (c.kind === 'markdown' && c.content.trim()))
   const names = [...new Set(sources.filter((c) => c.kind === 'sql').flatMap((c) => paramNames(c.content)))]
 
+  // Printed, a hair of side padding: flush with the printable area, the cards' right border was cut off by the
+  // page's edge (which falls between pixels).
   return (
-    <div className="mx-auto max-w-5xl px-8 py-6">
+    <div className="mx-auto max-w-5xl px-8 py-6 print:max-w-none print:px-1 print:py-0">
       <div className="mb-4 flex items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{nb.title}</h1>
-        <Button size="sm" variant="outline" onClick={run} disabled={!sources.length}>
+        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight print:whitespace-normal">{nb.title}</h1>
+        <Button size="sm" variant="outline" className="print:hidden" onClick={run} disabled={!sources.length}>
           <RefreshCwIcon className="size-3.5" /> Run
         </Button>
-        <Button size="sm" variant="ghost" asChild>
+        <Button size="sm" variant="outline" className="print:hidden" onClick={() => window.print()} disabled={!shown.length}>
+          <FileDownIcon className="size-3.5" /> Export PDF
+        </Button>
+        <Button size="sm" variant="ghost" className="print:hidden" asChild>
           <Link to="/w/$ws/n/$notebook" params={{ ws: String(wsId), notebook: String(notebookId) }}>
             <NotebookPenIcon className="size-3.5" /> Notebook
           </Link>
         </Button>
       </div>
-      <ParamsBar wsId={wsId} notebookId={notebookId} names={names} values={params} canEdit={false} onChange={setValues} />
+      <div className="print:hidden">
+        <ParamsBar wsId={wsId} notebookId={notebookId} names={names} values={params} canEdit={false} onChange={setValues} />
+      </div>
+      {names.length > 0 && (
+        <p className="mb-4 hidden text-sm text-muted-foreground print:block">
+          {names.map((n) => `${n} = ${params[n] ?? ''}`).join(' · ')}
+        </p>
+      )}
       {shown.length === 0 && (
         <Empty className="border p-10 md:p-10">
           <EmptyHeader>
@@ -106,7 +133,7 @@ function ReportChart({ cell, cells }: { cell: Cell; cells: Cell[] }) {
   const result = useQueryResult(source ? cellKey(source.id) : undefined)
   const effective = useMemo(() => effectiveChart(cfg, result.columns, result.types), [cfg, result.columns, result.types])
   return (
-    <Card className={cn('gap-2 py-3 shadow-none', cfg.type === 'kpi' ? 'col-span-6 sm:col-span-2' : 'col-span-6')}>
+    <Card className={cn('gap-2 py-3 shadow-none print:break-inside-avoid', cfg.type === 'kpi' ? 'col-span-6 sm:col-span-2' : 'col-span-6')}>
       {cell.name && (
         <CardHeader className="px-3">
           <CardTitle className="text-sm font-medium">{cell.name}</CardTitle>

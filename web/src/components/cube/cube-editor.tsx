@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useIsDark } from '@/lib/theme'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import CodeMirror from '@uiw/react-codemirror'
@@ -41,6 +42,7 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
   /** A new cube: go back to picking its table. */
   onChangeSource?: () => void
 }) {
+  const dark = useIsDark()
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [yaml, setYaml] = useState(cube?.yaml ?? initialYaml)
@@ -206,7 +208,7 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
             extensions={extensions}
             readOnly={!canEdit}
             onCreateEditor={(v) => setView(v)}
-            theme={document.documentElement.classList.contains('dark') ? 'dark' : 'light'}
+            theme={dark ? 'dark' : 'light'}
             basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: false, highlightActiveLineGutter: false }}
             minHeight="100%"
             className="h-full text-[13px]"
