@@ -268,3 +268,10 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
   are gone.
 - **Browser request guard.** In every mode a state-changing request with a foreign `Origin` is refused (CSRF); in
   single-user mode only loopback `Host` names (plus `single.allowed_hosts`) are answered, which defeats DNS rebinding.
+
+## License
+
+[MIT](LICENSE). Builds embed third-party code under its own licenses: DuckDB and its httpfs, postgres_scanner and
+mysql_scanner extensions (MIT), which bundle curl, OpenSSL (Apache-2.0), libpq (PostgreSQL License) and MariaDB
+Connector/C (LGPL-2.1, inside mysql_scanner, which `duckdb.extension_dir` can replace); the web UI bundles the Geist
+fonts (OFL-1.1). Publish those licenses alongside any binary or image you distribute.
