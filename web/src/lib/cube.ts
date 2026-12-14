@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import {
-  api, isCubeOperator, isGranularity, type Cell, type CompiledCubeQuery, type Cube, type CubeMember, type CubeOperator, type CubeQuery,
+  api, isCubeOperator, isGranularity, type Cell, type CompiledCubeQuery, type Cube, type CubeMember, type CubeOperator, type CubeFilter, type CubeQuery,
   type Granularity,
 } from './api'
 import { cellKey, failQuery, runQuery } from './query-runner'
@@ -114,6 +114,55 @@ export function memberIndex(cubes: Cube[]): Map<string, MemberInfo> {
   return m
 }
 
+/** What a time dimension groups by when it is first picked. */
+export const DEFAULT_GRANULARITY: Granularity = 'month'
+/** A member's name without its cube. */
+export const shortName = (name: string) => name.slice(name.indexOf('.') + 1)
+
+/** A member's display name: its title, else its name without the cube. */
+export function memberLabel(index: Map<string, MemberInfo>, name: string) {
+  const m = index.get(name)
+  if (m) return m.title || shortName(name)
+  // An output key of a time dimension: cube.member.granularity.
+  const dot = name.lastIndexOf('.')
+  const base = index.get(name.slice(0, dot))
+  return base ? `${base.title || shortName(base.name)} (${name.slice(dot + 1)})` : name
+}
+
+/** Whether a member shows in the result (a time dimension: grouped by a granularity). */
+export function isSelected(q: CubeQuery, m: MemberInfo) {
+  if (m.kind === 'measure') return q.measures.includes(m.name)
+  if (m.kind === 'segment') return q.segments.includes(m.name)
+  if (m.type === 'time') return q.timeDimensions.some((t) => t.dimension === m.name && t.granularity)
+  return q.dimensions.includes(m.name)
+}
+
+/** Adds or removes a name, keeping the list's order. */
+export const toggleIn = (list: string[], name: string, on: boolean) => (on ? (list.includes(name) ? list : [...list, name]) : list.filter((x) => x !== name))
+
+/** Adds a member to the query, or removes it (and any sort on it). */
+export function setSelected(q: CubeQuery, m: MemberInfo, on: boolean): CubeQuery {
+  if (m.kind === 'measure') return pruneOrder({ ...q, measures: toggleIn(q.measures, m.name, on) })
+  if (m.kind === 'segment') return { ...q, segments: toggleIn(q.segments, m.name, on) }
+  if (m.type !== 'time') return pruneOrder({ ...q, dimensions: toggleIn(q.dimensions, m.name, on) })
+  const existing = q.timeDimensions.find((t) => t.dimension === m.name)
+  let timeDimensions = q.timeDimensions
+  if (on && !existing) timeDimensions = [...timeDimensions, { dimension: m.name, granularity: DEFAULT_GRANULARITY }]
+  else if (on && existing) timeDimensions = timeDimensions.map((t) => (t === existing ? { ...t, granularity: t.granularity ?? DEFAULT_GRANULARITY } : t))
+  // Unticked: a date range alone still limits the rows, so it stays.
+  else if (existing?.dateRange?.some(Boolean)) timeDimensions = timeDimensions.map((t) => (t === existing ? { ...t, granularity: undefined } : t))
+  else timeDimensions = timeDimensions.filter((t) => t.dimension !== m.name)
+  return pruneOrder({ ...q, timeDimensions })
+}
+
+/** Changes a time dimension's granularity; a sort on it follows. */
+export function setGranularity(q: CubeQuery, dimension: string, granularity: Granularity | undefined): CubeQuery {
+  const old = q.timeDimensions.find((t) => t.dimension === dimension)?.granularity
+  const timeDimensions = q.timeDimensions.map((t) => (t.dimension === dimension ? { ...t, granularity } : t))
+  const order = granularity && old ? q.order.map((o) => (o.member === `${dimension}.${old}` ? { ...o, member: `${dimension}.${granularity}` } : o)) : q.order
+  return pruneOrder({ ...q, timeDimensions, order })
+}
+
 const DATE_OPS: CubeOperator[] = ['in_date_range', 'before_date', 'after_date', 'equals', 'not_equals', 'set', 'not_set']
 const STRING_OPS: CubeOperator[] = ['equals', 'not_equals', 'contains', 'not_contains', 'starts_with', 'set', 'not_set']
 const NUMBER_OPS: CubeOperator[] = ['equals', 'not_equals', 'gt', 'gte', 'lt', 'lte', 'set', 'not_set']
@@ -163,6 +212,13 @@ export function valueArity(op: CubeOperator): 0 | 1 | 2 | 'many' {
     default:
       return 'many'
   }
+}
+
+/** A filter as text: "Status is paid, refunded". */
+export function filterText(index: Map<string, MemberInfo>, f: CubeFilter) {
+  const n = valueArity(f.operator)
+  const values = n === 0 ? '' : n === 2 ? ` ${f.values[0] ?? '…'} and ${f.values[1] ?? '…'}` : ` ${f.values.join(', ') || '…'}`
+  return `${memberLabel(index, f.member)} ${OPERATOR_LABELS[f.operator]}${values}`
 }
 
 // ---- compile, then run ------------------------------------------------------
@@ -234,4 +290,40 @@ export function isRunnable(cell: Cell) {
 export function runCell(wsId: number, cell: Cell, params: Record<string, string>) {
   if (cell.kind === 'cube') return runCubeQuery(wsId, cellKey(cell.id), cell.content, { cellId: cell.id })
   return runQuery(wsId, cellKey(cell.id), cell.content, { cellId: cell.id, params })
+}
+
+// ---- builder mode -----------------------------------------------------------
+
+/** How cube queries are built: drag-and-drop shelves (the default) or the checkbox list. Kept in this browser. */
+export type BuilderMode = 'shelves' | 'list'
+const MODE_KEY = 'wb.cube.builder'
+const modeListeners = new Set<() => void>()
+let chosen: BuilderMode | null = null
+function readMode(): BuilderMode {
+  if (chosen) return chosen
+  try {
+    return localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'shelves'
+  } catch {
+    return 'shelves'
+  }
+}
+
+export function useBuilderMode(): [BuilderMode, (m: BuilderMode) => void] {
+  const mode = useSyncExternalStore(
+    (cb) => {
+      modeListeners.add(cb)
+      return () => modeListeners.delete(cb)
+    },
+    readMode,
+  )
+  const set = (m: BuilderMode) => {
+    chosen = m
+    try {
+      localStorage.setItem(MODE_KEY, m)
+    } catch {
+      // storage disabled: the choice lasts until reload
+    }
+    modeListeners.forEach((l) => l())
+  }
+  return [mode, set]
 }

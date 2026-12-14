@@ -8,10 +8,11 @@ import { toast } from 'sonner'
 import { api, type ChartConfig, type Cube } from '@/lib/api'
 import { cubesQuery, notebooksQuery } from '@/lib/queries'
 import { cancelQuery, getResult, useQueryResult } from '@/lib/query-runner'
-import { EMPTY_QUERY, cubeQueryJson, isEmptyQuery, parseCubeQuery, runCubeQuery, useCompiled } from '@/lib/cube'
+import { EMPTY_QUERY, cubeQueryJson, isEmptyQuery, parseCubeQuery, runCubeQuery, useBuilderMode, useCompiled } from '@/lib/cube'
 import { openInConsole } from '@/lib/console-store'
 import { useEffectiveChart } from '@/lib/use-effective-chart'
 import { MemberPicker, QueryControls } from '@/components/cube/query-builder'
+import { BuilderModeToggle, MemberPalette, QueryShelves } from '@/components/cube/query-shelves'
 import { PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
 import { ResultGrid } from '@/components/result-grid'
 import { QueryStatus } from '@/components/query-status'
@@ -97,6 +98,8 @@ function Explorer({ wsId, canEdit, cubes }: { wsId: number; canEdit: boolean; cu
   // A link (or coming back) runs the query on open unless its result already shows; afterwards on request.
   const [autoRun] = useState(() => !empty && (getResult(key).status === 'idle' || shownJson !== json))
   const [showSql, setShowSql] = useState(false)
+  // Drag-and-drop shelves by default; the checkbox list stays a click away.
+  const [mode, setMode] = useBuilderMode()
   const [view, setView] = useState<'table' | 'chart'>('table')
   const [chart, setChart] = useState<ChartConfig>({})
   const effective = useEffectiveChart(chart, result.columns, result.types)
@@ -132,15 +135,20 @@ function Explorer({ wsId, canEdit, cubes }: { wsId: number; canEdit: boolean; cu
   return (
     <div className="flex h-full min-h-0">
       <aside className="flex w-72 shrink-0 flex-col border-r">
-        <div className="flex h-10 items-center justify-between border-b px-3 text-xs font-medium text-muted-foreground">
+        <div className="flex h-10 items-center gap-2 border-b px-3 text-xs font-medium text-muted-foreground">
           Members
-          <Link to="/w/$ws/cubes" params={{ ws: String(wsId) }} className="font-normal hover:text-foreground">Models</Link>
+          <BuilderModeToggle mode={mode} onChange={setMode} />
+          <Link to="/w/$ws/cubes" params={{ ws: String(wsId) }} className="ml-auto font-normal hover:text-foreground">Models</Link>
         </div>
-        <MemberPicker cubes={cubes} value={query} onChange={setQuery} className="min-h-0 flex-1" />
+        {mode === 'shelves'
+          ? <MemberPalette cubes={cubes} value={query} onChange={setQuery} className="min-h-0 flex-1" />
+          : <MemberPicker cubes={cubes} value={query} onChange={setQuery} className="min-h-0 flex-1" />}
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="border-b px-4 py-3">
-          <QueryControls cubes={cubes} value={query} onChange={setQuery} />
+          {mode === 'shelves'
+            ? <QueryShelves cubes={cubes} value={query} onChange={setQuery} />
+            : <QueryControls cubes={cubes} value={query} onChange={setQuery} />}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {running ? (
               <Button size="sm" variant="outline" onClick={() => void cancelQuery(wsId, key)}><SquareIcon className="size-3" /> Stop</Button>
@@ -226,7 +234,7 @@ function Explorer({ wsId, canEdit, cubes }: { wsId: number; canEdit: boolean; cu
             </>
           ) : (
             <div className="grid h-40 place-items-center text-sm text-muted-foreground">
-              {running ? 'Running…' : empty ? 'Pick a measure or a dimension on the left, then run.' : 'Press Run to see the result.'}
+              {running ? 'Running…' : empty ? (mode === 'shelves' ? 'Drag a measure or a dimension onto the shelves (or press Enter on one), then run.' : 'Pick a measure or a dimension on the left, then run.') : 'Press Run to see the result.'}
             </div>
           )}
         </div>

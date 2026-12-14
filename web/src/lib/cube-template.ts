@@ -11,7 +11,7 @@ export const memberName = (s: string) =>
 const scalar = (s: string) => (IDENT.test(s) ? s : JSON.stringify(s))
 
 /** A column as SQL: bare when it's a plain identifier (it then means {CUBE}.column), else quoted. */
-const columnSql = (c: string) => (IDENT.test(c) ? c : `{CUBE}."${c.replace(/"/g, '""')}"`)
+export const columnSql = (c: string) => (IDENT.test(c) ? c : `{CUBE}."${c.replace(/"/g, '""')}"`)
 
 export type DimensionType = 'string' | 'number' | 'time' | 'boolean'
 export type ColumnMeasure = 'none' | 'sum' | 'avg' | 'min' | 'max' | 'count_distinct'
@@ -164,4 +164,39 @@ export function sqlStarterYaml(name: string): string {
 /** The smallest valid cube, to write by hand. */
 export function blankYaml(name: string, table: string): string {
   return [`name: ${name}`, `sql_table: ${scalar(table)}`, 'dimensions: []', 'measures:', '  - { name: count, type: count }', ''].join('\n')
+}
+
+// ---- the visual builder's guesses -------------------------------------------------------------------
+
+/** The column a member's sql reads, when it's just a column of this cube (`col`, `{CUBE}.col`, `{CUBE}."col"`). */
+export function columnOf(sql: unknown): string | null {
+  if (typeof sql !== 'string') return null
+  const s = sql.trim().replace(/^\{CUBE\}\./, '')
+  if (IDENT.test(s)) return s
+  const quoted = /^"((?:[^"]|"")+)"$/.exec(s)
+  return quoted ? quoted[1].replace(/""/g, '"') : null
+}
+
+/** A dimension for a column: named after it, typed from its DuckDB type. */
+export const dimensionFromColumn = (c: { name: string; type: string }) => ({ name: memberName(c.name), sql: columnSql(c.name), type: dimensionType(c.type) })
+
+/** A measure for a column: the sum of a number, else the count of its distinct values. */
+export function measureFromColumn(c: { name: string; type: string }) {
+  // Numbers add up, except keys (id, customer_id…): summing ids means nothing; counting distinct ones does.
+  const sum = dimensionType(c.type) === 'number' && !isKey(c.name)
+  return { name: `${sum ? 'total' : 'unique'}_${memberName(c.name)}`, sql: columnSql(c.name), type: sum ? 'sum' : 'count_distinct' }
+}
+
+/** A join to another cube: this cube's <singular>_id column (when there is one) to that cube's primary key (or id). */
+export function joinTo(target: Cube, columns: { name: string }[] | null) {
+  const n = target.name.toLowerCase()
+  const singulars = [...new Set([n.replace(/ies$/, 'y'), n.replace(/es$/, ''), n.replace(/s$/, ''), n])]
+  const found = columns?.find((c) => singulars.some((s) => c.name.toLowerCase() === `${s}_id`))
+  const column = found?.name ?? `${singulars.find((s) => s !== n) ?? n}_id`
+  const pk = target.dimensions.find((d) => d.primaryKey)?.name.slice(target.name.length + 1) ?? 'id'
+  return {
+    name: target.name,
+    relationship: 'many_to_one' as const,
+    sql: `{CUBE}.${columnSql(column).replace(/^\{CUBE\}\./, '')} = {${target.name}.${pk}}`,
+  }
 }

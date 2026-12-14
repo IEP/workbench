@@ -4,7 +4,8 @@ import {
 } from 'lucide-react'
 import type { Cube, CubeFilter, CubeOperator, CubeQuery, Granularity } from '@/lib/api'
 import {
-  GRANULARITIES, OPERATOR_LABELS, type MemberInfo, memberIndex, operatorsFor, outputKeys, pruneOrder, valueArity,
+  DEFAULT_GRANULARITY, GRANULARITIES, OPERATOR_LABELS, type MemberInfo, filterText, isSelected, memberIndex, memberLabel, operatorsFor,
+  outputKeys, pruneOrder, setGranularity, setSelected, shortName as short, toggleIn as toggle, valueArity,
 } from '@/lib/cube'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,49 +25,6 @@ import { cn } from '@/lib/utils'
 type Props = { cubes: Cube[]; value: CubeQuery; onChange: (q: CubeQuery) => void; disabled?: boolean }
 
 const NO_GRANULARITY = 'none'
-const DEFAULT_GRANULARITY: Granularity = 'month'
-const short = (name: string) => name.slice(name.indexOf('.') + 1)
-
-/** A member's display name: its title, else its name without the cube. */
-function memberLabel(index: Map<string, MemberInfo>, name: string) {
-  const m = index.get(name)
-  if (m) return m.title || short(name)
-  // An output key of a time dimension: cube.member.granularity.
-  const dot = name.lastIndexOf('.')
-  const base = index.get(name.slice(0, dot))
-  return base ? `${base.title || short(base.name)} (${name.slice(dot + 1)})` : name
-}
-
-function isSelected(q: CubeQuery, m: MemberInfo) {
-  if (m.kind === 'measure') return q.measures.includes(m.name)
-  if (m.kind === 'segment') return q.segments.includes(m.name)
-  if (m.type === 'time') return q.timeDimensions.some((t) => t.dimension === m.name && t.granularity)
-  return q.dimensions.includes(m.name)
-}
-
-const toggle = (list: string[], name: string, on: boolean) => (on ? (list.includes(name) ? list : [...list, name]) : list.filter((x) => x !== name))
-
-function setSelected(q: CubeQuery, m: MemberInfo, on: boolean): CubeQuery {
-  if (m.kind === 'measure') return pruneOrder({ ...q, measures: toggle(q.measures, m.name, on) })
-  if (m.kind === 'segment') return { ...q, segments: toggle(q.segments, m.name, on) }
-  if (m.type !== 'time') return pruneOrder({ ...q, dimensions: toggle(q.dimensions, m.name, on) })
-  const existing = q.timeDimensions.find((t) => t.dimension === m.name)
-  let timeDimensions = q.timeDimensions
-  if (on && !existing) timeDimensions = [...timeDimensions, { dimension: m.name, granularity: DEFAULT_GRANULARITY }]
-  else if (on && existing) timeDimensions = timeDimensions.map((t) => (t === existing ? { ...t, granularity: t.granularity ?? DEFAULT_GRANULARITY } : t))
-  // Unticked: a date range alone still limits the rows, so it stays.
-  else if (existing?.dateRange?.some(Boolean)) timeDimensions = timeDimensions.map((t) => (t === existing ? { ...t, granularity: undefined } : t))
-  else timeDimensions = timeDimensions.filter((t) => t.dimension !== m.name)
-  return pruneOrder({ ...q, timeDimensions })
-}
-
-/** Changes a time dimension's granularity; a sort on it follows. */
-function setGranularity(q: CubeQuery, dimension: string, granularity: Granularity | undefined): CubeQuery {
-  const old = q.timeDimensions.find((t) => t.dimension === dimension)?.granularity
-  const timeDimensions = q.timeDimensions.map((t) => (t.dimension === dimension ? { ...t, granularity } : t))
-  const order = granularity && old ? q.order.map((o) => (o.member === `${dimension}.${old}` ? { ...o, member: `${dimension}.${granularity}` } : o)) : q.order
-  return pruneOrder({ ...q, timeDimensions, order })
-}
 
 // ---- the member picker --------------------------------------------------------
 
@@ -112,7 +70,7 @@ export function MemberPicker({ cubes, value, onChange, disabled, className }: Pr
   )
 }
 
-function CubeGroup({ cube, forceOpen, defaultOpen, children }: { cube: Cube; forceOpen: boolean; defaultOpen: boolean; children: React.ReactNode }) {
+export function CubeGroup({ cube, forceOpen, defaultOpen, children }: { cube: Cube; forceOpen: boolean; defaultOpen: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(defaultOpen)
   const shown = forceOpen || open
   return (
@@ -158,7 +116,7 @@ function MemberRow({ member: m, value, onChange, disabled }: { member: MemberInf
   )
 }
 
-function GranularitySelect({ value, onChange, disabled, allowNone }: { value?: Granularity; onChange: (g: Granularity | undefined) => void; disabled?: boolean; allowNone: boolean }) {
+export function GranularitySelect({ value, onChange, disabled, allowNone }: { value?: Granularity; onChange: (g: Granularity | undefined) => void; disabled?: boolean; allowNone: boolean }) {
   return (
     <Select value={value ?? NO_GRANULARITY} onValueChange={(v) => onChange(v === NO_GRANULARITY ? undefined : (v as Granularity))} disabled={disabled}>
       <SelectTrigger size="sm" className="h-6 gap-1 px-2 text-xs data-[size=sm]:h-6" aria-label="Granularity"><SelectValue /></SelectTrigger>
@@ -281,7 +239,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-function Chip({ children, title, onRemove, invalid, onClick }: { children: React.ReactNode; title?: string; onRemove?: () => void; invalid?: boolean; onClick?: () => void }) {
+export function Chip({ children, title, onRemove, invalid, onClick }: { children: React.ReactNode; title?: string; onRemove?: () => void; invalid?: boolean; onClick?: () => void }) {
   return (
     <Badge variant="outline" className={cn('h-6 gap-1 pr-0.5 font-normal', !onRemove && 'pr-2', invalid && 'border-destructive/50 text-destructive')} title={title}>
       {onClick ? <button type="button" className="flex items-center gap-1" onClick={onClick}>{children}</button> : children}
@@ -295,7 +253,7 @@ function Chip({ children, title, onRemove, invalid, onClick }: { children: React
 }
 
 /** From and to, both included. A half-filled range stays here until it has both ends (or neither). */
-function DateRange({ value, onChange, disabled }: { value: string[]; onChange: (r: string[]) => void; disabled?: boolean }) {
+export function DateRange({ value, onChange, disabled }: { value: string[]; onChange: (r: string[]) => void; disabled?: boolean }) {
   const [draft, setDraft] = useState(value)
   const [seen, setSeen] = useState(value)
   if (seen !== value) {
@@ -353,12 +311,6 @@ function SortPicker({ index, value, onChange, disabled }: { index: Map<string, M
 
 // ---- filters ----------------------------------------------------------------------
 
-function filterText(index: Map<string, MemberInfo>, f: CubeFilter) {
-  const n = valueArity(f.operator)
-  const values = n === 0 ? '' : n === 2 ? ` ${f.values[0] ?? '…'} and ${f.values[1] ?? '…'}` : ` ${f.values.join(', ') || '…'}`
-  return `${memberLabel(index, f.member)} ${OPERATOR_LABELS[f.operator]}${values}`
-}
-
 function FilterChip({ index, cubes, filter, onChange, onRemove, disabled }: {
   index: Map<string, MemberInfo>
   cubes: Cube[]
@@ -372,16 +324,23 @@ function FilterChip({ index, cubes, filter, onChange, onRemove, disabled }: {
   return <FilterEditor cubes={cubes} index={index} initial={filter} onSave={onChange} onRemove={onRemove} trigger={text} />
 }
 
-/** A popover to add a filter, or (with `initial`) to change one. */
-function FilterEditor({ cubes, index, initial, onSave, onRemove, trigger }: {
+/**
+ * A popover to add a filter, or (with `initial`) to change one. `isNew` with `initial`: a filter being
+ * added with its member already chosen (dropped on the Filters shelf), open from the start
+ * (`defaultOpen`); `onClose` says it was dismissed.
+ */
+export function FilterEditor({ cubes, index, initial, onSave, onRemove, trigger, isNew, defaultOpen, onClose }: {
   cubes: Cube[]
   index: Map<string, MemberInfo>
   initial?: CubeFilter
   onSave: (f: CubeFilter) => void
   onRemove?: () => void
   trigger?: string
+  isNew?: boolean
+  defaultOpen?: boolean
+  onClose?: () => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(!!defaultOpen)
   const [draft, setDraft] = useState<CubeFilter>(initial ?? { member: '', operator: 'equals', values: [] })
   // A value typed but not yet added with Enter still counts.
   const [pending, setPending] = useState('')
@@ -396,6 +355,8 @@ function FilterEditor({ cubes, index, initial, onSave, onRemove, trigger }: {
     if (o) {
       setDraft(initial ?? { member: '', operator: 'equals', values: [] })
       setPending('')
+    } else {
+      onClose?.()
     }
     setOpen(o)
   }
@@ -455,7 +416,7 @@ function FilterEditor({ cubes, index, initial, onSave, onRemove, trigger }: {
         <p className="text-[11px] text-muted-foreground">Values are sent as query parameters, never written into the SQL.</p>
         <div className="flex items-center gap-1">
           {onRemove && <Button size="xs" variant="ghost" className="text-destructive" onClick={() => { onRemove(); setOpen(false) }}>Remove</Button>}
-          <Button size="xs" className="ml-auto" disabled={!ready} onClick={() => { onSave(withPending(draft)); setOpen(false) }}>{initial ? 'Update' : 'Add filter'}</Button>
+          <Button size="xs" className="ml-auto" disabled={!ready} onClick={() => { onSave(withPending(draft)); setOpen(false) }}>{initial && !isNew ? 'Update' : 'Add filter'}</Button>
         </div>
       </PopoverContent>
     </Popover>

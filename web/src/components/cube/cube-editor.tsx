@@ -7,8 +7,8 @@ import { type Diagnostic, lintGutter, setDiagnostics } from '@codemirror/lint'
 import { type EditorView, keymap } from '@codemirror/view'
 import { Prec } from '@codemirror/state'
 import {
-  AlertCircleIcon, ArrowLeftIcon, BoxIcon, CalendarIcon, CheckCircle2Icon, CompassIcon, FilterIcon, LinkIcon, RefreshCwIcon, SaveIcon, SigmaIcon, TagIcon,
-  Trash2Icon, TriangleAlertIcon,
+  AlertCircleIcon, ArrowLeftIcon, BoxIcon, CalendarIcon, CheckCircle2Icon, CodeIcon, CompassIcon, FilterIcon, LayoutGridIcon, LinkIcon, RefreshCwIcon, SaveIcon,
+  SigmaIcon, TagIcon, Trash2Icon, TriangleAlertIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type Cube, type CubeMember, type CubeProblem, type PreAggregation } from '@/lib/api'
@@ -17,16 +17,19 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { ago, cn } from '@/lib/utils'
+import { VisualBuilder } from './visual-builder'
 
 /**
  * A cube's YAML, checked as you type (problems show on their lines), with the members it defines and
  * its pre-aggregations' state. `cube` null: a new cube, saved under the name its YAML gives.
+ * Visual mode (the default) edits the same YAML as chips you drag and drop; YAML mode is the code.
  */
 export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSource }: {
   wsId: number
@@ -42,6 +45,7 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
   const [yaml, setYaml] = useState(cube?.yaml ?? initialYaml)
   const debounced = useDebounced(yaml, 500)
   const [view, setView] = useState<EditorView | null>(null)
+  const [mode, setMode] = useState<'visual' | 'yaml'>('visual')
   const dirty = cube ? yaml !== cube.yaml : !!yaml.trim()
 
   const validation = useQuery({
@@ -58,6 +62,9 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
     [canEdit, validation.data, dirty, cube],
   )
   const preview = (canEdit && validation.data?.cube) || cube
+  // Problems whose line numbers belong to the text on screen (not to an older one still being replaced).
+  const currentProblems = !canEdit ? (dirty ? null : problems)
+    : yaml === debounced && validation.data && !validation.isPlaceholderData && !validation.isFetching ? problems : null
 
   // Problems become line diagnostics (line 0, the whole document, marks the first line).
   useEffect(() => {
@@ -89,6 +96,19 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
     }
   }, [canEdit, dirty, save])
 
+  // ⌘S saves in visual mode too (the code editor has its own binding).
+  useEffect(() => {
+    if (mode !== 'visual') return
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+        e.preventDefault()
+        saveRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mode])
+
   const extensions = useMemo(
     () => [
       yamlLanguage(),
@@ -102,9 +122,15 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
   const [deleting, setDeleting] = useState(false)
   const jump = (line: number) => {
     if (!view) return
-    const l = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines))
-    view.dispatch({ selection: { anchor: l.from }, scrollIntoView: true })
-    view.focus()
+    const go = () => {
+      const l = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines))
+      view.dispatch({ selection: { anchor: l.from }, scrollIntoView: true })
+      view.focus()
+    }
+    if (mode === 'yaml') return go()
+    // A problem is shown in the code: switch, then jump once the editor is visible.
+    setMode('yaml')
+    requestAnimationFrame(go)
   }
 
   const name = preview?.name || cube?.name || 'New cube'
@@ -123,6 +149,18 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
             : <span className="flex items-center gap-1 text-xs text-run"><CheckCircle2Icon className="size-3.5" /> Valid</span>
         )}
         <div className="ml-auto flex items-center gap-1">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            value={mode}
+            onValueChange={(v) => v && setMode(v as 'visual' | 'yaml')}
+            aria-label="Editor mode"
+            className="mr-2"
+          >
+            <ToggleGroupItem value="visual" className="px-2.5 text-xs"><LayoutGridIcon /> Visual</ToggleGroupItem>
+            <ToggleGroupItem value="yaml" className="px-2.5 text-xs"><CodeIcon /> YAML</ToggleGroupItem>
+          </ToggleGroup>
           {!cube && onChangeSource && <Button size="sm" variant="ghost" onClick={onChangeSource}><ArrowLeftIcon /> Change table</Button>}
           {cube && (
             <Button size="sm" variant="ghost" asChild>
@@ -138,7 +176,21 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
         </div>
       </div>
       <div className="flex min-h-0 flex-1">
-        <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+        {mode === 'visual' && (
+          <div className="min-h-0 min-w-0 flex-1">
+            <VisualBuilder
+              wsId={wsId}
+              yaml={yaml}
+              onChange={setYaml}
+              canEdit={canEdit}
+              isNew={!cube}
+              problems={currentProblems}
+              onShowYaml={() => setMode('yaml')}
+            />
+          </div>
+        )}
+        {/* Stays mounted in visual mode, so its diagnostics and undo history survive a switch. */}
+        <div className={cn('min-h-0 min-w-0 flex-1 overflow-auto', mode !== 'yaml' && 'hidden')}>
           <CodeMirror
             value={yaml}
             onChange={setYaml}
@@ -149,7 +201,7 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
             basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: false, highlightActiveLineGutter: false }}
             minHeight="100%"
             className="h-full text-[13px]"
-            autoFocus={canEdit && !cube}
+            autoFocus={canEdit && !cube && mode === 'yaml'}
           />
         </div>
         <aside className="w-[400px] shrink-0 overflow-y-auto border-l">
@@ -170,7 +222,7 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
             </Section>
           )}
           {cube && <PreAggregations wsId={wsId} cube={cube} canEdit={canEdit} dirty={dirty} />}
-          {preview ? <Members cube={preview} /> : (
+          {mode === 'visual' ? null : preview ? <Members cube={preview} /> : (
             <Section title="Members"><p className="text-xs text-muted-foreground">The cube's members show here once its YAML parses.</p></Section>
           )}
         </aside>

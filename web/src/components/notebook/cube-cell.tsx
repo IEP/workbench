@@ -5,8 +5,9 @@ import { AlertCircleIcon, CodeIcon, PlayIcon, SquareIcon } from 'lucide-react'
 import type { Cell, CubeQuery } from '@/lib/api'
 import { cubesQuery } from '@/lib/queries'
 import { cancelQuery, cellKey, useQueryResult } from '@/lib/query-runner'
-import { cubeQueryJson, isEmptyQuery, parseCubeQuery, runCubeQuery, useCompiled } from '@/lib/cube'
+import { cubeQueryJson, isEmptyQuery, parseCubeQuery, runCubeQuery, useBuilderMode, useCompiled } from '@/lib/cube'
 import { QueryBuilder } from '@/components/cube/query-builder'
+import { BuilderModeToggle, CompactShelves } from '@/components/cube/query-shelves'
 import { PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
 import { ResultGrid } from '@/components/result-grid'
 import { QueryStatus } from '@/components/query-status'
@@ -34,6 +35,7 @@ export function CubeCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -
   const running = result.status === 'running'
   const empty = isEmptyQuery(query)
   const [showSql, setShowSql] = useState(false)
+  const [mode, setMode] = useBuilderMode()
 
   const change = (q: CubeQuery) => {
     setQuery(q)
@@ -60,6 +62,7 @@ export function CubeCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -
       }
       toolbar={
         <div className="flex items-center gap-1">
+          {canEdit && cubes.length > 0 && <BuilderModeToggle mode={mode} onChange={setMode} />}
           <Toggle size="sm" className="h-6 min-w-0 gap-1 px-2 text-xs" pressed={showSql} onPressedChange={setShowSql} disabled={!compiled}>
             <CodeIcon className="size-3" /> SQL
           </Toggle>
@@ -78,7 +81,9 @@ export function CubeCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -
           <Link to="/w/$ws/cubes" params={{ ws: String(wsId) }} className="underline underline-offset-2">Semantic models</Link>
         </div>
       ) : (
-        <QueryBuilder cubes={cubes} value={query} onChange={change} disabled={!canEdit} />
+        mode === 'shelves'
+          ? <CompactShelves cubes={cubes} value={query} onChange={change} disabled={!canEdit} />
+          : <QueryBuilder cubes={cubes} value={query} onChange={change} disabled={!canEdit} />
       )}
       {showSql && compiled && (
         <pre className="mt-2 max-h-56 overflow-auto rounded-md border bg-muted/40 p-2 font-mono text-[11.5px] whitespace-pre-wrap">{compiled.sql}</pre>

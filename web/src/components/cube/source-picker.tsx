@@ -227,7 +227,7 @@ function ColumnsStep({ spec, taken, onChange, onBack, onDone }: {
           Continue to review
         </Button>
         <span className="text-xs text-muted-foreground">
-          {dims} dimension{dims === 1 ? '' : 's'}, {measures} measure{measures === 1 ? '' : 's'}. You can fine-tune the YAML before creating it.
+          {dims} dimension{dims === 1 ? '' : 's'}, {measures} measure{measures === 1 ? '' : 's'}. You can fine-tune it before creating it.
         </span>
       </div>
     </div>
