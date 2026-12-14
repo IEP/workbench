@@ -143,7 +143,7 @@
 [data-resizing] [data-slot=sidebar-gap], [data-resizing] [data-slot=sidebar-container] { transition: none; }
 
 /* Printing (a report saved as PDF): the page, not the app shell. The shell's fixed heights and scroll boxes
-   would print one screenful, so everything flows; charts drawn at screen width shrink to the paper's. */
+   would print one screenful, so everything flows; charts, drawn at the paper's width, size to the page. */
 @media print {
   @page { margin: 14mm; }
   /* Paper is white: no off-white page, no shadows. */
