@@ -13,6 +13,7 @@ import {
 import { toast } from 'sonner'
 import { api, type Cube, type CubeMember, type CubeProblem, type PreAggregation } from '@/lib/api'
 import { cubeQuery, invalidateCubes } from '@/lib/queries'
+import { CubePreview } from '@/components/cube/cube-preview'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -62,6 +63,11 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
     [canEdit, validation.data, dirty, cube],
   )
   const preview = (canEdit && validation.data?.cube) || cube
+  // The data preview: of the stored cube, or (unsaved edits) of the YAML on screen once the server has
+  // checked exactly that text and found nothing wrong.
+  const checkedNow = debounced === yaml && !!validation.data && !validation.isFetching
+  const previewReady = dirty ? checkedNow && validation.data!.problems.length === 0 : !!cube && cube.problems.length === 0
+  const previewable = dirty ? (checkedNow ? validation.data?.cube ?? null : preview ?? null) : cube
   // Problems whose line numbers belong to the text on screen (not to an older one still being replaced).
   const currentProblems = !canEdit ? (dirty ? null : problems)
     : yaml === debounced && validation.data && !validation.isPlaceholderData && !validation.isFetching ? problems : null
@@ -176,6 +182,8 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
         </div>
       </div>
       <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1">
         {mode === 'visual' && (
           <div className="min-h-0 min-w-0 flex-1">
             <VisualBuilder
@@ -203,6 +211,9 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
             className="h-full text-[13px]"
             autoFocus={canEdit && !cube && mode === 'yaml'}
           />
+        </div>
+        </div>
+        {previewable && <CubePreview wsId={wsId} cube={previewable} yaml={yaml} draft={dirty} ready={previewReady} />}
         </div>
         <aside className="w-[400px] shrink-0 overflow-y-auto border-l">
           {!canEdit && <div className="border-b px-4 py-2 text-xs text-muted-foreground">Read only: editors of this workspace can change cubes.</div>}

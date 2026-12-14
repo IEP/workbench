@@ -257,13 +257,13 @@ export async function runCubeQuery(
   wsId: number,
   key: string,
   query: CubeQuery | string,
-  opts: { cellId?: number; warn?: boolean } = {},
+  opts: { cellId?: number; warn?: boolean; limit?: number; draftYaml?: string } = {},
 ): Promise<CompiledCubeQuery | null> {
   const mine = ++seq
   latest.set(key, mine)
   let c: CompiledCubeQuery
   try {
-    c = await api.compileCubeQuery(wsId, query)
+    c = await api.compileCubeQuery(wsId, query, opts.draftYaml)
   } catch (e) {
     if (latest.get(key) !== mine) return null
     setCompiled(key, null)
@@ -273,7 +273,7 @@ export async function runCubeQuery(
   // A newer run of the same key started while this one compiled: it wins.
   if (latest.get(key) !== mine) return null
   setCompiled(key, c)
-  const running = runQuery(wsId, key, c.sql, { cellId: opts.cellId, params: c.params })
+  const running = runQuery(wsId, key, c.sql, { cellId: opts.cellId, params: c.params, limit: opts.limit })
   if (opts.warn) void warnIfLarge(wsId, key, c.sql, c.params)
   await running
   return c

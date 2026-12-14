@@ -1289,13 +1289,14 @@ export const api = {
       const r = await rpc.cube.refreshPreAggregation({ ...W(wsId), cube, name })
       return { message: r.message, cube: toCube(must(r.cube, 'cube')) }
     }),
-  /** The SQL (and params) for a cube query: a structured query, or a cube cell's JSON. */
-  compileCubeQuery: (wsId: number, query: CubeQuery | string) =>
+  /** The SQL (and params) for a cube query: a structured query, or a cube cell's JSON. draftYaml compiles against an unsaved model. */
+  compileCubeQuery: (wsId: number, query: CubeQuery | string, draftYaml?: string) =>
     call(async () =>
       toCompiled(
         await rpc.cube.compileCubeQuery({
           ...W(wsId),
           query: typeof query === 'string' ? { case: 'json', value: query } : { case: 'cubeQuery', value: fromCubeQuery(query) },
+          draftYaml,
         }),
       ),
     ),

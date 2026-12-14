@@ -690,6 +690,34 @@ func (s *Service) Compile(ctx context.Context, access entities.WorkspaceAccess, 
 	return c, nil
 }
 
+// CompileDraft compiles q against draftYAML in place of the stored cube of that name (or as a new
+// cube), to preview an unsaved model. The draft must pass Check; pre-aggregations aren't used (a draft's
+// aren't built). The SQL still runs through the query service, as the caller.
+func (s *Service) CompileDraft(ctx context.Context, access entities.WorkspaceAccess, draftYAML string, q Query) (Compiled, error) {
+	m, err := Parse(draftYAML)
+	if err != nil {
+		return Compiled{}, apperr.Invalid("The YAML doesn't parse: %s", err)
+	}
+	_, schema, err := s.workspaceCubes(ctx, access)
+	if err != nil {
+		return Compiled{}, err
+	}
+	if ps := Check(m, withoutCube(schema, m.Name)); len(ps) > 0 {
+		return Compiled{}, apperr.Invalid("Fix the cube first: %s", ps.Error())
+	}
+	schema[m.Name] = &m
+	for _, c := range q.Cubes() {
+		if _, ok := schema[c]; !ok {
+			return Compiled{}, apperr.Invalid("There is no cube named '%s'", c)
+		}
+	}
+	c, err := Compile(schema, q, Options{})
+	if err != nil {
+		return Compiled{}, apperr.Invalid("%s", err)
+	}
+	return c, nil
+}
+
 // CompileJSON compiles a query given as JSON (a cube cell's content).
 func (s *Service) CompileJSON(ctx context.Context, access entities.WorkspaceAccess, src string) (Compiled, error) {
 	q, err := ParseQuery(src)

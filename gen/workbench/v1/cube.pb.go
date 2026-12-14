@@ -1454,7 +1454,10 @@ type CompileCubeQueryRequest struct {
 	//
 	//	*CompileCubeQueryRequest_CubeQuery
 	//	*CompileCubeQueryRequest_Json
-	Query         isCompileCubeQueryRequest_Query `protobuf_oneof:"query"`
+	Query isCompileCubeQueryRequest_Query `protobuf_oneof:"query"`
+	// Compile against this YAML in place of the stored cube of the same name (or as a new cube): to
+	// preview an unsaved model. It must validate; pre-aggregations aren't used.
+	DraftYaml     *string `protobuf:"bytes,4,opt,name=draft_yaml,json=draftYaml,proto3,oneof" json:"draft_yaml,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1517,6 +1520,13 @@ func (x *CompileCubeQueryRequest) GetJson() string {
 		if x, ok := x.Query.(*CompileCubeQueryRequest_Json); ok {
 			return x.Json
 		}
+	}
+	return ""
+}
+
+func (x *CompileCubeQueryRequest) GetDraftYaml() string {
+	if x != nil && x.DraftYaml != nil {
+		return *x.DraftYaml
 	}
 	return ""
 }
@@ -1827,13 +1837,16 @@ const file_workbench_v1_cube_proto_rawDesc = "" +
 	"\x06values\x18\x03 \x03(\tR\x06values\"7\n" +
 	"\tCubeOrder\x12\x16\n" +
 	"\x06member\x18\x01 \x01(\tR\x06member\x12\x12\n" +
-	"\x04desc\x18\x02 \x01(\bR\x04desc\"\x95\x01\n" +
+	"\x04desc\x18\x02 \x01(\bR\x04desc\"\xc8\x01\n" +
 	"\x17CompileCubeQueryRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x128\n" +
 	"\n" +
 	"cube_query\x18\x02 \x01(\v2\x17.workbench.v1.CubeQueryH\x00R\tcubeQuery\x12\x14\n" +
-	"\x04json\x18\x03 \x01(\tH\x00R\x04jsonB\a\n" +
-	"\x05query\"t\n" +
+	"\x04json\x18\x03 \x01(\tH\x00R\x04json\x12\"\n" +
+	"\n" +
+	"draft_yaml\x18\x04 \x01(\tH\x01R\tdraftYaml\x88\x01\x01B\a\n" +
+	"\x05queryB\r\n" +
+	"\v_draft_yaml\"t\n" +
 	"\n" +
 	"CubeColumn\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +

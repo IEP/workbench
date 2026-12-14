@@ -211,6 +211,9 @@ message CompileCubeQueryRequest {
     // The query as JSON, as a cube cell keeps it.
     string json = 3;
   }
+  // Compile against this YAML in place of the stored cube of the same name (or as a new cube): to
+  // preview an unsaved model. It must validate; pre-aggregations aren't used.
+  optional string draft_yaml = 4;
 }
 
 message CubeColumn {

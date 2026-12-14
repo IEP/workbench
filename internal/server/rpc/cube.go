@@ -143,7 +143,12 @@ func (h *CubeHandler) CompileCubeQuery(ctx context.Context, req *connect.Request
 	default:
 		return nil, apperr.Invalid("a query is required (cube_query or json)")
 	}
-	c, err := h.cubes.Compile(ctx, a, q)
+	var c cube.Compiled
+	if req.Msg.DraftYaml != nil {
+		c, err = h.cubes.CompileDraft(ctx, a, req.Msg.GetDraftYaml(), q)
+	} else {
+		c, err = h.cubes.Compile(ctx, a, q)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -427,3 +427,31 @@ func TestCatalogNamesRollupOwnerAndCubeUsers(t *testing.T) {
 		t.Fatalf("rollup cube %q", d.Cube)
 	}
 }
+
+func TestCompileDraftPreviewsUnsavedYAML(t *testing.T) {
+	e := setup(t)
+	seed(t, e)
+	for _, y := range []string{itCustomers, itOrders} {
+		if _, err := e.cubes.Create(e.ctx, e.access, y); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.settle(t)
+	// An unsaved measure is previewed, read-only, and never served from the stored cube's rollup.
+	draft := strings.Replace(itOrders, "  - {name: count, type: count}\n", "  - {name: count, type: count}\n  - {name: biggest, sql: amount, type: max}\n", 1)
+	c, err := e.cubes.CompileDraft(e.ctx, e.viewer, draft, Query{Measures: []string{"orders.biggest", "orders.count"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.queries.RunSmall(e.ctx, e.viewer, c.SQL, c.Params)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tsvOf(t, res); got != "40.00\t5" || c.PreAggregation != "" {
+		t.Fatalf("draft preview %q %q", got, c.PreAggregation)
+	}
+	// A draft that doesn't check is refused with its problems.
+	if _, err := e.cubes.CompileDraft(e.ctx, e.access, "name: orders\n", Query{Measures: []string{"orders.count"}}); err == nil {
+		t.Fatal("invalid draft compiled")
+	}
+}
