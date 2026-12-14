@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -208,6 +209,12 @@ func TestChartFlagsParsed(t *testing.T) {
 		{args: []string{"--x", ""}, want: "source=- type=- x= y="},
 		{args: []string{"--source", "abc"}, wantErr: "bad cell id"},
 		{args: []string{"--type", "donut"}, wantErr: "unknown chart type"},
+		{
+			args: []string{"--x-label", "Month", "--y-label", "", "--label", "rev=Revenue = net", "--label", "n="},
+			want: "source=- type=- x=- y= xl=Month yl= labels=map[n: rev:Revenue = net]",
+		},
+		{args: []string{"--label", "Revenue"}, wantErr: "--label wants COL=NAME"},
+		{args: []string{"--label", "=Revenue"}, wantErr: "--label wants COL=NAME"},
 	}
 	for _, tt := range tests {
 		var f chartFlags
@@ -216,14 +223,17 @@ func TestChartFlagsParsed(t *testing.T) {
 		if err := cmd.ParseFlags(tt.args); err != nil {
 			t.Fatal(err)
 		}
-		source, typ, x, y, err := f.parsed(cmd)
+		a, err := f.parsed(cmd)
 		if tt.wantErr != "" {
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Errorf("%v: err = %v, want %q", tt.args, err, tt.wantErr)
 			}
 			continue
 		}
-		got := "source=" + ptrText(source) + " type=" + ptrText(typ) + " x=" + ptrText(x) + " y=" + strings.Join(y, "|")
+		got := "source=" + ptrText(a.source) + " type=" + ptrText(a.typ) + " x=" + ptrText(a.x) + " y=" + strings.Join(a.y, "|")
+		if a.xLabel != nil || a.yLabel != nil || a.labels != nil {
+			got += " xl=" + ptrText(a.xLabel) + " yl=" + ptrText(a.yLabel) + fmt.Sprintf(" labels=%v", a.labels)
+		}
 		if err != nil || got != tt.want {
 			t.Errorf("%v: got %q, %v; want %q", tt.args, got, err, tt.want)
 		}
@@ -325,6 +335,10 @@ func TestDescribeChart(t *testing.T) {
 		{map[string]any{"type": "kpi", "y": []any{"total"}, "sourceCellId": 7.0}, "Chart (kpi): total, from cell 7"},
 		{map[string]any{"type": "pie", "x": "country", "y": "orders"}, "Chart (pie): orders by country"},
 		{map[string]any{"type": "histogram", "x": "amount", "sourceCellId": "9"}, "Chart (histogram): by amount, from cell 9"},
+		{
+			map[string]any{"type": "bar", "x": "m", "y": []any{"rev"}, "xLabel": "Month", "labels": map[string]any{"rev": "Revenue"}},
+			`Chart (bar): rev by m, labelled x "Month", rev "Revenue"`,
+		},
 	}
 	for _, tt := range tests {
 		c := &v1.Cell{Kind: v1.CellKind_CELL_KIND_CHART}

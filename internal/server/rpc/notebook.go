@@ -308,6 +308,9 @@ func (h *NotebookHandler) CreateChart(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
+	if spec, err = spec.WithLabels(notebook.ChartLabels{}, labelsPatch(m.XLabel, m.YLabel, m.Labels)); err != nil {
+		return nil, err
+	}
 	in := notebook.NewCell{Kind: entities.CellChart, Config: spec.Config(m.SourceCellId)}
 	if m.Position != nil {
 		in.Position = null.IntFrom(int64(*m.Position))
@@ -363,11 +366,19 @@ func (h *NotebookHandler) UpdateChart(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, err
 	}
+	// Labels set in the app stay unless changed here.
+	if spec, err = spec.WithLabels(notebook.LabelsOf(c.Config), labelsPatch(m.XLabel, m.YLabel, m.Labels)); err != nil {
+		return nil, err
+	}
 	c, err = h.notebooks.UpdateCell(ctx, a, m.NotebookId, m.CellId, notebook.CellPatch{Config: spec.Config(source.Int64)})
 	if err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&v1.UpdateChartResponse{Cell: cellToProto(c)}), nil
+}
+
+func labelsPatch(x, y *string, series map[string]string) notebook.LabelsPatch {
+	return notebook.LabelsPatch{X: null.StringFromPtr(x), Y: null.StringFromPtr(y), Series: series}
 }
 
 func (h *NotebookHandler) GetHistory(ctx context.Context, req *connect.Request[v1.GetHistoryRequest]) (*connect.Response[v1.GetHistoryResponse], error) {

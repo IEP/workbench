@@ -2,6 +2,8 @@ package client
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -63,10 +65,12 @@ func codeFence(s string) string {
 
 // chartSpec is what a chart cell's config says: {sourceCellId, type, x, y}.
 type chartSpec struct {
-	source int64
-	typ    string
-	x      string
-	y      []string
+	source         int64
+	typ            string
+	x              string
+	y              []string
+	xLabel, yLabel string
+	labels         map[string]string
 }
 
 func chartFromConfig(cfg *structpb.Struct) chartSpec {
@@ -96,6 +100,16 @@ func chartFromConfig(cfg *structpb.Struct) chartSpec {
 			s.y = []string{y.GetStringValue()}
 		}
 	}
+	s.xLabel = f["xLabel"].GetStringValue()
+	s.yLabel = f["yLabel"].GetStringValue()
+	for col, v := range f["labels"].GetStructValue().GetFields() {
+		if v.GetStringValue() != "" {
+			if s.labels == nil {
+				s.labels = map[string]string{}
+			}
+			s.labels[col] = v.GetStringValue()
+		}
+	}
 	return s
 }
 
@@ -119,6 +133,19 @@ func describeChart(c *v1.Cell, cells []*v1.Cell) string {
 		if i := indexOf(cells, s.source); i >= 0 && cells[i].Name != nil && *cells[i].Name != "" {
 			b.WriteString(" (" + *cells[i].Name + ")")
 		}
+	}
+	var labels []string
+	if s.xLabel != "" {
+		labels = append(labels, fmt.Sprintf("x %q", s.xLabel))
+	}
+	if s.yLabel != "" {
+		labels = append(labels, fmt.Sprintf("y %q", s.yLabel))
+	}
+	for _, col := range slices.Sorted(maps.Keys(s.labels)) {
+		labels = append(labels, fmt.Sprintf("%s %q", col, s.labels[col]))
+	}
+	if len(labels) > 0 {
+		b.WriteString(", labelled " + strings.Join(labels, ", "))
 	}
 	return b.String()
 }

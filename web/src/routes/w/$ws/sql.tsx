@@ -14,7 +14,7 @@ import { ResultGrid } from '@/components/result-grid'
 import { QueryStatus } from '@/components/query-status'
 import { ExportMenu } from '@/components/export-menu'
 import { warnIfLarge } from '@/lib/cost-guard'
-import { ChartAxes, ChartTypePicker, ResultChart} from '@/components/chart-builder'
+import { ChartAxes, ChartLabelsButton, ChartTypePicker, ResultChart } from '@/components/chart-builder'
 import { useEffectiveChart } from '@/lib/use-effective-chart'
 import { SaveAnalysisDialog } from '@/components/save-analysis-dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -175,7 +175,12 @@ function TabPane({ wsId, tab, canEdit }: { wsId: number; tab: ConsoleTab; canEdi
                   </ToggleGroupItem>
                 ))}
               </ToggleGroup>
-              {tab.view === 'chart' && <ChartTypePicker value={cfg.type} onChange={(type) => setChart({ type })} />}
+              {tab.view === 'chart' && (
+                <>
+                  <ChartTypePicker value={cfg.type} onChange={(type) => setChart({ type })} />
+                  <ChartLabelsButton effective={effective} onChange={setChart} />
+                </>
+              )}
             </div>
             {tab.view === 'table' ? (
               <ResultGrid columns={result.columns} types={result.types} rows={result.rows} maxHeight={10_000} />

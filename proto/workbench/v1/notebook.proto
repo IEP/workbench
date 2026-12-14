@@ -267,6 +267,11 @@ message CreateChartRequest {
   repeated string y = 6;
   // 0-based; unset appends.
   optional int32 position = 7;
+  // Axis titles; unset shows none (histogram: the column).
+  optional string x_label = 8;
+  optional string y_label = 9;
+  // Names shown for value columns (legend, tooltip, KPI caption), by column; each must be a plotted y.
+  map<string, string> labels = 10;
 }
 
 message CreateChartResponse {
@@ -282,6 +287,11 @@ message UpdateChartRequest {
   optional string x = 6;
   // Replaces the value columns when non-empty.
   repeated string y = 7;
+  // Unset keeps the current title; empty removes it.
+  optional string x_label = 8;
+  optional string y_label = 9;
+  // Merged into the current names: an empty name removes that column's.
+  map<string, string> labels = 10;
 }
 
 message UpdateChartResponse {

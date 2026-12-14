@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guregu/null/v6"
+
 	"github.com/IEP/workbench/internal/analysis"
 	"github.com/IEP/workbench/internal/apperr"
 	"github.com/IEP/workbench/internal/cube"
@@ -100,6 +102,12 @@ func (t *Tools) Specs() []ToolSpec {
 				{Name: "y", Schema: map[string]any{
 					"type": "array", "description": "chart: value columns (default: the first numeric column)",
 					"items": map[string]any{"type": "string"},
+				}},
+				{Name: "x_label", Schema: prop("string", "chart: x axis title (default none)")},
+				{Name: "y_label", Schema: prop("string", "chart: y axis title (default none)")},
+				{Name: "labels", Schema: map[string]any{
+					"type": "object", "description": "chart: display names for value columns, by y column, e.g. {\"rev_usd\": \"Revenue (USD)\"}",
+					"additionalProperties": map[string]any{"type": "string"},
 				}},
 			},
 			Required: []string{"kind", "content"},
@@ -352,7 +360,25 @@ func (t *Tools) propose(ctx context.Context, access entities.WorkspaceAccess, in
 	if err != nil {
 		return "", err
 	}
-	p.Chart = Chart{Type: spec.Type, X: spec.X, Y: spec.Y}
+	patch := notebook.LabelsPatch{Series: map[string]string{}}
+	if v := optString(in, "x_label"); v != "" {
+		patch.X = null.StringFrom(v)
+	}
+	if v := optString(in, "y_label"); v != "" {
+		patch.Y = null.StringFrom(v)
+	}
+	if m, ok := in["labels"].(map[string]any); ok {
+		for col, v := range m {
+			patch.Series[col] = stringOf(v)
+		}
+	}
+	if spec, err = spec.WithLabels(notebook.ChartLabels{}, patch); err != nil {
+		return "", err
+	}
+	p.Chart = Chart{Type: spec.Type, X: spec.X, Y: spec.Y, XLabel: spec.Labels.X, YLabel: spec.Labels.Y}
+	if len(spec.Labels.Series) > 0 {
+		p.Chart.Labels = spec.Labels.Series
+	}
 	sink.Proposal(p)
 	return fmt.Sprintf("Shown to the user as a query plus a %s chart (x = %s, y = %s) with an 'Add to notebook' button.",
 		spec.Type, spec.X, strings.Join(spec.Y, ", ")), nil

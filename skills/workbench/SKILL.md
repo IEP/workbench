@@ -102,6 +102,12 @@ workbench charts create 12 --source 42 --type pie --x country --y orders
 workbench charts update 12 43 --type bar           # options you leave out stay as they are
 ```
 
+Charts show column names unless you label them. `--x-label` and `--y-label` set the axis titles. `--label COL=NAME` names a value column in the legend, the tooltip and a KPI's caption, and can be repeated. `COL` must be one of the chart's `y` columns. On update, labels you don't give stay; an empty value (`--y-label ''`, `--label orders=`) removes one. The chart's title is the cell's name.
+
+```sh
+workbench charts update 12 43 --x-label Month --y-label USD --label 'revenue=Net revenue'
+```
+
 ## History and undo
 
 The CLI marks its requests with the `X-Workbench-Via: cli` header. The server uses it to save every CLI edit to a cell as its own revision. It never merges your edits with a person's autosave burst, so each change you make can be undone. Deleted cells can be restored too.

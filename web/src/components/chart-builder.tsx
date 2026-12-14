@@ -1,5 +1,8 @@
-import { useId, useMemo } from 'react'
-import { AreaChartIcon, BarChart3Icon, ChartColumnBigIcon, ChartSplineIcon, Grid3x3Icon, HashIcon, LineChartIcon, PieChartIcon, ScatterChartIcon } from 'lucide-react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { AreaChartIcon, BarChart3Icon, ChartColumnBigIcon, ChartSplineIcon, Grid3x3Icon, HashIcon, LineChartIcon, PieChartIcon, ScatterChartIcon, TypeIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Card } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -7,8 +10,8 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Chart } from '@/components/chart'
-import { buildOption } from '@/lib/chart-options'
-import type { ChartConfig, ChartType } from '@/lib/api'
+import { buildOption, displayName } from '@/lib/chart-options'
+import type { ChartConfig, ChartLabels, ChartType } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { isTemporalType } from '@/lib/query-runner'
 
@@ -120,6 +123,90 @@ export function ChartAxes({ effective, columns, onChange, disabled }: {
   )
 }
 
+/**
+ * Axis titles and value names, in a popover. Each input saves when it loses focus or on Enter, so a
+ * notebook cell isn't saved on every keystroke.
+ */
+export function ChartLabelsButton({ effective, onChange, disabled }: {
+  effective: ChartConfig
+  onChange: (patch: ChartLabels) => void
+  disabled?: boolean
+}) {
+  const type = effective.type ?? 'bar'
+  const y = effective.y ?? []
+  const axes = type !== 'pie' && type !== 'kpi'
+  // Only drawn values get a name: pie and KPI draw y[0]; heatmap's y[0] is a row category, so its value
+  // is y[1]; a histogram's value is its x axis.
+  const named = type === 'heatmap' ? y.slice(1, 2) : type === 'histogram' ? [] : type === 'pie' || type === 'kpi' ? y.slice(0, 1) : y
+  const count = [effective.xLabel, effective.yLabel].filter((v) => v?.trim()).length +
+    named.filter((c) => effective.labels?.[c]?.trim()).length
+  const setName = (col: string, name: string) => {
+    const labels = { ...effective.labels, [col]: name }
+    if (!name) delete labels[col]
+    onChange({ labels: Object.keys(labels).length ? labels : undefined })
+  }
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="xs" variant="ghost" className="h-6 text-muted-foreground" disabled={disabled || (!axes && !named.length)}>
+          <TypeIcon /> Labels{count > 0 && <span className="tabular-nums text-foreground">{count}</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="grid w-72 gap-3 p-3">
+        {axes && (
+          <>
+            <LabelField label="X axis title" value={effective.xLabel} placeholder={type === 'histogram' ? displayName(effective, y[0] ?? '') : 'None'} onCommit={(v) => onChange({ xLabel: v || undefined })} />
+            <LabelField label="Y axis title" value={effective.yLabel} placeholder={type === 'histogram' ? 'rows' : 'None'} onCommit={(v) => onChange({ yLabel: v || undefined })} />
+          </>
+        )}
+        {named.map((c) => (
+          <LabelField key={c} label={<>Name for <span className="font-mono">{c}</span></>} value={effective.labels?.[c]} placeholder={c} onCommit={(v) => setName(c, v)} />
+        ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function LabelField({ label, value = '', placeholder, onCommit }: {
+  label: React.ReactNode
+  value?: string
+  placeholder: string
+  onCommit: (value: string) => void
+}) {
+  const id = useId()
+  const [draft, setDraft] = useState(value)
+  const [seen, setSeen] = useState(value)
+  if (value !== seen) {
+    // Changed elsewhere (another tab, undo): show the new value.
+    setSeen(value)
+    setDraft(value)
+  }
+  const commit = () => {
+    const v = draft.trim()
+    if (v !== value) onCommit(v)
+  }
+  // Closing the popover unmounts a focused input without a blur: keep what was typed.
+  const latest = useRef(commit)
+  useEffect(() => {
+    latest.current = commit
+  })
+  useEffect(() => () => latest.current(), [])
+  return (
+    <Field className="gap-1">
+      <FieldLabel htmlFor={id} className="text-xs font-normal text-muted-foreground">{label}</FieldLabel>
+      <Input
+        id={id}
+        value={draft}
+        placeholder={placeholder}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
+        className="h-7 text-xs md:text-xs"
+      />
+    </Field>
+  )
+}
+
 export function ResultChart({ effective, columns, types, rows, empty }: {
   effective: ChartConfig
   columns: string[]
@@ -156,7 +243,9 @@ function Kpi({ effective, columns, types, rows }: { effective: ChartConfig; colu
   const change = value !== null && prev !== null && prev !== 0 && Number.isFinite(prev) ? (value - prev) / Math.abs(prev) : null
   return (
     <Card className="h-40 items-center justify-center gap-1 py-0">
-      <div className="font-mono text-xs text-muted-foreground">{columns[yi]}{overTime && ` · ${String(last[xi])}`}</div>
+      <div className={cn('text-xs text-muted-foreground', !effective.labels?.[columns[yi]]?.trim() && 'font-mono')}>
+        {displayName(effective, columns[yi])}{overTime && ` · ${String(last[xi])}`}
+      </div>
       <div className="text-5xl font-semibold tracking-tight tabular-nums">
         {value === null || !Number.isFinite(value) ? '—' : value.toLocaleString(undefined, { maximumFractionDigits: 2 })}
       </div>

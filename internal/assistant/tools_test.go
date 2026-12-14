@@ -165,4 +165,16 @@ func TestToolsReadOnly(t *testing.T) {
 		!strings.Contains(out.Content, "The query has no column revenue") {
 		t.Errorf("bad chart: %+v", out)
 	}
+	out, ev = run("propose_cell", map[string]any{
+		"kind": "chart", "content": "SELECT region, sum(amount) AS total FROM ai_orders GROUP BY region",
+		"y_label": "EUR", "labels": map[string]any{"total": "Total sales"},
+	})
+	if c := ev.prop; out.Error || len(c) != 1 || c[0].Chart.YLabel != "EUR" || c[0].Chart.XLabel != "" || c[0].Chart.Labels["total"] != "Total sales" {
+		t.Errorf("labelled chart: %+v %+v", out, ev.prop)
+	}
+	if out, _ := run("propose_cell", map[string]any{
+		"kind": "chart", "content": "SELECT region, sum(amount) AS total FROM ai_orders GROUP BY region", "labels": map[string]any{"region": "Region"},
+	}); !out.Error || !strings.Contains(out.Content, "Can't label region") {
+		t.Errorf("label of an unplotted column: %+v", out)
+	}
 }

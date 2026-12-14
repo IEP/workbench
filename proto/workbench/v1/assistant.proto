@@ -24,6 +24,10 @@ message ChartSpec {
   string type = 1;
   string x = 2;
   repeated string y = 3;
+  // Axis titles and value-column names, by column; empty when not set.
+  string x_label = 4;
+  string y_label = 5;
+  map<string, string> labels = 6;
 }
 
 // A cell the assistant suggests. Kind chart: a query plus a chart of its result (adding it adds both).

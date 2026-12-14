@@ -168,7 +168,10 @@ func threadToProto(t assistant.Thread) *v1.Thread {
 func proposalToProto(p assistant.Proposal) *v1.ProposedCell {
 	out := &v1.ProposedCell{Kind: p.Kind, Content: p.Content, Title: p.Title.Ptr()}
 	if p.Chart.Type != "" {
-		out.Chart = &v1.ChartSpec{Type: p.Chart.Type, X: p.Chart.X, Y: p.Chart.Y}
+		out.Chart = &v1.ChartSpec{
+			Type: p.Chart.Type, X: p.Chart.X, Y: p.Chart.Y,
+			XLabel: p.Chart.XLabel, YLabel: p.Chart.YLabel, Labels: p.Chart.Labels,
+		}
 	}
 	return out
 }

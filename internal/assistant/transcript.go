@@ -49,9 +49,12 @@ type Proposal struct {
 
 // Chart is a checked chart spec (zero for other kinds).
 type Chart struct {
-	Type string   `json:"type"`
-	X    string   `json:"x"`
-	Y    []string `json:"y"`
+	Type   string            `json:"type"`
+	X      string            `json:"x"`
+	Y      []string          `json:"y"`
+	XLabel string            `json:"xLabel,omitempty"`
+	YLabel string            `json:"yLabel,omitempty"`
+	Labels map[string]string `json:"labels,omitempty"`
 }
 
 func threadOf(t entities.AIThread) (Thread, error) {

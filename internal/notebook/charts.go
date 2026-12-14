@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -33,18 +34,102 @@ const ChartTypesHelp = "bar, line, area, scatter, pie, combo (first y as bars, t
 
 // ChartSpec is a checked chart: type, x column and at least one y column, all in the result.
 type ChartSpec struct {
-	Type string
-	X    string
-	Y    []string
+	Type   string
+	X      string
+	Y      []string
+	Labels ChartLabels
 }
 
-// Config is the spec in the shape the web app reads.
+// ChartLabels are what a chart shows in place of column names: axis titles, and names for value
+// columns (legend, tooltip, KPI caption). Empty means the column name. The chart's title is its
+// cell's name.
+type ChartLabels struct {
+	X, Y string
+	// Series names value columns, by column.
+	Series map[string]string
+}
+
+// LabelsPatch changes labels: unset X and Y stay, empty ones clear; a Series entry replaces that
+// column's name, or removes it when empty.
+type LabelsPatch struct {
+	X, Y   null.String
+	Series map[string]string
+}
+
+// IsZero reports whether the patch changes nothing.
+func (p LabelsPatch) IsZero() bool {
+	return !p.X.Valid && !p.Y.Valid && len(p.Series) == 0
+}
+
+// WithLabels is the spec with current labels changed by patch. Patched series must be plotted
+// values; current ones for columns no longer plotted are dropped, so changing y doesn't fail on them.
+func (c ChartSpec) WithLabels(current ChartLabels, patch LabelsPatch) (ChartSpec, error) {
+	l := ChartLabels{X: current.X, Y: current.Y, Series: map[string]string{}}
+	if patch.X.Valid {
+		l.X = patch.X.String
+	}
+	if patch.Y.Valid {
+		l.Y = patch.Y.String
+	}
+	for col, name := range current.Series {
+		l.Series[col] = name
+	}
+	for _, col := range slices.Sorted(maps.Keys(patch.Series)) {
+		if !slices.Contains(c.Y, col) {
+			return ChartSpec{}, apperr.Invalid("Can't label %s: it isn't a plotted value; the values are %s", col, strings.Join(c.Y, ", "))
+		}
+		l.Series[col] = patch.Series[col]
+	}
+	l.X, l.Y = strings.TrimSpace(l.X), strings.TrimSpace(l.Y)
+	for col, name := range l.Series {
+		if name = strings.TrimSpace(name); name == "" || !slices.Contains(c.Y, col) {
+			delete(l.Series, col)
+		} else {
+			l.Series[col] = name
+		}
+	}
+	c.Labels = l
+	return c, nil
+}
+
+// LabelsOf are a chart config's labels.
+func LabelsOf(config map[string]any) ChartLabels {
+	l := ChartLabels{}
+	l.X, _ = config["xLabel"].(string)
+	l.Y, _ = config["yLabel"].(string)
+	if m, ok := config["labels"].(map[string]any); ok {
+		l.Series = map[string]string{}
+		for col, v := range m {
+			if s, ok := v.(string); ok {
+				l.Series[col] = s
+			}
+		}
+	}
+	return l
+}
+
+// Config is the spec in the shape the web app reads. Unset labels are left out, so a chart without
+// them reads back as it was saved.
 func (c ChartSpec) Config(sourceCellID int64) map[string]any {
 	y := make([]any, len(c.Y))
 	for i, v := range c.Y {
 		y[i] = v
 	}
-	return map[string]any{"sourceCellId": float64(sourceCellID), "type": c.Type, "x": c.X, "y": y}
+	out := map[string]any{"sourceCellId": float64(sourceCellID), "type": c.Type, "x": c.X, "y": y}
+	if c.Labels.X != "" {
+		out["xLabel"] = c.Labels.X
+	}
+	if c.Labels.Y != "" {
+		out["yLabel"] = c.Labels.Y
+	}
+	if len(c.Labels.Series) > 0 {
+		series := map[string]any{}
+		for col, name := range c.Labels.Series {
+			series[col] = name
+		}
+		out["labels"] = series
+	}
+	return out
 }
 
 // Column is a result column.
@@ -190,7 +275,26 @@ func DescribeChart(config map[string]any) string {
 		}
 		y = strings.Join(parts, ", ")
 	}
-	return fmt.Sprintf("%s of cell %d, x = %s, y = %s", t, src.Int64, x, y)
+	out := fmt.Sprintf("%s of cell %d, x = %s, y = %s", t, src.Int64, x, y)
+	if l := LabelsOf(config); l.X != "" || l.Y != "" || len(l.Series) > 0 {
+		out += ", labels: " + l.String()
+	}
+	return out
+}
+
+// String lists the labels set: `x "Month", y "USD", revenue "Revenue"`.
+func (l ChartLabels) String() string {
+	var parts []string
+	if l.X != "" {
+		parts = append(parts, fmt.Sprintf("x %q", l.X))
+	}
+	if l.Y != "" {
+		parts = append(parts, fmt.Sprintf("y %q", l.Y))
+	}
+	for _, col := range slices.Sorted(maps.Keys(l.Series)) {
+		parts = append(parts, fmt.Sprintf("%s %q", col, l.Series[col]))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // normalizeJSON is v as encoding/json would read it back, so configs compare by value.

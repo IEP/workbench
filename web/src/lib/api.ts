@@ -94,7 +94,9 @@ export type Source = {
 }
 export type CellKind = 'sql' | 'chart' | 'markdown' | 'ai' | 'cube'
 export type ChartType = 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'combo' | 'histogram' | 'heatmap' | 'kpi'
-export type ChartConfig = { sourceCellId?: number; type?: ChartType; x?: string; y?: string[] }
+/** Labels, when set, replace column names: axis titles, and value names (legend, tooltip, KPI caption) by y column. */
+export type ChartLabels = { xLabel?: string; yLabel?: string; labels?: Record<string, string> }
+export type ChartConfig = { sourceCellId?: number; type?: ChartType; x?: string; y?: string[] } & ChartLabels
 export type Cell = {
   id: number
   position: number
@@ -259,7 +261,7 @@ export type ProposedCell =
   /** A cube query, as JSON (a cube cell's content). */
   | { kind: 'cube'; content: string; title?: string }
   /** A query plus a chart of its result; adding it adds both cells. */
-  | { kind: 'chart'; content: string; title?: string; chart: { type: ChartType; x: string; y: string[] } }
+  | { kind: 'chart'; content: string; title?: string; chart: { type: ChartType; x: string; y: string[] } & ChartLabels }
 export type ToolUse = { name: string; input: unknown; ok?: boolean; summary?: string }
 export type AssistantEntry =
   | { role: 'user'; text: string }
@@ -845,7 +847,14 @@ function toProposedCell(p: assistantPb.ProposedCell): ProposedCell {
       kind: 'chart',
       content: p.content,
       title,
-      chart: { type: oneOf(CHART_TYPES, p.chart.type, 'bar'), x: p.chart.x, y: p.chart.y },
+      chart: {
+        type: oneOf(CHART_TYPES, p.chart.type, 'bar'),
+        x: p.chart.x,
+        y: p.chart.y,
+        ...(p.chart.xLabel && { xLabel: p.chart.xLabel }),
+        ...(p.chart.yLabel && { yLabel: p.chart.yLabel }),
+        ...(Object.keys(p.chart.labels).length && { labels: p.chart.labels }),
+      },
     }
   }
   if (p.kind === 'cube') return { kind: 'cube', content: p.content, title }

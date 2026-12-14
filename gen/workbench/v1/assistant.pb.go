@@ -25,9 +25,13 @@ const (
 type ChartSpec struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// bar, line, area, scatter, pie, combo, histogram, heatmap or kpi
-	Type          string   `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
-	X             string   `protobuf:"bytes,2,opt,name=x,proto3" json:"x,omitempty"`
-	Y             []string `protobuf:"bytes,3,rep,name=y,proto3" json:"y,omitempty"`
+	Type string   `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	X    string   `protobuf:"bytes,2,opt,name=x,proto3" json:"x,omitempty"`
+	Y    []string `protobuf:"bytes,3,rep,name=y,proto3" json:"y,omitempty"`
+	// Axis titles and value-column names, by column; empty when not set.
+	XLabel        string            `protobuf:"bytes,4,opt,name=x_label,json=xLabel,proto3" json:"x_label,omitempty"`
+	YLabel        string            `protobuf:"bytes,5,opt,name=y_label,json=yLabel,proto3" json:"y_label,omitempty"`
+	Labels        map[string]string `protobuf:"bytes,6,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -79,6 +83,27 @@ func (x *ChartSpec) GetX() string {
 func (x *ChartSpec) GetY() []string {
 	if x != nil {
 		return x.Y
+	}
+	return nil
+}
+
+func (x *ChartSpec) GetXLabel() string {
+	if x != nil {
+		return x.XLabel
+	}
+	return ""
+}
+
+func (x *ChartSpec) GetYLabel() string {
+	if x != nil {
+		return x.YLabel
+	}
+	return ""
+}
+
+func (x *ChartSpec) GetLabels() map[string]string {
+	if x != nil {
+		return x.Labels
 	}
 	return nil
 }
@@ -892,11 +917,17 @@ var File_workbench_v1_assistant_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_assistant_proto_rawDesc = "" +
 	"\n" +
-	"\x1cworkbench/v1/assistant.proto\x12\fworkbench.v1\x1a\x1cgoogle/protobuf/struct.proto\";\n" +
+	"\x1cworkbench/v1/assistant.proto\x12\fworkbench.v1\x1a\x1cgoogle/protobuf/struct.proto\"\xe5\x01\n" +
 	"\tChartSpec\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\f\n" +
 	"\x01x\x18\x02 \x01(\tR\x01x\x12\f\n" +
-	"\x01y\x18\x03 \x03(\tR\x01y\"\x90\x01\n" +
+	"\x01y\x18\x03 \x03(\tR\x01y\x12\x17\n" +
+	"\ax_label\x18\x04 \x01(\tR\x06xLabel\x12\x17\n" +
+	"\ay_label\x18\x05 \x01(\tR\x06yLabel\x12;\n" +
+	"\x06labels\x18\x06 \x03(\v2#.workbench.v1.ChartSpec.LabelsEntryR\x06labels\x1a9\n" +
+	"\vLabelsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x90\x01\n" +
 	"\fProposedCell\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x19\n" +
@@ -979,7 +1010,7 @@ func file_workbench_v1_assistant_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_assistant_proto_rawDescData
 }
 
-var file_workbench_v1_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_workbench_v1_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_workbench_v1_assistant_proto_goTypes = []any{
 	(*ChartSpec)(nil),           // 0: workbench.v1.ChartSpec
 	(*ProposedCell)(nil),        // 1: workbench.v1.ProposedCell
@@ -994,30 +1025,32 @@ var file_workbench_v1_assistant_proto_goTypes = []any{
 	(*ToolCall)(nil),            // 10: workbench.v1.ToolCall
 	(*ToolResult)(nil),          // 11: workbench.v1.ToolResult
 	(*AskResponse)(nil),         // 12: workbench.v1.AskResponse
-	(*structpb.Value)(nil),      // 13: google.protobuf.Value
+	nil,                         // 13: workbench.v1.ChartSpec.LabelsEntry
+	(*structpb.Value)(nil),      // 14: google.protobuf.Value
 }
 var file_workbench_v1_assistant_proto_depIdxs = []int32{
-	0,  // 0: workbench.v1.ProposedCell.chart:type_name -> workbench.v1.ChartSpec
-	13, // 1: workbench.v1.ToolUse.input:type_name -> google.protobuf.Value
-	2,  // 2: workbench.v1.AssistantEntry.tools:type_name -> workbench.v1.ToolUse
-	1,  // 3: workbench.v1.AssistantEntry.proposals:type_name -> workbench.v1.ProposedCell
-	3,  // 4: workbench.v1.Thread.messages:type_name -> workbench.v1.AssistantEntry
-	4,  // 5: workbench.v1.GetThreadResponse.thread:type_name -> workbench.v1.Thread
-	13, // 6: workbench.v1.ToolCall.input:type_name -> google.protobuf.Value
-	10, // 7: workbench.v1.AskResponse.tool:type_name -> workbench.v1.ToolCall
-	11, // 8: workbench.v1.AskResponse.tool_result:type_name -> workbench.v1.ToolResult
-	1,  // 9: workbench.v1.AskResponse.proposal:type_name -> workbench.v1.ProposedCell
-	5,  // 10: workbench.v1.AssistantService.GetThread:input_type -> workbench.v1.GetThreadRequest
-	7,  // 11: workbench.v1.AssistantService.ResetThread:input_type -> workbench.v1.ResetThreadRequest
-	9,  // 12: workbench.v1.AssistantService.Ask:input_type -> workbench.v1.AskRequest
-	6,  // 13: workbench.v1.AssistantService.GetThread:output_type -> workbench.v1.GetThreadResponse
-	8,  // 14: workbench.v1.AssistantService.ResetThread:output_type -> workbench.v1.ResetThreadResponse
-	12, // 15: workbench.v1.AssistantService.Ask:output_type -> workbench.v1.AskResponse
-	13, // [13:16] is the sub-list for method output_type
-	10, // [10:13] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	13, // 0: workbench.v1.ChartSpec.labels:type_name -> workbench.v1.ChartSpec.LabelsEntry
+	0,  // 1: workbench.v1.ProposedCell.chart:type_name -> workbench.v1.ChartSpec
+	14, // 2: workbench.v1.ToolUse.input:type_name -> google.protobuf.Value
+	2,  // 3: workbench.v1.AssistantEntry.tools:type_name -> workbench.v1.ToolUse
+	1,  // 4: workbench.v1.AssistantEntry.proposals:type_name -> workbench.v1.ProposedCell
+	3,  // 5: workbench.v1.Thread.messages:type_name -> workbench.v1.AssistantEntry
+	4,  // 6: workbench.v1.GetThreadResponse.thread:type_name -> workbench.v1.Thread
+	14, // 7: workbench.v1.ToolCall.input:type_name -> google.protobuf.Value
+	10, // 8: workbench.v1.AskResponse.tool:type_name -> workbench.v1.ToolCall
+	11, // 9: workbench.v1.AskResponse.tool_result:type_name -> workbench.v1.ToolResult
+	1,  // 10: workbench.v1.AskResponse.proposal:type_name -> workbench.v1.ProposedCell
+	5,  // 11: workbench.v1.AssistantService.GetThread:input_type -> workbench.v1.GetThreadRequest
+	7,  // 12: workbench.v1.AssistantService.ResetThread:input_type -> workbench.v1.ResetThreadRequest
+	9,  // 13: workbench.v1.AssistantService.Ask:input_type -> workbench.v1.AskRequest
+	6,  // 14: workbench.v1.AssistantService.GetThread:output_type -> workbench.v1.GetThreadResponse
+	8,  // 15: workbench.v1.AssistantService.ResetThread:output_type -> workbench.v1.ResetThreadResponse
+	12, // 16: workbench.v1.AssistantService.Ask:output_type -> workbench.v1.AskResponse
+	14, // [14:17] is the sub-list for method output_type
+	11, // [11:14] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_assistant_proto_init() }
@@ -1046,7 +1079,7 @@ func file_workbench_v1_assistant_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_assistant_proto_rawDesc), len(file_workbench_v1_assistant_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
