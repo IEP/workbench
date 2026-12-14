@@ -5,6 +5,22 @@ import { isNumericType, isTemporalType } from '@/lib/query-runner'
 // Categorical palette chosen to sit on the paper/ink theme (hues spread around the wheel, similar weight).
 export const PALETTE = ['#2f855a', '#3b6fb6', '#c2652a', '#8b5cf6', '#b83280', '#0f766e', '#a16207', '#64748b']
 
+/** What a chart shows for a column: its label, if set. */
+export function displayName(cfg: ChartConfig, column: string): string {
+  return cfg.labels?.[column]?.trim() || column
+}
+
+/** The plot area shrinks to fit tick labels and axis titles (`containLabel` fits tick labels only). */
+const grid = (top: number) => ({ left: 8, right: 16, top, bottom: 8, outerBoundsMode: 'same', outerBoundsContain: 'all' }) as const
+
+/** An axis title: centred under the x axis, or above the y axis. */
+const axisName = (name: string | undefined, axis: 'x' | 'y', color: string) =>
+  name?.trim()
+    ? axis === 'x'
+      ? { name: name.trim(), nameLocation: 'middle' as const, nameGap: 28, nameTextStyle: { color } }
+      : { name: name.trim(), nameTextStyle: { color, align: 'left' as const } }
+    : {}
+
 export function buildOption(cfg: ChartConfig, columns: string[], types: string[], rows: unknown[][]): echarts.EChartsOption | null {
   const xi = cfg.x ? columns.indexOf(cfg.x) : -1
   const ys = (cfg.y ?? []).map((y) => columns.indexOf(y)).filter((i) => i >= 0)
@@ -16,8 +32,8 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
   const axisColor = dark ? '#a8a29e' : '#78716c'
   const gridColor = dark ? '#3a3633' : '#ece9e4'
 
-  if (type === 'histogram') return histogram(rows, ys[0], columns[ys[0]], axisColor, gridColor)
-  if (type === 'heatmap') return heatmap(rows, xi, ys, axisColor, dark)
+  if (type === 'histogram') return histogram(cfg, rows, ys[0], columns[ys[0]], axisColor, gridColor)
+  if (type === 'heatmap') return heatmap(cfg, rows, xi, ys, columns, axisColor, dark)
 
   if (type === 'pie') {
     return {
@@ -26,6 +42,7 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
       legend: { type: 'scroll', bottom: 0, textStyle: { color: axisColor } },
       series: [{
         type: 'pie',
+        name: displayName(cfg, columns[ys[0]]),
         radius: ['40%', '70%'],
         itemStyle: { borderColor: dark ? '#1c1917' : '#fff', borderWidth: 2 },
         data: rows.map((r) => ({ name: String(r[xi]), value: num(r[ys[0]]) ?? 0 })),
@@ -37,11 +54,12 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
   const xAxisType = isTemporalType(xType) ? 'time' : isNumericType(xType) && type === 'scatter' ? 'value' : 'category'
   return {
     color: PALETTE,
-    grid: { left: 8, right: 16, top: 28, bottom: 8, containLabel: true },
+    grid: grid(28),
     tooltip: { trigger: type === 'scatter' ? 'item' : 'axis' },
     legend: ys.length > 1 ? { top: 0, textStyle: { color: axisColor } } : undefined,
     xAxis: {
       type: xAxisType,
+      ...axisName(cfg.xLabel, 'x', axisColor),
       axisLine: { lineStyle: { color: gridColor } },
       axisLabel: { color: axisColor },
       data: xAxisType === 'category' ? rows.map((r) => String(r[xi])) : undefined,
@@ -49,12 +67,12 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
     yAxis:
       type === 'combo' && ys.length > 1
         ? [
-            { type: 'value', splitLine: { lineStyle: { color: gridColor } }, axisLabel: { color: axisColor } },
+            { type: 'value', ...axisName(cfg.yLabel, 'y', axisColor), splitLine: { lineStyle: { color: gridColor } }, axisLabel: { color: axisColor } },
             { type: 'value', splitLine: { show: false }, axisLabel: { color: axisColor } },
           ]
-        : { type: 'value', splitLine: { lineStyle: { color: gridColor } }, axisLabel: { color: axisColor } },
+        : { type: 'value', ...axisName(cfg.yLabel, 'y', axisColor), splitLine: { lineStyle: { color: gridColor } }, axisLabel: { color: axisColor } },
     series: ys.map((yi, i) => ({
-      name: columns[yi],
+      name: displayName(cfg, columns[yi]),
       // Combo: the first value as bars, the others as lines on a second axis.
       type: type === 'combo' ? (i === 0 ? 'bar' : 'line') : type === 'area' ? 'line' : type,
       yAxisIndex: type === 'combo' && i > 0 ? 1 : 0,
@@ -68,8 +86,8 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
 }
 
 
-/** Equal-width bins over the loaded rows (Sturges' rule, at most 50). */
-function histogram(rows: unknown[][], yi: number, name: string, axisColor: string, gridColor: string): echarts.EChartsOption | null {
+/** Equal-width bins over the loaded rows (Sturges' rule, at most 50). Axis titles default to the column and "rows". */
+function histogram(cfg: ChartConfig, rows: unknown[][], yi: number, column: string, axisColor: string, gridColor: string): echarts.EChartsOption | null {
   const values = rows.map((r) => (r[yi] === null || r[yi] === undefined ? NaN : Number(r[yi]))).filter((v) => Number.isFinite(v))
   if (!values.length) return null
   let min = Infinity
@@ -85,24 +103,22 @@ function histogram(rows: unknown[][], yi: number, name: string, axisColor: strin
   const fmt = (v: number) => (Math.abs(v) >= 1000 || Number.isInteger(v) ? Math.round(v).toLocaleString() : v.toPrecision(3))
   return {
     color: PALETTE,
-    grid: { left: 8, right: 16, top: 28, bottom: 8, containLabel: true },
+    grid: grid(28),
     tooltip: { trigger: 'axis' },
     xAxis: {
       type: 'category',
-      name,
-      nameLocation: 'middle',
-      nameGap: 28,
+      ...axisName(cfg.xLabel?.trim() || displayName(cfg, column), 'x', axisColor),
       axisLabel: { color: axisColor },
       axisLine: { lineStyle: { color: gridColor } },
       data: counts.map((_, i) => `${fmt(min + i * width)}–${fmt(min + (i + 1) * width)}`),
     },
-    yAxis: { type: 'value', name: 'rows', splitLine: { lineStyle: { color: gridColor } }, axisLabel: { color: axisColor } },
+    yAxis: { type: 'value', ...axisName(cfg.yLabel?.trim() || 'rows', 'y', axisColor), splitLine: { lineStyle: { color: gridColor } }, axisLabel: { color: axisColor } },
     series: [{ type: 'bar', name: 'rows', barCategoryGap: '4%', data: counts }],
   }
 }
 
 /** x by y[0] categories, coloured by y[1]. */
-function heatmap(rows: unknown[][], xi: number, ys: number[], axisColor: string, dark: boolean): echarts.EChartsOption | null {
+function heatmap(cfg: ChartConfig, rows: unknown[][], xi: number, ys: number[], columns: string[], axisColor: string, dark: boolean): echarts.EChartsOption | null {
   if (ys.length < 2) return null
   const [ri, vi] = ys
   const xs: string[] = []
@@ -124,9 +140,9 @@ function heatmap(rows: unknown[][], xi: number, ys: number[], axisColor: string,
   }
   return {
     tooltip: { position: 'top' },
-    grid: { left: 8, right: 16, top: 8, bottom: 56, containLabel: true },
-    xAxis: { type: 'category', data: xs, axisLabel: { color: axisColor }, splitArea: { show: true } },
-    yAxis: { type: 'category', data: rs, axisLabel: { color: axisColor }, splitArea: { show: true } },
+    grid: { ...grid(cfg.yLabel?.trim() ? 28 : 8), bottom: 56 },
+    xAxis: { type: 'category', data: xs, ...axisName(cfg.xLabel, 'x', axisColor), axisLabel: { color: axisColor }, splitArea: { show: true } },
+    yAxis: { type: 'category', data: rs, ...axisName(cfg.yLabel, 'y', axisColor), axisLabel: { color: axisColor }, splitArea: { show: true } },
     visualMap: {
       min: Number.isFinite(lo) ? lo : 0,
       max: Number.isFinite(hi) ? hi : 1,
@@ -137,6 +153,6 @@ function heatmap(rows: unknown[][], xi: number, ys: number[], axisColor: string,
       textStyle: { color: axisColor },
       inRange: { color: dark ? ['#1f2a24', '#2f855a', '#9ae6b4'] : ['#f0fff4', '#68d391', '#22543d'] },
     },
-    series: [{ type: 'heatmap', data, label: { show: xs.length * rs.length <= 60 } }],
+    series: [{ type: 'heatmap', name: displayName(cfg, columns[vi]), data, label: { show: xs.length * rs.length <= 60 } }],
   }
 }

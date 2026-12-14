@@ -3,7 +3,7 @@ import { PlayIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { ChartAxes, ChartTypePicker, ResultChart} from '@/components/chart-builder'
+import { ChartAxes, ChartLabelsButton, ChartTypePicker, ResultChart } from '@/components/chart-builder'
 import { useEffectiveChart } from '@/lib/use-effective-chart'
 import { cellKey, useQueryResult } from '@/lib/query-runner'
 import { runCell } from '@/lib/cube'
@@ -37,7 +37,11 @@ export function ChartCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: 
       onMove={onMove}
       onDelete={onDelete}
       label={<span className="font-mono font-medium text-foreground/80">{cellLabel(cell, cells)}</span>}
-      toolbar={<ChartTypePicker value={cfg.type} onChange={(type) => update({ type })} disabled={!canEdit} />
+      toolbar={
+        <div className="flex items-center gap-1">
+          <ChartLabelsButton effective={effective} onChange={update} disabled={!canEdit} />
+          <ChartTypePicker value={cfg.type} onChange={(type) => update({ type })} disabled={!canEdit} />
+        </div>
       }
     >
       <div className="mb-3 grid grid-cols-[1.2fr_1fr_2fr] gap-2">

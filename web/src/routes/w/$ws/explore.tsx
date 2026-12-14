@@ -17,7 +17,7 @@ import { PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
 import { ResultGrid } from '@/components/result-grid'
 import { QueryStatus } from '@/components/query-status'
 import { ExportMenu } from '@/components/export-menu'
-import { ChartAxes, ChartTypePicker, ResultChart } from '@/components/chart-builder'
+import { ChartAxes, ChartLabelsButton, ChartTypePicker, ResultChart } from '@/components/chart-builder'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
@@ -219,7 +219,12 @@ function Explorer({ wsId, canEdit, cubes }: { wsId: number; canEdit: boolean; cu
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                {view === 'chart' && <ChartTypePicker value={chart.type} onChange={(type) => setChart((c) => ({ ...c, type }))} />}
+                {view === 'chart' && (
+                  <>
+                    <ChartTypePicker value={chart.type} onChange={(type) => setChart((c) => ({ ...c, type }))} />
+                    <ChartLabelsButton effective={effective} onChange={(p) => setChart((c) => ({ ...c, ...p }))} />
+                  </>
+                )}
               </div>
               {view === 'table' ? (
                 <ResultGrid columns={result.columns} types={result.types} rows={result.rows} maxHeight={10_000} labels={labels} />
