@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { HistoryIcon, MoreHorizontalIcon, PlayIcon, PresentationIcon, SparklesIcon, Trash2Icon } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type Cell, type CellKind, type Notebook } from '@/lib/api'
-import { notebookQuery, tablesQuery } from '@/lib/queries'
+import { llmKeysQuery, notebookQuery, tablesQuery } from '@/lib/queries'
 import { paramNames } from '@/lib/query-runner'
 import { isRunnable, runCell, showCached } from '@/lib/cube'
 import { Button } from '@/components/ui/button'
@@ -46,7 +46,11 @@ function NotebookPage() {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const canEdit = workspace.role !== 'viewer'
-  const [assistant, setAssistant] = useState(() => localStorage.getItem('wb.assistant.open') === '1')
+  const [assistantOpen, setAssistant] = useState(() => localStorage.getItem('wb.assistant.open') === '1')
+  // The assistant needs one of the user's own provider keys: without any, it's hidden rather than shown unusable.
+  const { data: llmKeys } = useQuery(llmKeysQuery)
+  const hasKeys = !!llmKeys?.length
+  const assistant = hasKeys && assistantOpen
   // Local copy: viewers may try values without saving; editors' changes are saved by ParamsBar.
   const [historyOpen, setHistoryOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -140,9 +144,11 @@ function NotebookPage() {
             </TooltipTrigger>
             <TooltipContent side="bottom">Charts and notes without the SQL</TooltipContent>
           </Tooltip>
-          <Toggle size="sm" variant="outline" className="gap-1.5 px-2.5" pressed={assistant} onPressedChange={toggleAssistant}>
-            <SparklesIcon className="size-3.5" /> Assistant
-          </Toggle>
+          {hasKeys && (
+            <Toggle size="sm" variant="outline" className="gap-1.5 px-2.5" pressed={assistant} onPressedChange={toggleAssistant}>
+              <SparklesIcon className="size-3.5" /> Assistant
+            </Toggle>
+          )}
           {canEdit && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

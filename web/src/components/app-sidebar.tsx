@@ -14,8 +14,9 @@ import { FolderMenuContent, NotebookMenuContent } from '@/components/notebook/fo
 import { useNotebookFolders } from '@/components/notebook/folders-context'
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupAction, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
-  SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarMenuSkeleton, SidebarMenuSub, SidebarRail, useSidebar,
+  SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem, SidebarMenuSkeleton, SidebarMenuSub, useSidebar,
 } from '@/components/ui/sidebar'
+import { SidebarResizeHandle } from '@/components/sidebar-resize'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -26,7 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { cn, formatCount } from '@/lib/utils'
 
-export function AppSidebar({ workspace, session }: { workspace: Workspace; session: Session }) {
+export function AppSidebar({ workspace, session, onResize }: { workspace: Workspace; session: Session; onResize: (px: number) => void }) {
   const { setOpenMobile } = useSidebar()
   const router = useRouter()
   // On a phone the sidebar is a sheet over the page: get it out of the way once something is opened.
@@ -45,7 +46,7 @@ export function AppSidebar({ workspace, session }: { workspace: Workspace; sessi
       <SidebarFooter>
         <UserMenu wsId={workspace.id} session={session} />
       </SidebarFooter>
-      <SidebarRail />
+      <SidebarResizeHandle onResize={onResize} />
     </Sidebar>
   )
 }

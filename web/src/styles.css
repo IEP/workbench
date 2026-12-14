@@ -137,3 +137,25 @@
 .cm-editor.cm-focused { outline: none !important; }
 .cm-scroller { font-family: var(--font-mono) !important; }
 .cm-gutters { background: transparent !important; border: none !important; }
+
+/* While the sidebar's edge is dragged: follow the pointer at once, and don't select text on the way. */
+[data-resizing] { user-select: none; }
+[data-resizing] [data-slot=sidebar-gap], [data-resizing] [data-slot=sidebar-container] { transition: none; }
+
+/* Printing (a report saved as PDF): the page, not the app shell. The shell's fixed heights and scroll boxes
+   would print one screenful, so everything flows; charts drawn at screen width shrink to the paper's. */
+@media print {
+  @page { margin: 14mm; }
+  /* Paper is white: no off-white page, no shadows. */
+  :root { --background: oklch(1 0 0); }
+  * { box-shadow: none !important; }
+  html, body, #root, [data-slot=sidebar-wrapper], [data-slot=sidebar-inset], [data-slot=sidebar-inset] > * {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  [data-slot=sidebar-gap], [data-slot=sidebar-container] { display: none !important; }
+  /* ECharts lays its drawing over a sized box (position: absolute): put it back in the flow so it sizes the card. */
+  .echart, .echart > div:first-child { width: 100% !important; height: auto !important; position: static !important; }
+  .echart svg { display: block; position: static !important; width: 100% !important; height: auto !important; }
+}

@@ -1,7 +1,10 @@
 import { Link, Outlet, createFileRoute, notFound, useParams, useRouterState } from '@tanstack/react-router'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { notebooksQuery, requireSession } from '@/lib/queries'
 import { AppSidebar } from '@/components/app-sidebar'
+import { ThemeMenu } from '@/components/theme-menu'
+import { storedSidebarWidth } from '@/lib/sidebar-width'
 import { NotebookFoldersProvider } from '@/components/notebook/folders'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Separator } from '@/components/ui/separator'
@@ -26,12 +29,17 @@ const sidebarWasOpen = () => !/(?:^|;\s*)sidebar_state=false(?:;|$)/.test(docume
 
 function WorkspaceLayout() {
   const { workspace, session } = Route.useRouteContext()
+  const [sidebarWidth, setSidebarWidth] = useState(storedSidebarWidth)
   return (
     <NotebookFoldersProvider key={workspace.id} wsId={workspace.id} canEdit={workspace.role !== 'viewer'}>
-      <SidebarProvider defaultOpen={sidebarWasOpen()} className="h-svh min-h-0">
-        <AppSidebar workspace={workspace} session={session} />
+      <SidebarProvider
+        defaultOpen={sidebarWasOpen()}
+        className="h-svh min-h-0"
+        style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
+      >
+        <AppSidebar workspace={workspace} session={session} onResize={setSidebarWidth} />
         <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
-          <header className="flex h-10 shrink-0 items-center gap-2 border-b px-3">
+          <header className="flex h-10 shrink-0 items-center gap-2 border-b px-3 print:hidden">
             <Tooltip>
               <TooltipTrigger asChild>
                 <SidebarTrigger className="-ml-1" />
@@ -42,6 +50,9 @@ function WorkspaceLayout() {
             </Tooltip>
             <Separator orientation="vertical" className="mr-1 data-[orientation=vertical]:h-4" />
             <PageTitle wsId={workspace.id} workspace={workspace.name} />
+            <div className="ml-auto">
+              <ThemeMenu />
+            </div>
           </header>
           {/* Pages scroll here; full-height ones (SQL console, lineage, tables) fill it with h-full. */}
           <div className="min-h-0 flex-1 overflow-y-auto">
