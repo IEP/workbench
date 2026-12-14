@@ -137,3 +137,67 @@ func TestWorkbookDecimalsAndDates(t *testing.T) {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
 }
+
+// A schema names spreadsheet columns by header or letter; a value that doesn't fit a declared type
+// fails the import, detection none makes the rest text.
+func TestWorkbookSchema(t *testing.T) {
+	e := setup(t)
+	wb := workbook(t, []string{"Data"}, [][][]any{{
+		{"id", "amount", "code"},
+		{1.0, 12.5, 7.0},
+		{2.0, "unknown", 42.0},
+	}})
+	p, err := e.upload(t, "schema.xlsx", wb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{Schema: null.StringFrom("C string, amount number"), TypeDetection: null.StringFrom("none")}
+	if p, err = e.imports.Preview(e.ctx, e.access, p.DraftID, null.ValueFrom(opts)); err != nil || p.Error.Valid {
+		t.Fatalf("%+v %v", p, err)
+	}
+	var types []string
+	for _, c := range p.Columns {
+		types = append(types, c.Name+" "+c.Type+"/"+c.Detected)
+	}
+	if got := strings.Join(types, ", "); got != "id VARCHAR/BIGINT, amount DOUBLE/VARCHAR, code VARCHAR/BIGINT" || p.Options.Schema != opts.Schema {
+		t.Fatalf("got %s %+v", got, p.Options)
+	}
+	_, err = e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "strict"})
+	if err == nil || err.Error() != "Column 'amount': 1 value didn't fit DOUBLE, the type the schema declares" {
+		t.Fatalf("got %v", err)
+	}
+	// Chosen per column, the same type is lenient.
+	r, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "lenient", Columns: []tabular.Choice{{Key: "B", Type: null.StringFrom("DECIMAL(38,10)")}}})
+	if err != nil || len(r.Warnings) == 0 {
+		t.Fatal(r, err)
+	}
+	if got := e.rows(t, "SELECT typeof(id), typeof(code), count(amount) FROM lenient GROUP BY ALL"); got != "VARCHAR\tVARCHAR\t1" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+// Missing-value markers in a declared column fail the import like any misfit; undeclared, they're NULL.
+func TestWorkbookSchemaMarkers(t *testing.T) {
+	e := setup(t)
+	wb := workbook(t, []string{"Data"}, [][][]any{{
+		{"region", "amount"},
+		{"North", 12.5},
+		{"South", "n/a"},
+		{"East", ".."},
+	}})
+	p, err := e.upload(t, "markers.xlsx", wb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Columns[1].Type != "DOUBLE" {
+		t.Fatalf("markers decide no type: %+v", p.Columns)
+	}
+	_, err = e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "strict_markers", Options: null.ValueFrom(Options{Schema: null.StringFrom("amount float")})})
+	if err == nil || err.Error() != "Column 'amount': 2 missing-value markers (like n/a, .., [c]) where the schema declares DOUBLE" {
+		t.Fatalf("got %v", err)
+	}
+	r, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "loose_markers"})
+	if err != nil || r.Rows != 3 || e.rows(t, "SELECT count(amount) FROM loose_markers") != "1" {
+		t.Fatal(r, err)
+	}
+}

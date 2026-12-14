@@ -48,9 +48,18 @@ type ImportOptions struct {
 	// Single-label rows ("Region: North") become a `section` column.
 	SectionRows *bool `protobuf:"varint,15,opt,name=section_rows,json=sectionRows,proto3,oneof" json:"section_rows,omitempty"`
 	// CSV/TSV: title lines above the header.
-	SkipRows      *int32  `protobuf:"varint,16,opt,name=skip_rows,json=skipRows,proto3,oneof" json:"skip_rows,omitempty"`
-	HasHeader     *bool   `protobuf:"varint,17,opt,name=has_header,json=hasHeader,proto3,oneof" json:"has_header,omitempty"`
-	Delimiter     *string `protobuf:"bytes,18,opt,name=delimiter,proto3,oneof" json:"delimiter,omitempty"`
+	SkipRows  *int32  `protobuf:"varint,16,opt,name=skip_rows,json=skipRows,proto3,oneof" json:"skip_rows,omitempty"`
+	HasHeader *bool   `protobuf:"varint,17,opt,name=has_header,json=hasHeader,proto3,oneof" json:"has_header,omitempty"`
+	Delimiter *string `protobuf:"bytes,18,opt,name=delimiter,proto3,oneof" json:"delimiter,omitempty"`
+	// CSV/TSV, JSON lines and Excel: how the types of columns the schema doesn't declare are found:
+	// "sample" (default: from the first rows), "full" (the whole file; Excel always samples) or "none"
+	// (every such column is text).
+	TypeDetection *string `protobuf:"bytes,19,opt,name=type_detection,json=typeDetection,proto3,oneof" json:"type_detection,omitempty"`
+	// CSV/TSV, JSON lines and Excel: declared column types by name. Plain ("id int, name string, notes"),
+	// a CREATE TABLE, JSON ({"id": "integer"}, a list or {"fields": [...]} of {name, type}) or a JSON
+	// Schema; type names from SQL, BigQuery, Spark, pandas and more. A column left out, without a type or
+	// typed AUTO is detected. Values that don't fit a declared type become NULL.
+	Schema        *string `protobuf:"bytes,20,opt,name=schema,proto3,oneof" json:"schema,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -211,6 +220,20 @@ func (x *ImportOptions) GetDelimiter() string {
 	return ""
 }
 
+func (x *ImportOptions) GetTypeDetection() string {
+	if x != nil && x.TypeDetection != nil {
+		return *x.TypeDetection
+	}
+	return ""
+}
+
+func (x *ImportOptions) GetSchema() string {
+	if x != nil && x.Schema != nil {
+		return *x.Schema
+	}
+	return ""
+}
+
 type SheetInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Index         int32                  `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
@@ -348,9 +371,11 @@ type PreviewColumn struct {
 	NonEmpty *int64 `protobuf:"varint,4,opt,name=non_empty,json=nonEmpty,proto3,oneof" json:"non_empty,omitempty"`
 	Nulls    *int64 `protobuf:"varint,5,opt,name=nulls,proto3,oneof" json:"nulls,omitempty"`
 	// Cells that don't fit the chosen type (they become NULL).
-	Errors        *int64   `protobuf:"varint,6,opt,name=errors,proto3,oneof" json:"errors,omitempty"`
-	Summary       *string  `protobuf:"bytes,7,opt,name=summary,proto3,oneof" json:"summary,omitempty"`
-	Examples      []string `protobuf:"bytes,8,rep,name=examples,proto3" json:"examples,omitempty"`
+	Errors   *int64   `protobuf:"varint,6,opt,name=errors,proto3,oneof" json:"errors,omitempty"`
+	Summary  *string  `protobuf:"bytes,7,opt,name=summary,proto3,oneof" json:"summary,omitempty"`
+	Examples []string `protobuf:"bytes,8,rep,name=examples,proto3" json:"examples,omitempty"`
+	// The type detected from the data; `type` differs when the schema or type detection declares another.
+	DetectedType  string `protobuf:"bytes,9,opt,name=detected_type,json=detectedType,proto3" json:"detected_type,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -439,6 +464,13 @@ func (x *PreviewColumn) GetExamples() []string {
 		return x.Examples
 	}
 	return nil
+}
+
+func (x *PreviewColumn) GetDetectedType() string {
+	if x != nil {
+		return x.DetectedType
+	}
+	return ""
 }
 
 // A preview row: null cells are unset.
@@ -1286,8 +1318,12 @@ type PasteImportRequest struct {
 	Table       string                 `protobuf:"bytes,2,opt,name=table,proto3" json:"table,omitempty"`
 	// csv, tsv or jsonl (default csv).
 	Format string `protobuf:"bytes,3,opt,name=format,proto3" json:"format,omitempty"`
-	// With a header row for csv and tsv.
-	Data          string `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
+	// With a header row for csv and tsv (unless options say otherwise).
+	Data string `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
+	// Unset: detected.
+	Options *ImportOptions `protobuf:"bytes,5,opt,name=options,proto3" json:"options,omitempty"`
+	// Keys are the source column names.
+	Columns       []*ColumnChoice `protobuf:"bytes,6,rep,name=columns,proto3" json:"columns,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1348,6 +1384,20 @@ func (x *PasteImportRequest) GetData() string {
 		return x.Data
 	}
 	return ""
+}
+
+func (x *PasteImportRequest) GetOptions() *ImportOptions {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *PasteImportRequest) GetColumns() []*ColumnChoice {
+	if x != nil {
+		return x.Columns
+	}
+	return nil
 }
 
 type PasteImportResponse struct {
@@ -2009,7 +2059,7 @@ var File_workbench_v1_import_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_import_proto_rawDesc = "" +
 	"\n" +
-	"\x19workbench/v1/import.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\x8f\b\n" +
+	"\x19workbench/v1/import.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xf6\b\n" +
 	"\rImportOptions\x12\x19\n" +
 	"\x05sheet\x18\x01 \x01(\x05H\x00R\x05sheet\x88\x01\x01\x12\x19\n" +
 	"\x05range\x18\x02 \x01(\tH\x01R\x05range\x88\x01\x01\x12$\n" +
@@ -2033,7 +2083,9 @@ const file_workbench_v1_import_proto_rawDesc = "" +
 	"\tskip_rows\x18\x10 \x01(\x05H\rR\bskipRows\x88\x01\x01\x12\"\n" +
 	"\n" +
 	"has_header\x18\x11 \x01(\bH\x0eR\thasHeader\x88\x01\x01\x12!\n" +
-	"\tdelimiter\x18\x12 \x01(\tH\x0fR\tdelimiter\x88\x01\x01B\b\n" +
+	"\tdelimiter\x18\x12 \x01(\tH\x0fR\tdelimiter\x88\x01\x01\x12*\n" +
+	"\x0etype_detection\x18\x13 \x01(\tH\x10R\rtypeDetection\x88\x01\x01\x12\x1b\n" +
+	"\x06schema\x18\x14 \x01(\tH\x11R\x06schema\x88\x01\x01B\b\n" +
 	"\x06_sheetB\b\n" +
 	"\x06_rangeB\x0e\n" +
 	"\f_header_rowsB\x12\n" +
@@ -2051,7 +2103,9 @@ const file_workbench_v1_import_proto_rawDesc = "" +
 	"_skip_rowsB\r\n" +
 	"\v_has_headerB\f\n" +
 	"\n" +
-	"_delimiter\"M\n" +
+	"_delimiterB\x11\n" +
+	"\x0f_type_detectionB\t\n" +
+	"\a_schema\"M\n" +
 	"\tSheetInfo\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -2061,7 +2115,7 @@ const file_workbench_v1_import_proto_rawDesc = "" +
 	"\vheader_rows\x18\x02 \x01(\x05R\n" +
 	"headerRows\x12\x1b\n" +
 	"\tdata_rows\x18\x03 \x01(\x05R\bdataRows\x12\x14\n" +
-	"\x05notes\x18\x04 \x03(\tR\x05notes\"\x8d\x02\n" +
+	"\x05notes\x18\x04 \x03(\tR\x05notes\"\xb2\x02\n" +
 	"\rPreviewColumn\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -2070,7 +2124,8 @@ const file_workbench_v1_import_proto_rawDesc = "" +
 	"\x05nulls\x18\x05 \x01(\x03H\x01R\x05nulls\x88\x01\x01\x12\x1b\n" +
 	"\x06errors\x18\x06 \x01(\x03H\x02R\x06errors\x88\x01\x01\x12\x1d\n" +
 	"\asummary\x18\a \x01(\tH\x03R\asummary\x88\x01\x01\x12\x1a\n" +
-	"\bexamples\x18\b \x03(\tR\bexamplesB\f\n" +
+	"\bexamples\x18\b \x03(\tR\bexamples\x12#\n" +
+	"\rdetected_type\x18\t \x01(\tR\fdetectedTypeB\f\n" +
 	"\n" +
 	"_non_emptyB\b\n" +
 	"\x06_nullsB\t\n" +
@@ -2152,12 +2207,14 @@ const file_workbench_v1_import_proto_rawDesc = "" +
 	"\x14DiscardImportRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x19\n" +
 	"\bdraft_id\x18\x02 \x01(\tR\adraftId\"\x17\n" +
-	"\x15DiscardImportResponse\"y\n" +
+	"\x15DiscardImportResponse\"\xe6\x01\n" +
 	"\x12PasteImportRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x14\n" +
 	"\x05table\x18\x02 \x01(\tR\x05table\x12\x16\n" +
 	"\x06format\x18\x03 \x01(\tR\x06format\x12\x12\n" +
-	"\x04data\x18\x04 \x01(\tR\x04data\"s\n" +
+	"\x04data\x18\x04 \x01(\tR\x04data\x125\n" +
+	"\aoptions\x18\x05 \x01(\v2\x1b.workbench.v1.ImportOptionsR\aoptions\x124\n" +
+	"\acolumns\x18\x06 \x03(\v2\x1a.workbench.v1.ColumnChoiceR\acolumns\"s\n" +
 	"\x13PasteImportResponse\x12,\n" +
 	"\x06source\x18\x01 \x01(\v2\x14.workbench.v1.SourceR\x06source\x12\x12\n" +
 	"\x04rows\x18\x02 \x01(\x03R\x04rows\x12\x1a\n" +
@@ -2293,35 +2350,37 @@ var file_workbench_v1_import_proto_depIdxs = []int32{
 	0,  // 10: workbench.v1.CommitImportRequest.options:type_name -> workbench.v1.ImportOptions
 	12, // 11: workbench.v1.CommitImportRequest.columns:type_name -> workbench.v1.ColumnChoice
 	30, // 12: workbench.v1.CommitImportResponse.source:type_name -> workbench.v1.Source
-	30, // 13: workbench.v1.PasteImportResponse.source:type_name -> workbench.v1.Source
-	29, // 14: workbench.v1.Connection.params:type_name -> workbench.v1.Connection.ParamsEntry
-	31, // 15: workbench.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
-	19, // 16: workbench.v1.ListConnectionsResponse.connections:type_name -> workbench.v1.Connection
-	19, // 17: workbench.v1.CreateConnectionResponse.connection:type_name -> workbench.v1.Connection
-	26, // 18: workbench.v1.ListConnectionTablesResponse.tables:type_name -> workbench.v1.TableRef
-	8,  // 19: workbench.v1.ImportService.CreateRemoteImport:input_type -> workbench.v1.CreateRemoteImportRequest
-	10, // 20: workbench.v1.ImportService.PreviewImport:input_type -> workbench.v1.PreviewImportRequest
-	13, // 21: workbench.v1.ImportService.CommitImport:input_type -> workbench.v1.CommitImportRequest
-	15, // 22: workbench.v1.ImportService.DiscardImport:input_type -> workbench.v1.DiscardImportRequest
-	17, // 23: workbench.v1.ImportService.PasteImport:input_type -> workbench.v1.PasteImportRequest
-	20, // 24: workbench.v1.ConnectionService.ListConnections:input_type -> workbench.v1.ListConnectionsRequest
-	22, // 25: workbench.v1.ConnectionService.CreateConnection:input_type -> workbench.v1.CreateConnectionRequest
-	24, // 26: workbench.v1.ConnectionService.DeleteConnection:input_type -> workbench.v1.DeleteConnectionRequest
-	27, // 27: workbench.v1.ConnectionService.ListConnectionTables:input_type -> workbench.v1.ListConnectionTablesRequest
-	9,  // 28: workbench.v1.ImportService.CreateRemoteImport:output_type -> workbench.v1.CreateRemoteImportResponse
-	11, // 29: workbench.v1.ImportService.PreviewImport:output_type -> workbench.v1.PreviewImportResponse
-	14, // 30: workbench.v1.ImportService.CommitImport:output_type -> workbench.v1.CommitImportResponse
-	16, // 31: workbench.v1.ImportService.DiscardImport:output_type -> workbench.v1.DiscardImportResponse
-	18, // 32: workbench.v1.ImportService.PasteImport:output_type -> workbench.v1.PasteImportResponse
-	21, // 33: workbench.v1.ConnectionService.ListConnections:output_type -> workbench.v1.ListConnectionsResponse
-	23, // 34: workbench.v1.ConnectionService.CreateConnection:output_type -> workbench.v1.CreateConnectionResponse
-	25, // 35: workbench.v1.ConnectionService.DeleteConnection:output_type -> workbench.v1.DeleteConnectionResponse
-	28, // 36: workbench.v1.ConnectionService.ListConnectionTables:output_type -> workbench.v1.ListConnectionTablesResponse
-	28, // [28:37] is the sub-list for method output_type
-	19, // [19:28] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	0,  // 13: workbench.v1.PasteImportRequest.options:type_name -> workbench.v1.ImportOptions
+	12, // 14: workbench.v1.PasteImportRequest.columns:type_name -> workbench.v1.ColumnChoice
+	30, // 15: workbench.v1.PasteImportResponse.source:type_name -> workbench.v1.Source
+	29, // 16: workbench.v1.Connection.params:type_name -> workbench.v1.Connection.ParamsEntry
+	31, // 17: workbench.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
+	19, // 18: workbench.v1.ListConnectionsResponse.connections:type_name -> workbench.v1.Connection
+	19, // 19: workbench.v1.CreateConnectionResponse.connection:type_name -> workbench.v1.Connection
+	26, // 20: workbench.v1.ListConnectionTablesResponse.tables:type_name -> workbench.v1.TableRef
+	8,  // 21: workbench.v1.ImportService.CreateRemoteImport:input_type -> workbench.v1.CreateRemoteImportRequest
+	10, // 22: workbench.v1.ImportService.PreviewImport:input_type -> workbench.v1.PreviewImportRequest
+	13, // 23: workbench.v1.ImportService.CommitImport:input_type -> workbench.v1.CommitImportRequest
+	15, // 24: workbench.v1.ImportService.DiscardImport:input_type -> workbench.v1.DiscardImportRequest
+	17, // 25: workbench.v1.ImportService.PasteImport:input_type -> workbench.v1.PasteImportRequest
+	20, // 26: workbench.v1.ConnectionService.ListConnections:input_type -> workbench.v1.ListConnectionsRequest
+	22, // 27: workbench.v1.ConnectionService.CreateConnection:input_type -> workbench.v1.CreateConnectionRequest
+	24, // 28: workbench.v1.ConnectionService.DeleteConnection:input_type -> workbench.v1.DeleteConnectionRequest
+	27, // 29: workbench.v1.ConnectionService.ListConnectionTables:input_type -> workbench.v1.ListConnectionTablesRequest
+	9,  // 30: workbench.v1.ImportService.CreateRemoteImport:output_type -> workbench.v1.CreateRemoteImportResponse
+	11, // 31: workbench.v1.ImportService.PreviewImport:output_type -> workbench.v1.PreviewImportResponse
+	14, // 32: workbench.v1.ImportService.CommitImport:output_type -> workbench.v1.CommitImportResponse
+	16, // 33: workbench.v1.ImportService.DiscardImport:output_type -> workbench.v1.DiscardImportResponse
+	18, // 34: workbench.v1.ImportService.PasteImport:output_type -> workbench.v1.PasteImportResponse
+	21, // 35: workbench.v1.ConnectionService.ListConnections:output_type -> workbench.v1.ListConnectionsResponse
+	23, // 36: workbench.v1.ConnectionService.CreateConnection:output_type -> workbench.v1.CreateConnectionResponse
+	25, // 37: workbench.v1.ConnectionService.DeleteConnection:output_type -> workbench.v1.DeleteConnectionResponse
+	28, // 38: workbench.v1.ConnectionService.ListConnectionTables:output_type -> workbench.v1.ListConnectionTablesResponse
+	30, // [30:39] is the sub-list for method output_type
+	21, // [21:30] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_import_proto_init() }

@@ -180,6 +180,8 @@ In `sql`, a bare column belongs to the cube. `{CUBE}` is the cube itself, `{memb
 ```sh
 workbench imports file ./orders.csv --table orders        # csv, tsv, jsonl, parquet, xlsx
 workbench imports file ./budget.xlsx --dry-run            # preview only, nothing imported
+workbench imports file ./orders.csv --types 'id int, placed date, amount decimal(10,2)' --exclude notes
+workbench imports file ./events.jsonl --types-file events.schema.json --type-detection full
 printf 'city,population\nBerlin,3850000\n' | workbench imports paste --table cities -
 workbench imports paste --table events ./events.jsonl     # csv, tsv, jsonl text; format from the extension
 workbench imports remote --kind url --url https://example.com/cities.csv --table cities
@@ -190,6 +192,8 @@ workbench sources list
 workbench tables refresh events                           # re-read a snapshot now
 workbench tables schedule events --every 60               # minutes; --clear removes it
 ```
+
+Column types of CSV, TSV, JSON-lines and Excel imports are detected from the first rows. `--types` (or `--types-file`) declares some or all of them by column name: `'id int, name string, notes'`, a `CREATE TABLE`, `{"id": "integer"}`, a BigQuery/Frictionless field list or a JSON Schema. Type names from SQL, BigQuery, Spark and pandas work; a column without a type, typed `auto`, or left out is detected. A value that doesn't fit a declared type fails the import, with the column and value in the message. `--type-detection full` scans the whole file instead of a sample, `none` makes undeclared columns text. `--exclude a,b` leaves columns out; they're read as text, so their values never fail the import. Check with `--dry-run` first.
 
 If you leave out `--table`, the table gets the preview's suggested name. Remote imports are snapshots: the data is copied once. Refresh it, or schedule a refresh, to pick up changes.
 

@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -23,10 +22,23 @@ func TypeChoices() []string {
 	return []string{"VARCHAR", "BIGINT", "DOUBLE", "DECIMAL(38,10)", "BOOLEAN", "DATE", "TIMESTAMP"}
 }
 
-// Column is a source column as DuckDB inferred it (DESCRIBE's name and type).
+// Column is a source column: its name, the type it is imported as, and the type the reader detects
+// (DESCRIBE's) when the two differ.
 type Column struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
+	// The reader's own type; empty means Type.
+	Detected string `json:"detected,omitempty"`
+	// Type is declared by a schema: a value that doesn't fit it fails the import (a type chosen per
+	// column makes it NULL instead).
+	Declared bool `json:"declared,omitempty"`
+}
+
+func (c Column) detected() string {
+	if c.Detected != "" {
+		return c.Detected
+	}
+	return c.Type
 }
 
 // Choice is the user's decision for one preview column. Unset fields keep what was detected.
@@ -41,22 +53,75 @@ type Choice struct {
 // Included is Include, true unless set to false.
 func (c Choice) Included() bool { return !c.Include.Valid || c.Include.Bool }
 
+// Typed says whether a format takes a schema and type detection options: delimited text and JSON lines,
+// which DuckDB reads by guessing types (Parquet and databases carry theirs).
+func Typed(format string) bool { return format == "csv" || format == "tsv" || format == "jsonl" }
+
+// ReadFunc is the table function reading a source with text options; detected is the source's columns
+// as the reader infers them (JSON lines needs them to read some as text), asText the columns to read
+// as VARCHAR.
+type ReadFunc func(text Text, detected []Column, asText []string) (string, error)
+
+// Infer is the source's columns as imported: described with the text options' type detection, then
+// (typed formats) every column text under detection none and the schema's declared types applied.
+// Errors from the source come back as they are (wrap them with SourceError).
+func Infer(ctx context.Context, q Querier, read ReadFunc, text Text, typed bool) ([]Column, error) {
+	from, err := read(text, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	cols, err := Describe(ctx, q, from)
+	if err != nil || !typed {
+		return cols, err
+	}
+	mode, err := text.Detection()
+	if err != nil {
+		return nil, err
+	}
+	schema, err := text.ParsedSchema()
+	if err != nil {
+		return nil, err
+	}
+	if mode == DetectNone {
+		for i := range cols {
+			cols[i].Detected, cols[i].Type = cols[i].Type, "VARCHAR"
+		}
+	}
+	return schema.Apply(cols)
+}
+
 // Plan is the target table's columns and the expressions filling them from the source columns.
 type Plan struct {
-	// One per target column, reading the source column (cast when the user changed its type) and
-	// named after the target column.
+	// One per target column, reading the source column (cast when its import type isn't the detected
+	// one) and named after the target column.
 	Exprs []string
-	// The source columns whose type was changed: delimited text reads them as VARCHAR (Read's asText),
-	// so a value the inferred type can't hold doesn't fail the import before TRY_CAST sees it.
-	Retyped []string
+	// The target columns, with their types.
+	Columns []Column
+	// Source columns typed sources read as VARCHAR (ReadFunc's asText): the converted ones, so a value
+	// the detected type can't hold doesn't fail the import before TRY_CAST sees it, and the excluded
+	// ones, which then can't fail it at all.
+	AsText []string
+	// The source columns converted to a type chosen per column: values that don't convert are NULL.
+	// (A schema's declared types fail the query instead.)
+	Converted []string
 }
 
 // Select is the SELECT list of the plan.
 func (p Plan) Select() string { return strings.Join(p.Exprs, ", ") }
 
-// PlanColumns applies the choices to the source columns. A changed type must be one of TypeChoices(); values
-// that don't convert are NULL. text says the source is delimited text read with Read (see Plan.Retyped).
-func PlanColumns(source []Column, choices []Choice, text bool) (Plan, error) {
+// Query is the plan's SELECT reading the source with read: the columns as planned.
+func (p Plan) Query(read ReadFunc, text Text, source []Column) (string, error) {
+	from, err := read(text, source, p.AsText)
+	if err != nil {
+		return "", err
+	}
+	return "SELECT " + p.Select() + " FROM " + from, nil
+}
+
+// PlanColumns applies the choices to the source columns (as Infer gives them). A chosen type must be
+// one of TypeChoices(), a DECIMAL(p,s) or the column's own; values that don't convert are NULL. typed
+// says the source is read with Read in a Typed format (see Plan.AsText).
+func PlanColumns(source []Column, choices []Choice, typed bool) (Plan, error) {
 	byKey := make(map[string]Choice, len(choices))
 	for _, c := range choices {
 		byKey[c.Key] = c
@@ -66,6 +131,9 @@ func PlanColumns(source []Column, choices []Choice, text bool) (Plan, error) {
 	for _, col := range source {
 		choice, chosen := byKey[col.Name]
 		if chosen && !choice.Included() {
+			if typed {
+				p.AsText = append(p.AsText, col.Name)
+			}
 			continue
 		}
 		name := col.Name
@@ -77,28 +145,73 @@ func PlanColumns(source []Column, choices []Choice, text bool) (Plan, error) {
 			return Plan{}, apperr.Invalid("Duplicate column name '%s'", name)
 		}
 		names[lower] = true
-		expr := duck.Ident(col.Name)
+		target, detected, strict := col.Type, col.detected(), col.Declared
 		if wanted := strings.TrimSpace(choice.Type.String); chosen && wanted != "" && !sameType(wanted, col.Type) {
-			i := slices.IndexFunc(TypeChoices(), func(t string) bool { return sameType(t, wanted) })
-			if i < 0 {
+			strict = false
+			if sameType(wanted, detected) {
+				target = detected
+			} else if t, ok := importType(wanted); ok {
+				target = t
+			} else {
 				return Plan{}, apperr.Invalid("Unsupported column type '%s'", wanted)
 			}
-			typ := TypeChoices()[i]
-			if text {
+		}
+		expr := duck.Ident(col.Name)
+		// The detected type is read as is (the reader fails on a value that doesn't fit it); any other is
+		// converted from the column read as text.
+		if !sameType(target, detected) {
+			if _, ok := importType(target); !ok {
+				return Plan{}, apperr.Invalid("Unsupported column type '%s'", target)
+			}
+			if typed {
+				p.AsText = append(p.AsText, col.Name)
+			}
+			switch {
+			case typed && target == "VARCHAR":
+				// Read as text already.
+			case strict:
+				expr = checkedCast(col.Name, expr, target, typed)
+			case typed:
 				// DuckDB pushes a cast of a CSV column into the reader, where TRY_CAST fails like CAST does;
 				// concat keeps it out (and NULL stays NULL).
-				expr = "CASE WHEN " + expr + " IS NULL THEN NULL ELSE TRY_CAST(concat(" + expr + ", '') AS " + typ + ") END"
-			} else {
-				expr = "TRY_CAST(" + expr + " AS " + typ + ")"
+				expr = "CASE WHEN " + expr + " IS NULL THEN NULL ELSE TRY_CAST(concat(" + expr + ", '') AS " + target + ") END"
+			default:
+				expr = "TRY_CAST(" + expr + " AS " + target + ")"
 			}
-			p.Retyped = append(p.Retyped, col.Name)
+			if !strict && target != "VARCHAR" {
+				p.Converted = append(p.Converted, col.Name)
+			}
 		}
 		p.Exprs = append(p.Exprs, expr+" AS "+duck.Ident(name))
+		p.Columns = append(p.Columns, Column{Name: name, Type: target})
 	}
 	if len(p.Exprs) == 0 {
 		return Plan{}, apperr.Invalid("No columns selected")
 	}
 	return p, nil
+}
+
+// schemaMisfit ends the message of checkedCast's error.
+const schemaMisfit = "(the type the schema declares)"
+
+// IsSchemaMisfit says whether err is a value that doesn't fit a schema's declared type (checkedCast).
+func IsSchemaMisfit(err error) bool {
+	var de *duck.Error
+	return errors.As(err, &de) && strings.Contains(de.Message, schemaMisfit)
+}
+
+// checkedCast converts expr to typ, failing the query on a value that doesn't fit with a message naming
+// the column and the value; blank text is NULL. typed: expr is read as text (see PlanColumns).
+func checkedCast(column, expr, typ string, typed bool) string {
+	v := expr
+	if typed {
+		v = "concat(" + expr + ", '')"
+	}
+	cast := "TRY_CAST(" + v + " AS " + typ + ")"
+	msg := "concat(" + duck.String("Column '"+column+"': the value '") + ", left(" + v + "::VARCHAR, 80), " +
+		duck.String("' isn't a valid "+typ+" "+schemaMisfit) + ")"
+	return "CASE WHEN " + expr + " IS NULL OR trim(" + v + "::VARCHAR) = '' THEN NULL WHEN " + cast + " IS NULL THEN error(" + msg +
+		") ELSE " + cast + " END"
 }
 
 // sameType compares type names the way DuckDB spells them back (case and spaces aside).
@@ -108,11 +221,19 @@ func sameType(a, b string) bool {
 }
 
 // Read is the table function reading a file of format (csv | tsv | jsonl | parquet) at location, a
-// local path or an s3:// URL. Text options apply to csv and tsv (unset ones are detected by DuckDB);
-// the asText columns are read as VARCHAR. Delimited text reads strictly: a row that doesn't fit fails
+// local path or an s3:// URL. Text options apply to csv and tsv (unset ones are detected by DuckDB),
+// type detection to them and jsonl; the asText columns are read as VARCHAR (jsonl: detected, the
+// columns as described, is then required). Delimited text reads strictly: a row that doesn't fit fails
 // the query.
-func Read(format, location string, text Text, asText []string) (string, error) {
+func Read(format, location string, text Text, detected []Column, asText []string) (string, error) {
 	loc := duck.String(location)
+	mode := DetectSample
+	if Typed(format) {
+		var err error
+		if mode, err = text.Detection(); err != nil {
+			return "", err
+		}
+	}
 	switch format {
 	case "csv", "tsv":
 		args := []string{loc, "auto_detect = true", "header = " + strconv.FormatBool(text.Header())}
@@ -129,6 +250,9 @@ func Read(format, location string, text Text, asText []string) (string, error) {
 		if text.SkipRows.Valid {
 			args = append(args, "skip = "+strconv.Itoa(text.Skip()))
 		}
+		if mode == DetectFull {
+			args = append(args, "sample_size = -1")
+		}
 		if len(asText) > 0 {
 			types := make([]string, len(asText))
 			for i, c := range asText {
@@ -138,7 +262,30 @@ func Read(format, location string, text Text, asText []string) (string, error) {
 		}
 		return "read_csv(" + strings.Join(args, ", ") + ")", nil
 	case "jsonl":
-		return "read_json(" + loc + ", format = 'newline_delimited')", nil
+		args := []string{loc, "format = 'newline_delimited'"}
+		if mode == DetectFull {
+			args = append(args, "sample_size = -1")
+		}
+		if len(asText) > 0 {
+			// read_json takes every column's type or none.
+			if len(detected) == 0 {
+				return "", errors.New("reading JSON columns as text needs the detected columns")
+			}
+			text := make(map[string]bool, len(asText))
+			for _, c := range asText {
+				text[c] = true
+			}
+			cols := make([]string, len(detected))
+			for i, c := range detected {
+				t := c.detected()
+				if text[c.Name] {
+					t = "VARCHAR"
+				}
+				cols[i] = duck.String(c.Name) + ": " + duck.String(t)
+			}
+			args = append(args, "columns = {"+strings.Join(cols, ", ")+"}")
+		}
+		return "read_json(" + strings.Join(args, ", ") + ")", nil
 	case "parquet":
 		return "read_parquet(" + loc + ")", nil
 	}

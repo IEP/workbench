@@ -57,7 +57,7 @@ func TestDescribeSampleAndRetype(t *testing.T) {
 		"b.jsonl": "{\"n\": 1.5, \"tags\": [1, 2]}\n{\"n\": \"NaN\", \"tags\": null}\n",
 	}
 	session(t, files, func(ctx context.Context, s *duck.Session) error {
-		from, err := Read("csv", filepath.Join(s.Files, "a.csv"), Resolved(1, true, ";"), nil)
+		from, err := Read("csv", filepath.Join(s.Files, "a.csv"), Resolved(1, true, ";"), nil, nil)
 		if err != nil {
 			return err
 		}
@@ -65,7 +65,7 @@ func TestDescribeSampleAndRetype(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if want := []Column{{"id", "BIGINT"}, {"name", "VARCHAR"}, {"price", "VARCHAR"}}; !reflect.DeepEqual(cols, want) {
+		if want := []Column{{Name: "id", Type: "BIGINT"}, {Name: "name", Type: "VARCHAR"}, {Name: "price", Type: "VARCHAR"}}; !reflect.DeepEqual(cols, want) {
 			t.Fatalf("columns %v", cols)
 		}
 		rows, more, err := Sample(ctx, s, from, cols, 2)
@@ -80,11 +80,11 @@ func TestDescribeSampleAndRetype(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		from, _ = Read("csv", filepath.Join(s.Files, "a.csv"), Resolved(1, true, ";"), plan.Retyped)
+		from, _ = Read("csv", filepath.Join(s.Files, "a.csv"), Resolved(1, true, ";"), nil, plan.AsText)
 		if _, err := s.Exec(ctx, "CREATE TABLE t AS SELECT "+plan.Select()+" FROM "+from); err != nil {
 			return err
 		}
-		got, _, err := Sample(ctx, s, "t", []Column{{"id", "VARCHAR"}, {"name", "VARCHAR"}, {"price", "DOUBLE"}}, 10)
+		got, _, err := Sample(ctx, s, "t", []Column{{Name: "id", Type: "VARCHAR"}, {Name: "name", Type: "VARCHAR"}, {Name: "price", Type: "DOUBLE"}}, 10)
 		if err != nil {
 			return err
 		}
@@ -92,7 +92,7 @@ func TestDescribeSampleAndRetype(t *testing.T) {
 			t.Fatalf("retyped %v", cells(got))
 		}
 
-		from, _ = Read("jsonl", filepath.Join(s.Files, "b.jsonl"), Text{}, nil)
+		from, _ = Read("jsonl", filepath.Join(s.Files, "b.jsonl"), Text{}, nil, nil)
 		cols, err = Describe(ctx, s, "(SELECT n::DOUBLE AS n, tags FROM "+from+")")
 		if err != nil {
 			return err
@@ -117,7 +117,7 @@ func TestBadRowFails(t *testing.T) {
 	}
 	body.WriteString("oops,x\n")
 	session(t, map[string]string{"big.csv": body.String()}, func(ctx context.Context, s *duck.Session) error {
-		from, _ := Read("csv", filepath.Join(s.Files, "big.csv"), Text{}, nil)
+		from, _ := Read("csv", filepath.Join(s.Files, "big.csv"), Text{}, nil, nil)
 		_, err := s.Exec(ctx, "CREATE TABLE t AS SELECT * FROM "+from)
 		err = SourceError(err, "Import failed: ", func(m string) string { return strings.ReplaceAll(m, "oops", "***") })
 		if apperr.KindOf(err) != apperr.KindInvalid || !strings.HasPrefix(err.Error(), "Import failed: ") ||

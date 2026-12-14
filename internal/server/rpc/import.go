@@ -71,10 +71,7 @@ func (h *ImportHandler) CommitImport(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
-	choices := make([]tabular.Choice, len(m.Columns))
-	for i, c := range m.Columns {
-		choices[i] = tabular.Choice{Key: c.Key, Name: nullString(c.Name), Type: nullString(c.Type), Include: nullBool(c.Include)}
-	}
+	choices := choicesFromProto(m.Columns)
 	r, err := h.imports.Commit(ctx, a, m.DraftId, ingest.CommitRequest{
 		Table: m.Table, Options: importOptionsFromProto(m.Options), Columns: choices,
 	})
@@ -101,7 +98,9 @@ func (h *ImportHandler) PasteImport(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.imports.Paste(ctx, a, m.Table, m.Format, m.Data)
+	r, err := h.imports.Paste(ctx, a, ingest.PasteRequest{
+		Table: m.Table, Format: m.Format, Data: m.Data, Options: importOptionsFromProto(m.Options), Columns: choicesFromProto(m.Columns),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -189,4 +188,12 @@ func (h *ConnectionHandler) ListConnectionTables(ctx context.Context, req *conne
 		out[i] = &v1.TableRef{Schema: t.Schema, Name: t.Name, Type: t.Type.Ptr()}
 	}
 	return connect.NewResponse(&v1.ListConnectionTablesResponse{Tables: out}), nil
+}
+
+func choicesFromProto(cols []*v1.ColumnChoice) []tabular.Choice {
+	choices := make([]tabular.Choice, len(cols))
+	for i, c := range cols {
+		choices[i] = tabular.Choice{Key: c.Key, Name: nullString(c.Name), Type: nullString(c.Type), Include: nullBool(c.Include)}
+	}
+	return choices
 }

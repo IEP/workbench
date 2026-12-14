@@ -195,6 +195,19 @@ func (s fakeImports) CommitImport(_ context.Context, req *connect.Request[v1.Com
 	return connect.NewResponse(&v1.CommitImportResponse{Source: &v1.Source{Table: req.Msg.Table}, Rows: 2, Warnings: []string{"1 bad date"}}), nil
 }
 
+func (s fakeImports) PreviewImport(_ context.Context, req *connect.Request[v1.PreviewImportRequest]) (*connect.Response[v1.PreviewImportResponse], error) {
+	s.f.record("PreviewImport", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.PreviewImportResponse{Preview: &v1.ImportPreview{
+		DraftId: req.Msg.DraftId, Kind: "file", Format: "csv", SuggestedTable: "orders", Options: req.Msg.Options,
+		Columns: []*v1.PreviewColumn{{Key: "id", Name: "id", Type: "VARCHAR", DetectedType: "BIGINT"}, {Key: "Notes", Name: "Notes", Type: "VARCHAR"}},
+	}}), nil
+}
+
+func (s fakeImports) DiscardImport(_ context.Context, req *connect.Request[v1.DiscardImportRequest]) (*connect.Response[v1.DiscardImportResponse], error) {
+	s.f.record("DiscardImport", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.DiscardImportResponse{}), nil
+}
+
 func (s fakeImports) PasteImport(_ context.Context, req *connect.Request[v1.PasteImportRequest]) (*connect.Response[v1.PasteImportResponse], error) {
 	s.f.record("PasteImport", req.Header(), req.Msg)
 	return connect.NewResponse(&v1.PasteImportResponse{Source: &v1.Source{Table: req.Msg.Table}, Rows: 1}), nil
@@ -623,6 +636,54 @@ func TestImportsPaste(t *testing.T) {
 				t.Errorf("pasted %q as %s into %s", got.Data, got.Format, got.Table)
 			}
 		})
+	}
+}
+
+// The type flags re-preview the draft with the schema and detection, and commit with them and the
+// excluded columns (matched to the preview's, ignoring case); paste sends them along.
+func TestImportsTypeFlags(t *testing.T) {
+	dir := t.TempDir()
+	csv := filepath.Join(dir, "orders.csv")
+	schema := filepath.Join(dir, "schema.sql")
+	if err := os.WriteFile(csv, []byte("id,Notes\n1,x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(schema, []byte("CREATE TABLE t (id TEXT)"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, srv := newFakeServer(t)
+	_, stderr, err := runCLI(t, srv, "", "-w", "sales", "imports", "file", csv, "--types-file", schema, "--type-detection", "full", "--exclude", "notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pv := f.request("PreviewImport").(*v1.PreviewImportRequest)
+	if pv.DraftId != "d1" || pv.Options.GetSchema() != "CREATE TABLE t (id TEXT)" || pv.Options.GetTypeDetection() != "full" {
+		t.Errorf("preview %v", pv)
+	}
+	cm := f.request("CommitImport").(*v1.CommitImportRequest)
+	if cm.Options.GetSchema() == "" || len(cm.Columns) != 1 || cm.Columns[0].Key != "Notes" || cm.Columns[0].GetInclude() {
+		t.Errorf("commit %v", cm)
+	}
+	if !strings.Contains(stderr, "VARCHAR (detected BIGINT)") {
+		t.Errorf("preview output %q", stderr)
+	}
+
+	for _, bad := range [][]string{
+		{"--exclude", "nope"}, {"--type-detection", "guess"}, {"--types", "a int", "--types-file", schema},
+	} {
+		_, _, err := runCLI(t, srv, "", append([]string{"-w", "sales", "imports", "file", csv}, bad...)...)
+		if ExitCode(err) != ExitInvalid {
+			t.Errorf("%v: got %v", bad, err)
+		}
+	}
+
+	_, _, err = runCLI(t, srv, "a,b\n1,2\n", "-w", "sales", "imports", "paste", "--table", "t", "--types", "a int", "--exclude", "b", "-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pr := f.request("PasteImport").(*v1.PasteImportRequest)
+	if pr.Options.GetSchema() != "a int" || len(pr.Columns) != 1 || pr.Columns[0].Key != "b" || pr.Columns[0].GetInclude() {
+		t.Errorf("paste %v", pr)
 	}
 }
 
