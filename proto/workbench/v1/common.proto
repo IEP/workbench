@@ -52,6 +52,8 @@ message TableInfo {
   string engine = 3;
   optional int64 rows = 4;
   repeated Column columns = 5;
+  // Set when it's a cube's pre-aggregation: that cube's name.
+  optional string cube = 6;
 }
 
 message Source {
@@ -85,6 +87,8 @@ enum CellKind {
   CELL_KIND_CHART = 2;
   CELL_KIND_MARKDOWN = 3;
   CELL_KIND_AI = 4;
+  // A cube query, as JSON in content.
+  CELL_KIND_CUBE = 5;
 }
 
 message Cell {
@@ -93,7 +97,7 @@ message Cell {
   CellKind kind = 3;
   optional string name = 4;
   string content = 5;
-  // Chart cells: {sourceCellId, type, x, y}. Free-form for other kinds.
+  // Chart cells: {sourceCellId, type, x, y} (the source is a SQL or cube cell). Free-form for other kinds.
   google.protobuf.Struct config = 6;
   optional int64 analysis_id = 7;
   google.protobuf.Timestamp updated_at = 8;

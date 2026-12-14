@@ -108,6 +108,34 @@ type Analysis struct {
 	UpdatedAt   time.Time
 	RefreshedAt null.Time
 	Schedule    RefreshSchedule
+	// Set when the analysis is a cube's pre-aggregation: it then changes only through the cube's YAML.
+	CubeID null.Int
+}
+
+// Cube is a semantic model over the workspace's tables, defined in YAML: dimensions, measures, segments,
+// joins to other cubes, and pre-aggregations (table analyses it owns).
+type Cube struct {
+	ID          int64
+	WorkspaceID int64
+	// Fixed at creation (the YAML's name).
+	Name string
+	YAML string
+	// Workspace tables its SQL reads, from the parse tree.
+	DependsOn []string
+	// Why the last build of its pre-aggregations failed (they build in the background after a save).
+	BuildError null.String
+	CreatedBy  null.Int
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+// CubeCell is a notebook's cube cell, found when a cube is deleted.
+type CubeCell struct {
+	ID            int64
+	NotebookID    int64
+	NotebookTitle string
+	// The cube query, as JSON.
+	Content string
 }
 
 // AIThread is an assistant conversation, one per notebook and user (or free-standing).

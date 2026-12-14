@@ -88,6 +88,8 @@ message TableDetail {
   repeated string used_by = 10;
   // Set for refreshable tables (snapshot imports, table analyses).
   RefreshSchedule schedule = 11;
+  // Set when it's a cube's pre-aggregation: that cube's name (it changes only through the cube's YAML).
+  optional string cube = 12;
 }
 
 message GetTableRequest {
@@ -162,7 +164,7 @@ message DeleteTableResponse {
 
 message LineageNode {
   string id = 1;
-  // source | analysis | table | view | external | missing
+  // source | analysis | table | view | cube | external | missing
   string kind = 2;
   string label = 3;
   optional string detail = 4;

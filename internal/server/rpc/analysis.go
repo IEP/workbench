@@ -9,6 +9,7 @@ import (
 	v1 "github.com/IEP/workbench/gen/workbench/v1"
 	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
 	"github.com/IEP/workbench/internal/analysis"
+	"github.com/IEP/workbench/internal/domain"
 	"github.com/IEP/workbench/internal/domain/entities"
 )
 
@@ -16,13 +17,14 @@ import (
 type AnalysisHandler struct {
 	access   *Access
 	analyses *analysis.Service
+	cubes    domain.CubeRepo
 }
 
 var _ workbenchv1connect.AnalysisServiceHandler = (*AnalysisHandler)(nil)
 
 // NewAnalysisHandler returns the handler: viewers read analyses, editors create and change them.
-func NewAnalysisHandler(access *Access, analyses *analysis.Service) *AnalysisHandler {
-	return &AnalysisHandler{access: access, analyses: analyses}
+func NewAnalysisHandler(access *Access, analyses *analysis.Service, cubes domain.CubeRepo) *AnalysisHandler {
+	return &AnalysisHandler{access: access, analyses: analyses, cubes: cubes}
 }
 
 func (h *AnalysisHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -158,6 +160,11 @@ func (h *AnalysisHandler) toProto(ctx context.Context, x entities.Analysis, all 
 	}
 	if ok {
 		p.CellId, p.NotebookId = &c.ID, &c.NotebookID
+	}
+	if x.CubeID.Valid {
+		if cb, err := h.cubes.Get(ctx, x.WorkspaceID, x.CubeID.Int64); err == nil {
+			p.Cube = &cb.Name
+		}
 	}
 	return p, nil
 }

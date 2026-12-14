@@ -189,6 +189,7 @@ func toAnalysis(r sqlcdb.Analysis) entities.Analysis {
 			EveryMinutes: r.RefreshEveryMinutes, AttemptAt: r.RefreshAttemptAt, Error: r.RefreshError,
 			ScheduledBy: r.RefreshScheduledBy,
 		},
+		CubeID: r.CubeID,
 	}
 }
 
@@ -213,7 +214,7 @@ func (r *AnalysisRepo) Create(ctx context.Context, a entities.Analysis) (int64, 
 		DependsOn: encodeStrings(a.DependsOn), External: encodeStrings(a.External), CreatedBy: a.CreatedBy,
 		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, RefreshedAt: a.RefreshedAt,
 		RefreshEveryMinutes: a.Schedule.EveryMinutes, RefreshAttemptAt: a.Schedule.AttemptAt,
-		RefreshError: a.Schedule.Error, RefreshScheduledBy: a.Schedule.ScheduledBy,
+		RefreshError: a.Schedule.Error, RefreshScheduledBy: a.Schedule.ScheduledBy, CubeID: a.CubeID,
 	})
 }
 

@@ -73,8 +73,8 @@ func TestIntArguments(t *testing.T) {
 		want int
 	}{{nil, 5}, {7.0, 7}, {"12", 12}, {"x", 5}, {1e300, 2147483647}}
 	for _, tt := range tests {
-		if got := intArg(map[string]any{"limit": tt.in}, "limit", 5); got != tt.want {
-			t.Errorf("intArg(%v) = %d, want %d", tt.in, got, tt.want)
+		if got := limitArg(map[string]any{"limit": tt.in}, 5); got != tt.want {
+			t.Errorf("limitArg(%v) = %d, want %d", tt.in, got, tt.want)
 		}
 	}
 }
@@ -101,7 +101,7 @@ func TestToolsReadOnly(t *testing.T) {
 	}
 	queries := query.NewService(engine, cfg)
 	sources := store.NewDataSourceRepo(db)
-	tools := NewTools(queries, analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db)))
+	tools := NewTools(queries, analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db), store.NewCubeRepo(db)), nil)
 	owner := entities.WorkspaceAccess{Workspace: entities.Workspace{ID: id}, Role: entities.RoleOwner}
 	if _, err := queries.RunSmall(ctx, owner, "CREATE TABLE ai_orders AS SELECT * FROM (VALUES ('North', 10), ('South', 5)) v(region, amount)", nil); err != nil {
 		t.Fatal(err)

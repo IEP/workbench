@@ -62,7 +62,7 @@ func TestUpload(t *testing.T) {
 	box := auth.NewSecretBox(cfg, log)
 	importer := remote.NewImporter(engine, box, cfg, ingest.AddressRule(cfg))
 	imports := ingest.NewService(engine, workspace.NewTableLocks(), db.Tx(), store.NewImportDraftRepo(db), sources,
-		analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db)), ingest.NewStaging(cfg, engine), importer,
+		analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db), store.NewCubeRepo(db)), ingest.NewStaging(cfg, engine), importer,
 		remote.NewConnections(importer, box, connections, sources), cfg, log)
 	route := NewUploadRoute(workspace.NewService(db.Tx(), workspaces, users, engine, log), imports, log)
 	mux := http.NewServeMux()

@@ -33,13 +33,14 @@ type Notebook struct {
 // CellKind is what a cell holds, which decides how Content and Config are read.
 type CellKind string
 
-// The cell kinds: SQL to run, a chart of another cell's result, a markdown note, and an assistant
-// conversation.
+// The cell kinds: SQL to run, a chart of another cell's result, a markdown note, an assistant
+// conversation, and a cube query (JSON in Content).
 const (
 	CellSQL      CellKind = "sql"
 	CellChart    CellKind = "chart"
 	CellMarkdown CellKind = "markdown"
 	CellAI       CellKind = "ai"
+	CellCube     CellKind = "cube"
 )
 
 // Cell is one entry of a notebook.

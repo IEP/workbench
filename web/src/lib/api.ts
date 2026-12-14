@@ -11,6 +11,7 @@ import * as assistantPb from '@/gen/workbench/v1/assistant_pb'
 import * as authPb from '@/gen/workbench/v1/auth_pb'
 import * as catalogPb from '@/gen/workbench/v1/catalog_pb'
 import * as commonPb from '@/gen/workbench/v1/common_pb'
+import * as cubePb from '@/gen/workbench/v1/cube_pb'
 import * as importPb from '@/gen/workbench/v1/import_pb'
 import * as notebookPb from '@/gen/workbench/v1/notebook_pb'
 import * as queryPb from '@/gen/workbench/v1/query_pb'
@@ -25,7 +26,15 @@ export type Session = {
 }
 export type Column = { name: string; type: string }
 export type TableKind = 'source' | 'analysis' | 'table' | 'view'
-export type TableInfo = { name: string; kind: TableKind; engine: string; rows: number | null; columns: Column[] }
+export type TableInfo = {
+  name: string
+  kind: TableKind
+  engine: string
+  rows: number | null
+  columns: Column[]
+  /** Set when it's a cube's pre-aggregation: that cube's name. */
+  cube: string | null
+}
 export type Materialization = 'view' | 'table'
 export type Analysis = {
   id: number
@@ -43,6 +52,8 @@ export type Analysis = {
   warnings: string[]
   /** Placeholder name → type: a parameterized analysis (a table macro), read as name(p1, p2, …) in order of first use. */
   params: Record<string, string>
+  /** Set when it is a cube's pre-aggregation: it then changes only through the cube's YAML. */
+  cube: string | null
 }
 export type TableDetail = {
   name: string
@@ -57,11 +68,13 @@ export type TableDetail = {
   usedBy: string[]
   /** Set for refreshable tables (snapshot imports, table analyses). */
   schedule: RefreshSchedule | null
+  /** Set when it's a cube's pre-aggregation: that cube's name (it changes only through the cube's YAML). */
+  cube: string | null
 }
 export type RefreshSchedule = { everyMinutes: number | null; lastAttemptAt: string | null; lastError: string | null }
 export type LineageNode = {
   id: string
-  kind: TableKind | 'external' | 'missing'
+  kind: TableKind | 'cube' | 'external' | 'missing'
   label: string
   detail: string | null
   broken: boolean
@@ -79,7 +92,7 @@ export type Source = {
   createdAt: string
   refreshedAt: string | null
 }
-export type CellKind = 'sql' | 'chart' | 'markdown' | 'ai'
+export type CellKind = 'sql' | 'chart' | 'markdown' | 'ai' | 'cube'
 export type ChartType = 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'combo' | 'histogram' | 'heatmap' | 'kpi'
 export type ChartConfig = { sourceCellId?: number; type?: ChartType; x?: string; y?: string[] }
 export type Cell = {
@@ -243,6 +256,8 @@ export type ProviderKey = {
 }
 export type ProposedCell =
   | { kind: 'sql' | 'markdown'; content: string; title?: string }
+  /** A cube query, as JSON (a cube cell's content). */
+  | { kind: 'cube'; content: string; title?: string }
   /** A query plus a chart of its result; adding it adds both cells. */
   | { kind: 'chart'; content: string; title?: string; chart: { type: ChartType; x: string; y: string[] } }
 export type ToolUse = { name: string; input: unknown; ok?: boolean; summary?: string }
@@ -272,6 +287,88 @@ export type QueryEvent =
   | { type: 'error'; message: string; code: string }
 
 export type ExportFormat = 'csv' | 'tsv' | 'jsonl' | 'parquet'
+
+// ---- cubes (the semantic layer) ----------------------------------------------
+
+/** A dimension, measure or segment; `name` is cube.member. */
+export type CubeMember = {
+  name: string
+  title: string
+  description: string
+  /** Dimensions: string, number, time or boolean. Measures: count, count_distinct, sum, avg, min, max or number. Segments: empty. */
+  type: string
+  format: string
+  primaryKey: boolean
+}
+export type PreAggregation = {
+  name: string
+  /** The table analysis it is kept in (cube__name). */
+  table: string
+  measures: string[]
+  dimensions: string[]
+  timeDimension: string
+  granularity: string
+  /** Built from the current YAML: queries may be served from it. */
+  ready: boolean
+  refreshedAt: string | null
+  refreshEveryMinutes: number | null
+  refreshError: string | null
+}
+/** Line 0: the whole document. */
+export type CubeProblem = { line: number; message: string }
+export type Cube = {
+  id: number
+  name: string
+  title: string
+  description: string
+  yaml: string
+  dimensions: CubeMember[]
+  measures: CubeMember[]
+  segments: CubeMember[]
+  joins: string[]
+  preAggregations: PreAggregation[]
+  dependsOn: string[]
+  createdAt: string
+  updatedAt: string
+  /** Set when the stored YAML no longer validates. */
+  problems: CubeProblem[]
+  /** Its pre-aggregations are being built in the background (after a save or a first refresh). */
+  building: boolean
+  /** Why the last background build failed. */
+  buildError: string | null
+}
+export type Granularity = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'
+export type CubeOperator =
+  | 'equals' | 'not_equals' | 'contains' | 'not_contains' | 'starts_with' | 'gt' | 'gte' | 'lt' | 'lte'
+  | 'set' | 'not_set' | 'in_date_range' | 'before_date' | 'after_date'
+/** A time dimension: grouped by a granularity, and/or limited to [from, to] (both included). */
+export type CubeTimeDimension = { dimension: string; granularity?: Granularity; dateRange?: string[] }
+export type CubeFilter = { member: string; operator: CubeOperator; values: string[] }
+/** A selected member; a time dimension with a granularity is cube.member.granularity. */
+export type CubeOrder = { member: string; desc: boolean }
+/** A cube query. Members are cube.member. Its JSON form (snake_case) is what a cube cell keeps: see lib/cube.ts. */
+export type CubeQuery = {
+  measures: string[]
+  dimensions: string[]
+  timeDimensions: CubeTimeDimension[]
+  filters: CubeFilter[]
+  segments: string[]
+  order: CubeOrder[]
+  /** 0: none. */
+  limit: number
+}
+export type CubeColumn = { key: string; title: string; type: string; format: string; kind: 'dimension' | 'time' | 'measure' }
+export type CompiledCubeQuery = {
+  sql: string
+  /** Pass these with the SQL: filter values are bound, never in the SQL. */
+  params: Record<string, string>
+  columns: CubeColumn[]
+  /** cube.name of the pre-aggregation serving it, if any. */
+  preAggregation: string | null
+  refreshedAt: string | null
+  /** The query as JSON (for a cube cell). */
+  json: string
+}
 
 // ---- errors ---------------------------------------------------------------
 
@@ -370,6 +467,7 @@ const rpc = {
   notebook: client(notebookPb.NotebookService),
   query: client(queryPb.QueryService),
   assistant: client(assistantPb.AssistantService),
+  cube: client(cubePb.CubeService),
 }
 
 // ---- scalar conversions ---------------------------------------------------
@@ -419,6 +517,7 @@ const CELL_KINDS: Record<commonPb.CellKind, CellKind> = {
   [commonPb.CellKind.CHART]: 'chart',
   [commonPb.CellKind.MARKDOWN]: 'markdown',
   [commonPb.CellKind.AI]: 'ai',
+  [commonPb.CellKind.CUBE]: 'cube',
 }
 const toCellKind = (k: commonPb.CellKind): CellKind => CELL_KINDS[k] ?? 'sql'
 const CELL_KIND: Record<CellKind, commonPb.CellKind> = {
@@ -426,6 +525,7 @@ const CELL_KIND: Record<CellKind, commonPb.CellKind> = {
   chart: commonPb.CellKind.CHART,
   markdown: commonPb.CellKind.MARKDOWN,
   ai: commonPb.CellKind.AI,
+  cube: commonPb.CellKind.CUBE,
 }
 
 const MATERIALIZATIONS: Record<commonPb.Materialization, Materialization> = {
@@ -447,7 +547,13 @@ const ACTIONS = ['edit', 'delete', 'restore'] as const
 const SOURCE_KINDS = ['file', 'url', 's3', 'postgresql', 'mysql'] as const
 const IMPORT_FORMATS = ['csv', 'tsv', 'jsonl', 'parquet', 'xlsx', 'postgresql', 'mysql'] as const
 const CONNECTION_KINDS = ['postgresql', 'mysql', 's3'] as const
-const LINEAGE_KINDS = ['source', 'analysis', 'table', 'view', 'external', 'missing'] as const
+const LINEAGE_KINDS = ['source', 'analysis', 'table', 'view', 'cube', 'external', 'missing'] as const
+const GRANULARITIES = ['hour', 'day', 'week', 'month', 'quarter', 'year'] as const
+const CUBE_OPERATORS = [
+  'equals', 'not_equals', 'contains', 'not_contains', 'starts_with', 'gt', 'gte', 'lt', 'lte', 'set', 'not_set',
+  'in_date_range', 'before_date', 'after_date',
+] as const
+const CUBE_COLUMN_KINDS = ['dimension', 'time', 'measure'] as const
 
 // ---- message mappers ------------------------------------------------------
 
@@ -481,6 +587,7 @@ const toTableInfo = (t: commonPb.TableInfo): TableInfo => ({
   engine: t.engine,
   rows: optNum(t.rows),
   columns: t.columns.map(toColumn),
+  cube: opt(t.cube),
 })
 
 const toSource = (s: commonPb.Source): Source => ({
@@ -510,6 +617,7 @@ const toAnalysis = (a: analysisPb.Analysis): Analysis => ({
   refreshedAt: iso(a.refreshedAt),
   warnings: a.warnings,
   params: { ...a.params },
+  cube: opt(a.cube),
 })
 
 const toSchedule = (s: catalogPb.RefreshSchedule): RefreshSchedule => ({
@@ -519,6 +627,7 @@ const toSchedule = (s: catalogPb.RefreshSchedule): RefreshSchedule => ({
 })
 
 const toTableDetail = (t: catalogPb.TableDetail): TableDetail => ({
+  cube: opt(t.cube),
   name: t.name,
   kind: toTableKind(t.kind),
   engine: t.engine,
@@ -738,6 +847,7 @@ function toProposedCell(p: assistantPb.ProposedCell): ProposedCell {
       chart: { type: oneOf(CHART_TYPES, p.chart.type, 'bar'), x: p.chart.x, y: p.chart.y },
     }
   }
+  if (p.kind === 'cube') return { kind: 'cube', content: p.content, title }
   return { kind: p.kind === 'markdown' ? 'markdown' : 'sql', content: p.content, title }
 }
 
@@ -783,6 +893,71 @@ function toQueryEvent(e: queryPb.RunQueryResponse['event']): QueryEvent | null {
     default: return e satisfies never
   }
 }
+
+const toCubeMember = (m: cubePb.CubeMember): CubeMember => ({
+  name: m.name,
+  title: m.title,
+  description: m.description,
+  type: m.type,
+  format: m.format,
+  primaryKey: m.primaryKey,
+})
+
+const toPreAggregation = (p: cubePb.PreAggregation): PreAggregation => ({
+  name: p.name,
+  table: p.table,
+  measures: p.measures,
+  dimensions: p.dimensions,
+  timeDimension: p.timeDimension,
+  granularity: p.granularity,
+  ready: p.ready,
+  refreshedAt: iso(p.refreshedAt),
+  refreshEveryMinutes: opt(p.refreshEveryMinutes),
+  refreshError: opt(p.refreshError),
+})
+
+const toCubeProblem = (p: cubePb.CubeProblem): CubeProblem => ({ line: p.line, message: p.message })
+
+const toCube = (c: cubePb.Cube): Cube => ({
+  id: num(c.id),
+  name: c.name,
+  title: c.title,
+  description: c.description,
+  yaml: c.yaml,
+  dimensions: c.dimensions.map(toCubeMember),
+  measures: c.measures.map(toCubeMember),
+  segments: c.segments.map(toCubeMember),
+  joins: c.joins,
+  preAggregations: c.preAggregations.map(toPreAggregation),
+  dependsOn: c.dependsOn,
+  createdAt: isoReq(c.createdAt),
+  updatedAt: isoReq(c.updatedAt),
+  problems: c.problems.map(toCubeProblem),
+  building: c.building,
+  buildError: opt(c.buildError),
+})
+
+const fromCubeQuery = (q: CubeQuery): MessageInitShape<typeof cubePb.CubeQuerySchema> => ({
+  measures: q.measures,
+  dimensions: q.dimensions,
+  timeDimensions: q.timeDimensions.map((t) => ({ dimension: t.dimension, granularity: t.granularity ?? '', dateRange: t.dateRange ?? [] })),
+  filters: q.filters.map((f) => ({ member: f.member, operator: f.operator, values: f.values })),
+  segments: q.segments,
+  order: q.order.map((o) => ({ member: o.member, desc: o.desc })),
+  limit: big(q.limit),
+})
+
+const toCompiled = (r: cubePb.CompileCubeQueryResponse): CompiledCubeQuery => ({
+  sql: r.sql,
+  params: { ...r.params },
+  columns: r.columns.map((c) => ({ key: c.key, title: c.title, type: c.type, format: c.format, kind: oneOf(CUBE_COLUMN_KINDS, c.kind, 'dimension') })),
+  preAggregation: opt(r.preAggregation),
+  refreshedAt: iso(r.refreshedAt),
+  json: r.json,
+})
+
+export const isGranularity = (g: string): g is Granularity => (GRANULARITIES as readonly string[]).includes(g)
+export const isCubeOperator = (o: string): o is CubeOperator => (CUBE_OPERATORS as readonly string[]).includes(o)
 
 const toEstimate = (e: queryPb.EstimateQueryResponse): QueryEstimate => ({
   known: e.known,
@@ -1087,4 +1262,42 @@ export const api = {
   estimateQuery: (wsId: number, sql: string, params?: Record<string, string>) =>
     call(async () => toEstimate(await rpc.query.estimateQuery({ ...W(wsId), sql, params: params ?? {} }))),
   cancelQuery: (wsId: number, queryId: string) => call(async () => void (await rpc.query.cancelQuery({ ...W(wsId), queryId }))),
+
+  cubes: (wsId: number) => call(async () => (await rpc.cube.listCubes(W(wsId))).cubes.map(toCube)),
+  cube: (wsId: number, name: string) => call(async () => toCube(must((await rpc.cube.getCube({ ...W(wsId), name })).cube, 'cube'))),
+  /** Checks YAML without saving it; `name` is the cube it is a new version of (unset for a new cube). */
+  validateCube: (wsId: number, yaml: string, name?: string) =>
+    call(async () => {
+      const r = await rpc.cube.validateCube({ ...W(wsId), yaml, name })
+      return { problems: r.problems.map(toCubeProblem), cube: r.cube ? toCube(r.cube) : null }
+    }),
+  /** Warnings: pre-aggregations that couldn't be built (the cube is saved). */
+  createCube: (wsId: number, yaml: string) =>
+    call(async () => {
+      const r = await rpc.cube.createCube({ ...W(wsId), yaml })
+      return { cube: toCube(must(r.cube, 'cube')), warnings: r.warnings }
+    }),
+  updateCube: (wsId: number, name: string, yaml: string) =>
+    call(async () => {
+      const r = await rpc.cube.updateCube({ ...W(wsId), name, yaml })
+      return { cube: toCube(must(r.cube, 'cube')), warnings: r.warnings }
+    }),
+  /** Warnings: notebooks with cells querying it. */
+  deleteCube: (wsId: number, name: string) => call(async () => ({ warnings: (await rpc.cube.deleteCube({ ...W(wsId), name })).warnings })),
+  refreshPreAggregation: (wsId: number, cube: string, name: string) =>
+    call(async () => {
+      const r = await rpc.cube.refreshPreAggregation({ ...W(wsId), cube, name })
+      return { message: r.message, cube: toCube(must(r.cube, 'cube')) }
+    }),
+  /** The SQL (and params) for a cube query: a structured query, or a cube cell's JSON. draftYaml compiles against an unsaved model. */
+  compileCubeQuery: (wsId: number, query: CubeQuery | string, draftYaml?: string) =>
+    call(async () =>
+      toCompiled(
+        await rpc.cube.compileCubeQuery({
+          ...W(wsId),
+          query: typeof query === 'string' ? { case: 'json', value: query } : { case: 'cubeQuery', value: fromCubeQuery(query) },
+          draftYaml,
+        }),
+      ),
+    ),
 }

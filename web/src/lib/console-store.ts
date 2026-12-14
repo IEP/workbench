@@ -4,7 +4,15 @@ import { useSyncExternalStore } from 'react'
  * SQL console tabs and history, per workspace, kept in this browser (localStorage). Nothing reaches the server
  * until the user saves a query to a notebook or as an analysis.
  */
-export type ConsoleTab = { id: string; title: string; sql: string; view: 'table' | 'chart'; chart: Record<string, unknown> }
+export type ConsoleTab = {
+  id: string
+  title: string
+  sql: string
+  view: 'table' | 'chart'
+  chart: Record<string, unknown>
+  /** Values for the SQL's {name:Type} placeholders, by name (sent with the query, never written into it). */
+  params?: Record<string, string>
+}
 export type HistoryEntry = { id?: string; sql: string; at: number; ok: boolean; rows?: number; ms?: number }
 type State = { tabs: ConsoleTab[]; active: string; history: HistoryEntry[] }
 
@@ -13,8 +21,8 @@ const key = (ws: number) => `workbench.console.${ws}`
 const states = new Map<number, State>()
 const listeners = new Set<() => void>()
 
-function newTab(sql = '', n = 1): ConsoleTab {
-  return { id: crypto.randomUUID(), title: `Query ${n}`, sql, view: 'table', chart: {} }
+function newTab(sql = '', n = 1, params: Record<string, string> = {}): ConsoleTab {
+  return { id: crypto.randomUUID(), title: `Query ${n}`, sql, view: 'table', chart: {}, params }
 }
 
 function load(ws: number): State {
@@ -56,10 +64,10 @@ export function useConsole(ws: number) {
 
 export const consoleActions = (ws: number) => ({
   select: (id: string) => save(ws, { ...load(ws), active: id }),
-  add: (sql = '') => {
+  add: (sql = '', params: Record<string, string> = {}) => {
     const s = load(ws)
     const n = Math.max(0, ...s.tabs.map((t) => Number(/^Query (\d+)$/.exec(t.title)?.[1] ?? 0))) + 1
-    const t = newTab(sql, n)
+    const t = newTab(sql, n, params)
     save(ws, { ...s, tabs: [...s.tabs, t], active: t.id })
     return t
   },
@@ -85,9 +93,10 @@ export const consoleActions = (ws: number) => ({
 })
 
 /** Opens SQL in a new console tab (or the current one if it's empty). */
-export function openInConsole(ws: number, sql: string) {
+/** Opens SQL in the console: in the current tab when it's empty, else in a new one. params fill its placeholders. */
+export function openInConsole(ws: number, sql: string, params: Record<string, string> = {}) {
   const s = load(ws)
   const current = s.tabs.find((t) => t.id === s.active)
-  if (current && !current.sql.trim()) consoleActions(ws).update(current.id, { sql })
-  else consoleActions(ws).add(sql)
+  if (current && !current.sql.trim()) consoleActions(ws).update(current.id, { sql, params })
+  else consoleActions(ws).add(sql, params)
 }

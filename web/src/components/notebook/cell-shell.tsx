@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 
 export function CellShell({ label, accent, toolbar, children, onMove, onDelete, canEdit, className }: {
   label: ReactNode
-  accent?: 'sql' | 'chart' | 'markdown'
+  accent?: 'sql' | 'chart' | 'markdown' | 'cube'
   toolbar?: ReactNode
   children: ReactNode
   onMove: (dir: -1 | 1) => void
@@ -29,6 +29,7 @@ export function CellShell({ label, accent, toolbar, children, onMove, onDelete, 
           accent === 'sql' && 'bg-run',
           accent === 'chart' && 'bg-[#3b6fb6]',
           accent === 'markdown' && 'bg-transparent',
+          accent === 'cube' && 'bg-[#8a5cc4]',
         )}
       />
       <header className="flex h-10 items-center gap-2 border-b border-transparent px-3 group-focus-within/cell:border-border">

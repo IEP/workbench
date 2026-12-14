@@ -74,8 +74,8 @@ SELECT * FROM analysis WHERE workspace_id = ? ORDER BY name;
 
 -- name: CreateAnalysis :one
 INSERT INTO analysis (workspace_id, name, sql, materialization, depends_on, external, created_by, created_at,
-    updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by, cube_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: UpdateAnalysis :exec

@@ -11,6 +11,7 @@ import (
 	v1 "github.com/IEP/workbench/gen/workbench/v1"
 	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
 	"github.com/IEP/workbench/internal/apperr"
+	"github.com/IEP/workbench/internal/cube"
 	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/notebook"
 	"github.com/IEP/workbench/internal/query"
@@ -22,13 +23,15 @@ type NotebookHandler struct {
 	access    *Access
 	notebooks *notebook.Service
 	queries   *query.Service
+	cubes     *cube.Service
 }
 
 var _ workbenchv1connect.NotebookServiceHandler = (*NotebookHandler)(nil)
 
-// NewNotebookHandler builds the handler; queries runs a chart's source cell to check its columns.
-func NewNotebookHandler(access *Access, notebooks *notebook.Service, queries *query.Service) *NotebookHandler {
-	return &NotebookHandler{access: access, notebooks: notebooks, queries: queries}
+// NewNotebookHandler builds the handler; queries describes a chart's source cell to check its columns
+// (cubes compiles a cube cell's query first).
+func NewNotebookHandler(access *Access, notebooks *notebook.Service, queries *query.Service, cubes *cube.Service) *NotebookHandler {
+	return &NotebookHandler{access: access, notebooks: notebooks, queries: queries, cubes: cubes}
 }
 
 func (h *NotebookHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -273,14 +276,22 @@ func (h *NotebookHandler) chart(ctx context.Context, a entities.WorkspaceAccess,
 	if err != nil {
 		return notebook.ChartSpec{}, err
 	}
-	if src.Kind != entities.CellSQL {
-		return notebook.ChartSpec{}, apperr.Invalid("Cell %d is a %s cell; a chart plots a SQL cell", src.ID, src.Kind)
+	if src.Kind != entities.CellSQL && src.Kind != entities.CellCube {
+		return notebook.ChartSpec{}, apperr.Invalid("Cell %d is a %s cell; a chart plots a SQL or cube cell", src.ID, src.Kind)
 	}
 	label := fmt.Sprintf("Cell %d", src.ID)
 	if src.Content == "" {
 		return notebook.ChartSpec{}, apperr.Invalid("%s is empty", label)
 	}
-	cols, err := notebook.Columns(ctx, h.queries, a, label, src.Content, nb.Params)
+	sql, params := src.Content, nb.Params
+	if src.Kind == entities.CellCube {
+		compiled, err := h.cubes.CompileJSON(ctx, a, src.Content)
+		if err != nil {
+			return notebook.ChartSpec{}, err
+		}
+		sql, params = compiled.SQL, compiled.Params
+	}
+	cols, err := notebook.Columns(ctx, h.queries, a, label, sql, params)
 	if err != nil {
 		return notebook.ChartSpec{}, err
 	}

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Graph, layout } from '@dagrejs/dagre'
-import { AlertTriangleIcon, CloudIcon, DatabaseIcon, EyeIcon, TableIcon, WorkflowIcon } from 'lucide-react'
+import { AlertTriangleIcon, BoxIcon, CloudIcon, DatabaseIcon, EyeIcon, TableIcon, WorkflowIcon } from 'lucide-react'
 import type { LineageNode } from '@/lib/api'
 import { lineageQuery } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,7 @@ const KIND: Record<LineageNode['kind'], { icon: typeof TableIcon; label: string;
   analysis: { icon: WorkflowIcon, label: 'analysis', className: 'border-run/60' },
   table: { icon: TableIcon, label: 'table', className: 'border-border' },
   view: { icon: EyeIcon, label: 'view', className: 'border-border' },
+  cube: { icon: BoxIcon, label: 'cube', className: 'border-violet-500/50' },
   external: { icon: CloudIcon, label: 'external', className: 'border-dashed border-muted-foreground/40' },
   missing: { icon: AlertTriangleIcon, label: 'missing', className: 'border-dashed border-destructive/60' },
 }
@@ -53,7 +54,7 @@ function LineageCard({ data }: NodeProps<Node<Data>>) {
       </div>
       <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
         <span>{k.label}</span>
-        {data.detail && data.kind !== 'external' && <span className="truncate">· {data.detail}</span>}
+        {data.detail && data.kind !== 'external' && data.kind !== 'cube' && <span className="truncate">· {data.detail}</span>}
         {data.kind === 'external' && data.detail && <span>· {data.detail}</span>}
         {data.rows != null && <span className="ml-auto tabular">{formatCount(data.rows)}</span>}
         {data.broken && <span className="ml-auto text-destructive">broken</span>}
@@ -155,7 +156,9 @@ function LineagePage() {
             onNodeClick={(_, n) => void navigate({ search: n.id === focus ? {} : { focus: n.id } })}
             onNodeDoubleClick={(_, n) => {
               const d = n.data as Data
-              if (d.kind !== 'external' && d.kind !== 'missing') {
+              if (d.kind === 'cube') {
+                void navigate({ to: '/w/$ws/cubes/$cube', params: { ws: String(workspace.id), cube: d.label } })
+              } else if (d.kind !== 'external' && d.kind !== 'missing') {
                 void navigate({ to: '/w/$ws/t/$table', params: { ws: String(workspace.id), table: n.id } })
               }
             }}

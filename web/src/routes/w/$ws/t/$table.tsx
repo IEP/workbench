@@ -176,6 +176,8 @@ function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: Ta
   const [editing, setEditing] = useState(false)
   const src = detail.source
   const an = detail.analysis
+  // A cube's pre-aggregation changes only through the cube's YAML.
+  const cube = detail.cube
   const refresh = useMutation({
     // By name: records the attempt (and clears a scheduled run's error) like the schedule does.
     mutationFn: () => api.refreshTable(wsId, detail.name),
@@ -198,24 +200,29 @@ function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: Ta
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="font-mono text-xl font-semibold tracking-tight">{detail.name}</h1>
         <Badge variant="outline">{detail.kind}{an ? ` · ${an.materialization}` : ''}</Badge>
+        {cube && (
+          <Badge variant="run" asChild>
+            <Link to="/w/$ws/cubes/$cube" params={{ ws: String(wsId), cube }}>pre-aggregation of {cube}</Link>
+          </Badge>
+        )}
         <span className="text-xs text-muted-foreground tabular">
           {detail.rows != null && `${formatCount(detail.rows)} rows`}
           {detail.bytes != null && detail.bytes > 0 && ` · ${formatBytes(detail.bytes)}`}
           {` · ${detail.columns.length} columns`}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          {an && canEdit && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><PencilIcon /> Edit</Button>}
+          {an && canEdit && !cube && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><PencilIcon /> Edit</Button>}
           <Button size="sm" variant="outline" onClick={onOpenSql}><TerminalSquareIcon /> Open in SQL</Button>
           {canRefresh && (
             <Button size="sm" variant="ghost" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
               {refresh.isPending ? <Spinner /> : <RefreshCwIcon />} Refresh
             </Button>
           )}
-          {canRefresh && detail.schedule && <SchedulePicker wsId={wsId} name={detail.name} everyMinutes={detail.schedule.everyMinutes} />}
+          {canRefresh && !cube && detail.schedule && <SchedulePicker wsId={wsId} name={detail.name} everyMinutes={detail.schedule.everyMinutes} />}
           <Button size="sm" variant="ghost" asChild>
             <Link to="/w/$ws/lineage" params={{ ws: String(wsId) }} search={{ focus: detail.name }}><GitForkIcon /> Lineage</Link>
           </Button>
-          {canEdit && <Button size="icon-sm" variant="ghost" onClick={() => setDeleting(true)} aria-label="Delete table"><Trash2Icon /></Button>}
+          {canEdit && !cube && <Button size="icon-sm" variant="ghost" onClick={() => setDeleting(true)} aria-label="Delete table"><Trash2Icon /></Button>}
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">

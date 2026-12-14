@@ -307,3 +307,13 @@ func firstLine(msg string) string {
 	}
 	return m
 }
+
+// Check is Of for SELECTs the server generates from something else (a cube): its errors say what's
+// wrong without calling the SQL an analysis.
+func (d *Dependencies) Check(ctx context.Context, access entities.WorkspaceAccess, sql string) (Found, error) {
+	found, err := d.Of(ctx, access, sql)
+	if e, ok := apperr.As(err); ok && e.Kind == apperr.KindInvalid {
+		return found, apperr.Invalid("%s", strings.TrimPrefix(e.Msg, notAnalysis))
+	}
+	return found, err
+}

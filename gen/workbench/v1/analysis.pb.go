@@ -42,7 +42,9 @@ type Analysis struct {
 	Warnings []string `protobuf:"bytes,13,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	// Placeholder name → type: a parameterized analysis (a table macro), read as name(…) with one
 	// argument per parameter, in order of first use in its SQL.
-	Params        map[string]string `protobuf:"bytes,14,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Params map[string]string `protobuf:"bytes,14,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Set when it is a cube's pre-aggregation: it then changes only through the cube's YAML.
+	Cube          *string `protobuf:"bytes,15,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -173,6 +175,13 @@ func (x *Analysis) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *Analysis) GetCube() string {
+	if x != nil && x.Cube != nil {
+		return *x.Cube
+	}
+	return ""
 }
 
 type ListAnalysesRequest struct {
@@ -805,7 +814,7 @@ var File_workbench_v1_analysis_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_analysis_proto_rawDesc = "" +
 	"\n" +
-	"\x1bworkbench/v1/analysis.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\x85\x05\n" +
+	"\x1bworkbench/v1/analysis.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xa7\x05\n" +
 	"\bAnalysis\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -825,13 +834,15 @@ const file_workbench_v1_analysis_proto_rawDesc = "" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12=\n" +
 	"\frefreshed_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vrefreshedAt\x12\x1a\n" +
 	"\bwarnings\x18\r \x03(\tR\bwarnings\x12:\n" +
-	"\x06params\x18\x0e \x03(\v2\".workbench.v1.Analysis.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\x0e \x03(\v2\".workbench.v1.Analysis.ParamsEntryR\x06params\x12\x17\n" +
+	"\x04cube\x18\x0f \x01(\tH\x02R\x04cube\x88\x01\x01\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\n" +
 	"\n" +
 	"\b_cell_idB\x0e\n" +
-	"\f_notebook_id\"8\n" +
+	"\f_notebook_idB\a\n" +
+	"\x05_cube\"8\n" +
 	"\x13ListAnalysesRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\"J\n" +
 	"\x14ListAnalysesResponse\x122\n" +

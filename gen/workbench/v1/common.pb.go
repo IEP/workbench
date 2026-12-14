@@ -191,6 +191,8 @@ const (
 	CellKind_CELL_KIND_CHART       CellKind = 2
 	CellKind_CELL_KIND_MARKDOWN    CellKind = 3
 	CellKind_CELL_KIND_AI          CellKind = 4
+	// A cube query, as JSON in content.
+	CellKind_CELL_KIND_CUBE CellKind = 5
 )
 
 // Enum value maps for CellKind.
@@ -201,6 +203,7 @@ var (
 		2: "CELL_KIND_CHART",
 		3: "CELL_KIND_MARKDOWN",
 		4: "CELL_KIND_AI",
+		5: "CELL_KIND_CUBE",
 	}
 	CellKind_value = map[string]int32{
 		"CELL_KIND_UNSPECIFIED": 0,
@@ -208,6 +211,7 @@ var (
 		"CELL_KIND_CHART":       2,
 		"CELL_KIND_MARKDOWN":    3,
 		"CELL_KIND_AI":          4,
+		"CELL_KIND_CUBE":        5,
 	}
 )
 
@@ -420,12 +424,14 @@ func (x *Column) GetType() string {
 }
 
 type TableInfo struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Kind          TableKind              `protobuf:"varint,2,opt,name=kind,proto3,enum=workbench.v1.TableKind" json:"kind,omitempty"`
-	Engine        string                 `protobuf:"bytes,3,opt,name=engine,proto3" json:"engine,omitempty"`
-	Rows          *int64                 `protobuf:"varint,4,opt,name=rows,proto3,oneof" json:"rows,omitempty"`
-	Columns       []*Column              `protobuf:"bytes,5,rep,name=columns,proto3" json:"columns,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Kind    TableKind              `protobuf:"varint,2,opt,name=kind,proto3,enum=workbench.v1.TableKind" json:"kind,omitempty"`
+	Engine  string                 `protobuf:"bytes,3,opt,name=engine,proto3" json:"engine,omitempty"`
+	Rows    *int64                 `protobuf:"varint,4,opt,name=rows,proto3,oneof" json:"rows,omitempty"`
+	Columns []*Column              `protobuf:"bytes,5,rep,name=columns,proto3" json:"columns,omitempty"`
+	// Set when it's a cube's pre-aggregation: that cube's name.
+	Cube          *string `protobuf:"bytes,6,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -493,6 +499,13 @@ func (x *TableInfo) GetColumns() []*Column {
 		return x.Columns
 	}
 	return nil
+}
+
+func (x *TableInfo) GetCube() string {
+	if x != nil && x.Cube != nil {
+		return *x.Cube
+	}
+	return ""
 }
 
 type Source struct {
@@ -612,7 +625,7 @@ type Cell struct {
 	Kind     CellKind               `protobuf:"varint,3,opt,name=kind,proto3,enum=workbench.v1.CellKind" json:"kind,omitempty"`
 	Name     *string                `protobuf:"bytes,4,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	Content  string                 `protobuf:"bytes,5,opt,name=content,proto3" json:"content,omitempty"`
-	// Chart cells: {sourceCellId, type, x, y}. Free-form for other kinds.
+	// Chart cells: {sourceCellId, type, x, y} (the source is a SQL or cube cell). Free-form for other kinds.
 	Config        *structpb.Struct       `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
 	AnalysisId    *int64                 `protobuf:"varint,7,opt,name=analysis_id,json=analysisId,proto3,oneof" json:"analysis_id,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
@@ -777,14 +790,16 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\x05admin\x18\x03 \x01(\bR\x05admin\"0\n" +
 	"\x06Column\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04type\x18\x02 \x01(\tR\x04type\"\xb6\x01\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\"\xd8\x01\n" +
 	"\tTableInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.workbench.v1.TableKindR\x04kind\x12\x16\n" +
 	"\x06engine\x18\x03 \x01(\tR\x06engine\x12\x17\n" +
 	"\x04rows\x18\x04 \x01(\x03H\x00R\x04rows\x88\x01\x01\x12.\n" +
-	"\acolumns\x18\x05 \x03(\v2\x14.workbench.v1.ColumnR\acolumnsB\a\n" +
-	"\x05_rows\"\xea\x02\n" +
+	"\acolumns\x18\x05 \x03(\v2\x14.workbench.v1.ColumnR\acolumns\x12\x17\n" +
+	"\x04cube\x18\x06 \x01(\tH\x01R\x04cube\x88\x01\x01B\a\n" +
+	"\x05_rowsB\a\n" +
+	"\x05_cube\"\xea\x02\n" +
 	"\x06Source\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x14\n" +
 	"\x05table\x18\x02 \x01(\tR\x05table\x12\x12\n" +
@@ -832,13 +847,14 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\x0fMaterialization\x12\x1f\n" +
 	"\x1bMATERIALIZATION_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14MATERIALIZATION_VIEW\x10\x01\x12\x19\n" +
-	"\x15MATERIALIZATION_TABLE\x10\x02*w\n" +
+	"\x15MATERIALIZATION_TABLE\x10\x02*\x8b\x01\n" +
 	"\bCellKind\x12\x19\n" +
 	"\x15CELL_KIND_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rCELL_KIND_SQL\x10\x01\x12\x13\n" +
 	"\x0fCELL_KIND_CHART\x10\x02\x12\x16\n" +
 	"\x12CELL_KIND_MARKDOWN\x10\x03\x12\x10\n" +
-	"\fCELL_KIND_AI\x10\x04B7Z5github.com/IEP/workbench/gen/workbench/v1;workbenchv1b\x06proto3"
+	"\fCELL_KIND_AI\x10\x04\x12\x12\n" +
+	"\x0eCELL_KIND_CUBE\x10\x05B7Z5github.com/IEP/workbench/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
 	file_workbench_v1_common_proto_rawDescOnce sync.Once

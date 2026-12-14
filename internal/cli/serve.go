@@ -14,6 +14,7 @@ import (
 	"github.com/IEP/workbench/internal/auth"
 	"github.com/IEP/workbench/internal/cli/client"
 	"github.com/IEP/workbench/internal/config"
+	"github.com/IEP/workbench/internal/cube"
 	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/ingest"
 	"github.com/IEP/workbench/internal/notebook"
@@ -92,6 +93,7 @@ func Modules(configFile string, useHome bool) fx.Option {
 		notebook.Module,
 		analysis.Module,
 		refresh.Module,
+		cube.Module,
 		ingest.Module,
 		assistant.Module,
 		rpc.Module,

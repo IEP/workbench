@@ -10,7 +10,7 @@ import (
 	"github.com/IEP/workbench/internal/domain/entities"
 )
 
-// LineageNode is a lineage graph node. Kind: source | analysis | table | view | external | missing;
+// LineageNode is a lineage graph node. Kind: source | analysis | table | view | cube | external | missing;
 // Broken: an analysis reading a table that's gone.
 type LineageNode struct {
 	ID     string
@@ -103,9 +103,29 @@ func (c *Catalog) Lineage(ctx context.Context, access entities.WorkspaceAccess) 
 			l.Edges = append(l.Edges, LineageEdge{From: ext, To: t.Name})
 		}
 	}
+	// Cubes read tables; their pre-aggregations are fed by the cube (not drawn from the tables again).
+	cubes, err := c.cubes.List(ctx, access.WorkspaceID())
+	if err != nil {
+		return Lineage{}, err
+	}
+	cubeNode := map[int64]string{}
+	for _, cb := range cubes {
+		id := "cube:" + cb.Name
+		cubeNode[cb.ID] = id
+		broken := slices.ContainsFunc(cb.DependsOn, func(d string) bool { return !exists[strings.ToLower(d)] })
+		put(LineageNode{ID: id, Kind: "cube", Label: cb.Name, Detail: "cube", Broken: broken}, true)
+		for _, d := range cb.DependsOn {
+			put(LineageNode{ID: d, Kind: "missing", Label: d, Detail: "not found", Broken: true}, false)
+			l.Edges = append(l.Edges, LineageEdge{From: d, To: id})
+		}
+	}
 	for _, a := range all {
 		if !exists[strings.ToLower(a.Name)] {
 			continue // dropped outside the workbench
+		}
+		if id, ok := cubeNode[a.CubeID.Int64]; ok && a.CubeID.Valid {
+			l.Edges = append(l.Edges, LineageEdge{From: id, To: a.Name})
+			continue
 		}
 		for _, d := range a.DependsOn {
 			put(LineageNode{ID: d, Kind: "missing", Label: d, Detail: "not found", Broken: true}, false)

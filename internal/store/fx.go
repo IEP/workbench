@@ -30,6 +30,7 @@ var Module = fx.Module("store",
 		fx.Annotate(NewConnectionRepo, fx.As(new(domain.ConnectionRepo))),
 		fx.Annotate(NewAnalysisRepo, fx.As(new(domain.AnalysisRepo))),
 		fx.Annotate(NewAIThreadRepo, fx.As(new(domain.AIThreadRepo))),
+		fx.Annotate(NewCubeRepo, fx.As(new(domain.CubeRepo))),
 	),
 )
 

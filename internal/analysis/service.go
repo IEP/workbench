@@ -54,6 +54,8 @@ type NewAnalysis struct {
 	Materialization entities.Materialization
 	// The notebook cell it comes from, linked to it.
 	CellID null.Int
+	// Set by the cube service only: the analysis is that cube's pre-aggregation.
+	CubeID null.Int
 }
 
 // Saved is an updated analysis with a warning for each dependent analysis that stopped working.
@@ -157,6 +159,7 @@ func (s *Service) Create(ctx context.Context, access entities.WorkspaceAccess, i
 	a := entities.Analysis{
 		WorkspaceID: access.WorkspaceID(), Name: name, SQL: sql, Materialization: mat, DependsOn: found.Tables,
 		External: found.Functions, CreatedBy: null.IntFrom(access.UserID), CreatedAt: now, UpdatedAt: now,
+		CubeID: in.CubeID,
 	}
 	if mat == entities.MaterializeTable {
 		a.RefreshedAt = null.TimeFrom(now)
@@ -182,12 +185,30 @@ func (s *Service) Create(ctx context.Context, access entities.WorkspaceAccess, i
 // Update changes the SQL (unset: unchanged) and/or materialization (""; unchanged). Views are replaced
 // in place; tables are rebuilt and swapped. One rebuild per table at a time.
 func (s *Service) Update(ctx context.Context, access entities.WorkspaceAccess, id int64, sql null.String, mat entities.Materialization) (Saved, error) {
+	return s.change(ctx, access, id, sql, mat, false)
+}
+
+// UpdateOwned rebuilds a cube's pre-aggregation with new SQL: only the cube service, reconciling the
+// cube's YAML, may.
+func (s *Service) UpdateOwned(ctx context.Context, access entities.WorkspaceAccess, id int64, sql string) (Saved, error) {
+	return s.change(ctx, access, id, null.StringFrom(sql), entities.MaterializeTable, true)
+}
+
+// errOwned refuses changing a cube's pre-aggregation directly.
+func errOwned(name string) error {
+	return apperr.Conflict("'%s' is a cube's pre-aggregation: change the cube's YAML instead", name)
+}
+
+func (s *Service) change(ctx context.Context, access entities.WorkspaceAccess, id int64, sql null.String, mat entities.Materialization, owned bool) (Saved, error) {
 	if err := requireEditor(access); err != nil {
 		return Saved{}, err
 	}
 	a, err := s.Get(ctx, access, id)
 	if err != nil {
 		return Saved{}, err
+	}
+	if a.CubeID.Valid && !owned {
+		return Saved{}, errOwned(a.Name)
 	}
 	release, err := s.locks.Acquire(access.WorkspaceID(), a.Name)
 	if err != nil {
@@ -279,7 +300,8 @@ func (s *Service) Refresh(ctx context.Context, access entities.WorkspaceAccess, 
 	if a.Materialization != entities.MaterializeTable {
 		return a, apperr.Invalid("Views are always current; there is nothing to refresh.")
 	}
-	saved, err := s.Update(ctx, access, id, null.StringFrom(a.SQL), entities.MaterializeTable)
+	// A rebuild from its own SQL: allowed for cube pre-aggregations too.
+	saved, err := s.change(ctx, access, id, null.StringFrom(a.SQL), entities.MaterializeTable, true)
 	return saved.Analysis, err
 }
 
@@ -292,6 +314,9 @@ func (s *Service) Rename(ctx context.Context, access entities.WorkspaceAccess, i
 	a, err := s.Get(ctx, access, id)
 	if err != nil {
 		return a, err
+	}
+	if a.CubeID.Valid {
+		return a, errOwned(a.Name)
 	}
 	name, err := s.catalog.RequireNewName(ctx, access, newName)
 	if err != nil {

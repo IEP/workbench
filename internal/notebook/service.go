@@ -3,6 +3,7 @@ package notebook
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"reflect"
@@ -202,9 +203,12 @@ type NewCell struct {
 // AddCell inserts a cell at its position (or last) and renumbers the rest.
 func (s *Service) AddCell(ctx context.Context, access entities.WorkspaceAccess, notebookID int64, in NewCell) (entities.Cell, error) {
 	switch in.Kind {
-	case entities.CellSQL, entities.CellChart, entities.CellMarkdown, entities.CellAI:
+	case entities.CellSQL, entities.CellChart, entities.CellMarkdown, entities.CellAI, entities.CellCube:
 	default:
-		return entities.Cell{}, apperr.Invalid("kind must be sql, chart, markdown or ai")
+		return entities.Cell{}, apperr.Invalid("kind must be sql, chart, markdown, ai or cube")
+	}
+	if err := checkContent(in.Kind, in.Content); err != nil {
+		return entities.Cell{}, err
 	}
 	var c entities.Cell
 	err := s.tx.Execute(ctx, func(ctx context.Context) error {
@@ -254,6 +258,11 @@ func (s *Service) UpdateCell(ctx context.Context, access entities.WorkspaceAcces
 		var err error
 		if c, err = s.Cell(ctx, access, notebookID, cellID); err != nil {
 			return err
+		}
+		if p.Content.Valid {
+			if err := checkContent(c.Kind, p.Content.String); err != nil {
+				return err
+			}
 		}
 		changes := (p.Content.Valid && p.Content.String != c.Content) ||
 			(p.Config != nil && !reflect.DeepEqual(normalizeJSON(p.Config), normalizeJSON(c.Config))) ||
@@ -451,6 +460,20 @@ func (s *Service) renumber(ctx context.Context, cells []entities.Cell) error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// checkContent checks the shape of a cell's content: a cube cell holds a cube query as a JSON object
+// (or nothing yet). Whether the query works is the cube service's to say when it runs, so a draft can
+// be saved.
+func checkContent(kind entities.CellKind, content string) error {
+	if kind != entities.CellCube || strings.TrimSpace(content) == "" {
+		return nil
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(content), &obj); err != nil {
+		return apperr.Invalid("A cube cell holds a cube query as a JSON object: %s", err)
 	}
 	return nil
 }

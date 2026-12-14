@@ -39,3 +39,22 @@ export const tokensQuery = queryOptions({ queryKey: ['tokens'], queryFn: api.tok
 export const llmKeysQuery = queryOptions({ queryKey: ['llm-keys'], queryFn: api.llmKeys })
 export const assistantThreadQuery = (wsId: number, notebookId?: number) =>
   queryOptions({ queryKey: ['assistant', wsId, notebookId ?? null], queryFn: () => api.assistantThread(wsId, notebookId) })
+export const cubesQuery = (ws: number) =>
+  queryOptions({
+    queryKey: ['cubes', ws],
+    queryFn: () => api.cubes(ws),
+    refetchInterval: (q) => (q.state.data?.some((c) => c.building) ? 3000 : false),
+  })
+/** Polls while the cube's pre-aggregations build in the background. */
+export const cubeQuery = (ws: number, name: string) =>
+  queryOptions({
+    queryKey: ['cube', ws, name],
+    queryFn: () => api.cube(ws, name),
+    refetchInterval: (q) => (q.state.data?.building ? 2000 : false),
+  })
+
+/** After a cube changes: its pre-aggregation tables may have appeared, changed or gone too. */
+export function invalidateCubes(qc: QueryClient, ws: number) {
+  for (const key of ['cubes', 'cube', 'cube-compile']) void qc.invalidateQueries({ queryKey: [key, ws] })
+  invalidateCatalog(qc, ws)
+}
