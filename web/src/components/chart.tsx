@@ -121,7 +121,7 @@ function forPrint(option: echarts.EChartsOption, width: number): { option: echar
   const printed: echarts.EChartsOption = { ...option, animation: false }
   const legend = option.legend as { type?: string; top?: unknown; textStyle?: { fontSize?: number } } | undefined
   if (!legend || Array.isArray(legend) || legend.type !== 'scroll') return { option: printed, extra: 0 }
-  printed.legend = { ...legend, type: 'plain' }
+  printed.legend = { ...legend, type: 'plain' } as echarts.LegendComponentOption
   const series = (Array.isArray(option.series) ? option.series : option.series ? [option.series] : []) as {
     type?: string
     name?: string
