@@ -28,8 +28,8 @@ type CreateCubeParams struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) CreateCube(ctx context.Context, arg CreateCubeParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createCube,
+func (q *Queries) CreateCube(ctx context.Context, db DBTX, arg CreateCubeParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createCube,
 		arg.WorkspaceID,
 		arg.Name,
 		arg.Yaml,
@@ -47,8 +47,8 @@ const deleteCube = `-- name: DeleteCube :exec
 DELETE FROM cube WHERE id = ?
 `
 
-func (q *Queries) DeleteCube(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteCube, id)
+func (q *Queries) DeleteCube(ctx context.Context, db DBTX, id int64) error {
+	_, err := db.ExecContext(ctx, deleteCube, id)
 	return err
 }
 
@@ -61,8 +61,8 @@ type GetCubeParams struct {
 	ID          int64
 }
 
-func (q *Queries) GetCube(ctx context.Context, arg GetCubeParams) (Cube, error) {
-	row := q.db.QueryRowContext(ctx, getCube, arg.WorkspaceID, arg.ID)
+func (q *Queries) GetCube(ctx context.Context, db DBTX, arg GetCubeParams) (Cube, error) {
+	row := db.QueryRowContext(ctx, getCube, arg.WorkspaceID, arg.ID)
 	var i Cube
 	err := row.Scan(
 		&i.ID,
@@ -87,8 +87,8 @@ type GetCubeByNameParams struct {
 	Name        string
 }
 
-func (q *Queries) GetCubeByName(ctx context.Context, arg GetCubeByNameParams) (Cube, error) {
-	row := q.db.QueryRowContext(ctx, getCubeByName, arg.WorkspaceID, arg.Name)
+func (q *Queries) GetCubeByName(ctx context.Context, db DBTX, arg GetCubeByNameParams) (Cube, error) {
+	row := db.QueryRowContext(ctx, getCubeByName, arg.WorkspaceID, arg.Name)
 	var i Cube
 	err := row.Scan(
 		&i.ID,
@@ -117,8 +117,8 @@ type ListCubeCellsRow struct {
 	NotebookTitle string
 }
 
-func (q *Queries) ListCubeCells(ctx context.Context, workspaceID int64) ([]ListCubeCellsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listCubeCells, workspaceID)
+func (q *Queries) ListCubeCells(ctx context.Context, db DBTX, workspaceID int64) ([]ListCubeCellsRow, error) {
+	rows, err := db.QueryContext(ctx, listCubeCells, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -149,8 +149,8 @@ const listCubes = `-- name: ListCubes :many
 SELECT id, workspace_id, name, yaml, depends_on, build_error, created_by, created_at, updated_at FROM cube WHERE workspace_id = ? ORDER BY name
 `
 
-func (q *Queries) ListCubes(ctx context.Context, workspaceID int64) ([]Cube, error) {
-	rows, err := q.db.QueryContext(ctx, listCubes, workspaceID)
+func (q *Queries) ListCubes(ctx context.Context, db DBTX, workspaceID int64) ([]Cube, error) {
+	rows, err := db.QueryContext(ctx, listCubes, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -191,8 +191,8 @@ type SetCubeBuildErrorParams struct {
 	ID         int64
 }
 
-func (q *Queries) SetCubeBuildError(ctx context.Context, arg SetCubeBuildErrorParams) error {
-	_, err := q.db.ExecContext(ctx, setCubeBuildError, arg.BuildError, arg.ID)
+func (q *Queries) SetCubeBuildError(ctx context.Context, db DBTX, arg SetCubeBuildErrorParams) error {
+	_, err := db.ExecContext(ctx, setCubeBuildError, arg.BuildError, arg.ID)
 	return err
 }
 
@@ -207,8 +207,8 @@ type UpdateCubeParams struct {
 	ID        int64
 }
 
-func (q *Queries) UpdateCube(ctx context.Context, arg UpdateCubeParams) error {
-	_, err := q.db.ExecContext(ctx, updateCube,
+func (q *Queries) UpdateCube(ctx context.Context, db DBTX, arg UpdateCubeParams) error {
+	_, err := db.ExecContext(ctx, updateCube,
 		arg.Yaml,
 		arg.DependsOn,
 		arg.UpdatedAt,

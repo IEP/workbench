@@ -22,8 +22,8 @@ type DeleteTableNoteParams struct {
 	ColumnName  string
 }
 
-func (q *Queries) DeleteTableNote(ctx context.Context, arg DeleteTableNoteParams) error {
-	_, err := q.db.ExecContext(ctx, deleteTableNote, arg.WorkspaceID, arg.TableName, arg.ColumnName)
+func (q *Queries) DeleteTableNote(ctx context.Context, db DBTX, arg DeleteTableNoteParams) error {
+	_, err := db.ExecContext(ctx, deleteTableNote, arg.WorkspaceID, arg.TableName, arg.ColumnName)
 	return err
 }
 
@@ -36,8 +36,8 @@ type DeleteTableNotesParams struct {
 	TableName   string
 }
 
-func (q *Queries) DeleteTableNotes(ctx context.Context, arg DeleteTableNotesParams) error {
-	_, err := q.db.ExecContext(ctx, deleteTableNotes, arg.WorkspaceID, arg.TableName)
+func (q *Queries) DeleteTableNotes(ctx context.Context, db DBTX, arg DeleteTableNotesParams) error {
+	_, err := db.ExecContext(ctx, deleteTableNotes, arg.WorkspaceID, arg.TableName)
 	return err
 }
 
@@ -45,8 +45,8 @@ const listTableNotes = `-- name: ListTableNotes :many
 SELECT id, workspace_id, table_name, column_name, description, updated_by, updated_at FROM table_note WHERE workspace_id = ? ORDER BY table_name, column_name
 `
 
-func (q *Queries) ListTableNotes(ctx context.Context, workspaceID int64) ([]TableNote, error) {
-	rows, err := q.db.QueryContext(ctx, listTableNotes, workspaceID)
+func (q *Queries) ListTableNotes(ctx context.Context, db DBTX, workspaceID int64) ([]TableNote, error) {
+	rows, err := db.QueryContext(ctx, listTableNotes, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -85,8 +85,8 @@ type ListTableNotesOfParams struct {
 	TableName   string
 }
 
-func (q *Queries) ListTableNotesOf(ctx context.Context, arg ListTableNotesOfParams) ([]TableNote, error) {
-	rows, err := q.db.QueryContext(ctx, listTableNotesOf, arg.WorkspaceID, arg.TableName)
+func (q *Queries) ListTableNotesOf(ctx context.Context, db DBTX, arg ListTableNotesOfParams) ([]TableNote, error) {
+	rows, err := db.QueryContext(ctx, listTableNotesOf, arg.WorkspaceID, arg.TableName)
 	if err != nil {
 		return nil, err
 	}
@@ -132,8 +132,8 @@ type PutTableNoteParams struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) PutTableNote(ctx context.Context, arg PutTableNoteParams) error {
-	_, err := q.db.ExecContext(ctx, putTableNote,
+func (q *Queries) PutTableNote(ctx context.Context, db DBTX, arg PutTableNoteParams) error {
+	_, err := db.ExecContext(ctx, putTableNote,
 		arg.WorkspaceID,
 		arg.TableName,
 		arg.ColumnName,
@@ -155,7 +155,7 @@ type RenameTableNotesParams struct {
 	OldName     string
 }
 
-func (q *Queries) RenameTableNotes(ctx context.Context, arg RenameTableNotesParams) error {
-	_, err := q.db.ExecContext(ctx, renameTableNotes, arg.NewName, arg.WorkspaceID, arg.OldName)
+func (q *Queries) RenameTableNotes(ctx context.Context, db DBTX, arg RenameTableNotesParams) error {
+	_, err := db.ExecContext(ctx, renameTableNotes, arg.NewName, arg.WorkspaceID, arg.OldName)
 	return err
 }

@@ -27,49 +27,49 @@ func toUser(r sqlcdb.AppUser) entities.User {
 }
 
 func (r *UserRepo) Get(ctx context.Context, id int64) (entities.User, error) {
-	row, err := r.db.q(ctx).GetUser(ctx, id)
+	row, err := queries.GetUser(ctx, r.db.conn(ctx), id)
 	return one(row, err, toUser)
 }
 
 func (r *UserRepo) ByUsername(ctx context.Context, username string) (entities.User, error) {
-	row, err := r.db.q(ctx).GetUserByUsername(ctx, username)
+	row, err := queries.GetUserByUsername(ctx, r.db.conn(ctx), username)
 	return one(row, err, toUser)
 }
 
 func (r *UserRepo) ByOIDCSubject(ctx context.Context, subject string) (entities.User, error) {
-	row, err := r.db.q(ctx).GetUserByOIDCSubject(ctx, null.StringFrom(subject))
+	row, err := queries.GetUserByOIDCSubject(ctx, r.db.conn(ctx), null.StringFrom(subject))
 	return one(row, err, toUser)
 }
 
 func (r *UserRepo) List(ctx context.Context) ([]entities.User, error) {
-	rows, err := r.db.q(ctx).ListUsers(ctx)
+	rows, err := queries.ListUsers(ctx, r.db.conn(ctx))
 	return all(rows, err, toUser)
 }
 
 func (r *UserRepo) Create(ctx context.Context, u entities.User) (int64, error) {
-	return r.db.q(ctx).CreateUser(ctx, sqlcdb.CreateUserParams{
+	return queries.CreateUser(ctx, r.db.conn(ctx), sqlcdb.CreateUserParams{
 		Username: u.Username, DisplayName: u.DisplayName, PasswordHash: u.PasswordHash,
 		OidcSubject: u.OIDCSubject, IsAdmin: u.Admin, Disabled: u.Disabled, CreatedAt: u.CreatedAt,
 	})
 }
 
 func (r *UserRepo) Update(ctx context.Context, u entities.User) error {
-	return r.db.q(ctx).UpdateUser(ctx, sqlcdb.UpdateUserParams{
+	return queries.UpdateUser(ctx, r.db.conn(ctx), sqlcdb.UpdateUserParams{
 		DisplayName: u.DisplayName, PasswordHash: u.PasswordHash, OidcSubject: u.OIDCSubject,
 		IsAdmin: u.Admin, Disabled: u.Disabled, ID: u.ID,
 	})
 }
 
 func (r *UserRepo) Delete(ctx context.Context, id int64) error {
-	return r.db.q(ctx).DeleteUser(ctx, id)
+	return queries.DeleteUser(ctx, r.db.conn(ctx), id)
 }
 
 func (r *UserRepo) CountActiveAdmins(ctx context.Context, excludeID int64) (int64, error) {
-	return r.db.q(ctx).CountActiveAdmins(ctx, excludeID)
+	return queries.CountActiveAdmins(ctx, r.db.conn(ctx), excludeID)
 }
 
 func (r *UserRepo) CountPasswordLogins(ctx context.Context) (int64, error) {
-	return r.db.q(ctx).CountPasswordLogins(ctx)
+	return queries.CountPasswordLogins(ctx, r.db.conn(ctx))
 }
 
 // SessionRepo implements domain.SessionRepo: browser sessions in SQLite.
@@ -88,31 +88,31 @@ func toSession(r sqlcdb.UserSession) entities.Session {
 }
 
 func (r *SessionRepo) Create(ctx context.Context, s entities.Session) (int64, error) {
-	return r.db.q(ctx).CreateSession(ctx, sqlcdb.CreateSessionParams{
+	return queries.CreateSession(ctx, r.db.conn(ctx), sqlcdb.CreateSessionParams{
 		UserID: s.UserID, TokenHash: s.TokenHash, CreatedAt: s.CreatedAt, ExpiresAt: s.ExpiresAt,
 		LastSeenAt: s.LastSeenAt, UserAgent: s.UserAgent,
 	})
 }
 
 func (r *SessionRepo) ByTokenHash(ctx context.Context, hash string) (entities.Session, error) {
-	row, err := r.db.q(ctx).GetSessionByTokenHash(ctx, hash)
+	row, err := queries.GetSessionByTokenHash(ctx, r.db.conn(ctx), hash)
 	return one(row, err, toSession)
 }
 
 func (r *SessionRepo) Touch(ctx context.Context, id int64, at time.Time) error {
-	return r.db.q(ctx).TouchSession(ctx, sqlcdb.TouchSessionParams{LastSeenAt: at, ID: id})
+	return queries.TouchSession(ctx, r.db.conn(ctx), sqlcdb.TouchSessionParams{LastSeenAt: at, ID: id})
 }
 
 func (r *SessionRepo) DeleteByTokenHash(ctx context.Context, hash string) error {
-	return r.db.q(ctx).DeleteSessionByTokenHash(ctx, hash)
+	return queries.DeleteSessionByTokenHash(ctx, r.db.conn(ctx), hash)
 }
 
 func (r *SessionRepo) DeleteForUser(ctx context.Context, userID int64, keepHash string) error {
-	return r.db.q(ctx).DeleteSessionsForUser(ctx, sqlcdb.DeleteSessionsForUserParams{UserID: userID, TokenHash: keepHash})
+	return queries.DeleteSessionsForUser(ctx, r.db.conn(ctx), sqlcdb.DeleteSessionsForUserParams{UserID: userID, TokenHash: keepHash})
 }
 
 func (r *SessionRepo) DeleteExpired(ctx context.Context, now time.Time) error {
-	return r.db.q(ctx).DeleteExpiredSessions(ctx, now)
+	return queries.DeleteExpiredSessions(ctx, r.db.conn(ctx), now)
 }
 
 // TokenRepo implements domain.TokenRepo: personal access tokens in SQLite.
@@ -132,32 +132,32 @@ func toToken(r sqlcdb.ApiToken) entities.APIToken {
 }
 
 func (r *TokenRepo) Create(ctx context.Context, t entities.APIToken) (int64, error) {
-	return r.db.q(ctx).CreateToken(ctx, sqlcdb.CreateTokenParams{
+	return queries.CreateToken(ctx, r.db.conn(ctx), sqlcdb.CreateTokenParams{
 		UserID: t.UserID, Name: t.Name, SecretHash: t.SecretHash, Scope: string(t.Scope),
 		WorkspaceID: t.WorkspaceID, CreatedAt: t.CreatedAt, ExpiresAt: t.ExpiresAt,
 	})
 }
 
 func (r *TokenRepo) Get(ctx context.Context, id int64) (entities.APIToken, error) {
-	row, err := r.db.q(ctx).GetToken(ctx, id)
+	row, err := queries.GetToken(ctx, r.db.conn(ctx), id)
 	return one(row, err, toToken)
 }
 
 func (r *TokenRepo) ListActive(ctx context.Context, userID int64) ([]entities.APIToken, error) {
-	rows, err := r.db.q(ctx).ListActiveTokens(ctx, userID)
+	rows, err := queries.ListActiveTokens(ctx, r.db.conn(ctx), userID)
 	return all(rows, err, toToken)
 }
 
 func (r *TokenRepo) Revoke(ctx context.Context, id int64, at time.Time) error {
-	return r.db.q(ctx).RevokeToken(ctx, sqlcdb.RevokeTokenParams{RevokedAt: null.TimeFrom(at), ID: id})
+	return queries.RevokeToken(ctx, r.db.conn(ctx), sqlcdb.RevokeTokenParams{RevokedAt: null.TimeFrom(at), ID: id})
 }
 
 func (r *TokenRepo) RevokeAllForUser(ctx context.Context, userID int64, at time.Time) error {
-	return r.db.q(ctx).RevokeTokensForUser(ctx, sqlcdb.RevokeTokensForUserParams{RevokedAt: null.TimeFrom(at), UserID: userID})
+	return queries.RevokeTokensForUser(ctx, r.db.conn(ctx), sqlcdb.RevokeTokensForUserParams{RevokedAt: null.TimeFrom(at), UserID: userID})
 }
 
 func (r *TokenRepo) TouchUsed(ctx context.Context, id int64, at time.Time) error {
-	return r.db.q(ctx).TouchToken(ctx, sqlcdb.TouchTokenParams{LastUsedAt: null.TimeFrom(at), ID: id})
+	return queries.TouchToken(ctx, r.db.conn(ctx), sqlcdb.TouchTokenParams{LastUsedAt: null.TimeFrom(at), ID: id})
 }
 
 // ProviderKeyRepo implements domain.ProviderKeyRepo: LLM provider keys in SQLite.
@@ -176,26 +176,26 @@ func toProviderKey(r sqlcdb.ProviderKey) entities.ProviderKey {
 }
 
 func (r *ProviderKeyRepo) Create(ctx context.Context, k entities.ProviderKey) (int64, error) {
-	return r.db.q(ctx).CreateProviderKey(ctx, sqlcdb.CreateProviderKeyParams{
+	return queries.CreateProviderKey(ctx, r.db.conn(ctx), sqlcdb.CreateProviderKeyParams{
 		UserID: k.UserID, Provider: string(k.Provider), Label: k.Label, Model: k.Model, BaseUrl: k.BaseURL,
 		KeyEnc: k.KeyEnc, KeyLast4: k.KeyLast4, CreatedAt: k.CreatedAt,
 	})
 }
 
 func (r *ProviderKeyRepo) Get(ctx context.Context, id int64) (entities.ProviderKey, error) {
-	row, err := r.db.q(ctx).GetProviderKey(ctx, id)
+	row, err := queries.GetProviderKey(ctx, r.db.conn(ctx), id)
 	return one(row, err, toProviderKey)
 }
 
 func (r *ProviderKeyRepo) ListForUser(ctx context.Context, userID int64) ([]entities.ProviderKey, error) {
-	rows, err := r.db.q(ctx).ListProviderKeys(ctx, userID)
+	rows, err := queries.ListProviderKeys(ctx, r.db.conn(ctx), userID)
 	return all(rows, err, toProviderKey)
 }
 
 func (r *ProviderKeyRepo) Delete(ctx context.Context, id int64) error {
-	return r.db.q(ctx).DeleteProviderKey(ctx, id)
+	return queries.DeleteProviderKey(ctx, r.db.conn(ctx), id)
 }
 
 func (r *ProviderKeyRepo) SetKeyEnc(ctx context.Context, id int64, keyEnc string) error {
-	return r.db.q(ctx).SetProviderKeyEnc(ctx, sqlcdb.SetProviderKeyEncParams{KeyEnc: keyEnc, ID: id})
+	return queries.SetProviderKeyEnc(ctx, r.db.conn(ctx), sqlcdb.SetProviderKeyEncParams{KeyEnc: keyEnc, ID: id})
 }

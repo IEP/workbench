@@ -16,8 +16,8 @@ const clearCellAnalysis = `-- name: ClearCellAnalysis :exec
 UPDATE cell SET analysis_id = NULL WHERE analysis_id = ?
 `
 
-func (q *Queries) ClearCellAnalysis(ctx context.Context, analysisID null.Int) error {
-	_, err := q.db.ExecContext(ctx, clearCellAnalysis, analysisID)
+func (q *Queries) ClearCellAnalysis(ctx context.Context, db DBTX, analysisID null.Int) error {
+	_, err := db.ExecContext(ctx, clearCellAnalysis, analysisID)
 	return err
 }
 
@@ -34,8 +34,8 @@ type CountSiblingFoldersWithNameParams struct {
 	ExcludeID   int64
 }
 
-func (q *Queries) CountSiblingFoldersWithName(ctx context.Context, arg CountSiblingFoldersWithNameParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countSiblingFoldersWithName,
+func (q *Queries) CountSiblingFoldersWithName(ctx context.Context, db DBTX, arg CountSiblingFoldersWithNameParams) (int64, error) {
+	row := db.QueryRowContext(ctx, countSiblingFoldersWithName,
 		arg.WorkspaceID,
 		arg.ParentID,
 		arg.Name,
@@ -65,8 +65,8 @@ type CreateCellParams struct {
 	UpdatedAt  time.Time
 }
 
-func (q *Queries) CreateCell(ctx context.Context, arg CreateCellParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createCell,
+func (q *Queries) CreateCell(ctx context.Context, db DBTX, arg CreateCellParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createCell,
 		arg.NotebookID,
 		arg.Position,
 		arg.Kind,
@@ -97,8 +97,8 @@ type CreateFolderParams struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) CreateFolder(ctx context.Context, arg CreateFolderParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createFolder,
+func (q *Queries) CreateFolder(ctx context.Context, db DBTX, arg CreateFolderParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createFolder,
 		arg.WorkspaceID,
 		arg.ParentID,
 		arg.Name,
@@ -127,8 +127,8 @@ type CreateNotebookParams struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) CreateNotebook(ctx context.Context, arg CreateNotebookParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createNotebook,
+func (q *Queries) CreateNotebook(ctx context.Context, db DBTX, arg CreateNotebookParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createNotebook,
 		arg.WorkspaceID,
 		arg.FolderID,
 		arg.Title,
@@ -163,8 +163,8 @@ type CreateRevisionParams struct {
 	CreatedAt  time.Time
 }
 
-func (q *Queries) CreateRevision(ctx context.Context, arg CreateRevisionParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createRevision,
+func (q *Queries) CreateRevision(ctx context.Context, db DBTX, arg CreateRevisionParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createRevision,
 		arg.NotebookID,
 		arg.CellID,
 		arg.Action,
@@ -187,8 +187,8 @@ const deleteCell = `-- name: DeleteCell :exec
 DELETE FROM cell WHERE id = ?
 `
 
-func (q *Queries) DeleteCell(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteCell, id)
+func (q *Queries) DeleteCell(ctx context.Context, db DBTX, id int64) error {
+	_, err := db.ExecContext(ctx, deleteCell, id)
 	return err
 }
 
@@ -201,8 +201,8 @@ type DeleteFolderParams struct {
 	ID          int64
 }
 
-func (q *Queries) DeleteFolder(ctx context.Context, arg DeleteFolderParams) error {
-	_, err := q.db.ExecContext(ctx, deleteFolder, arg.WorkspaceID, arg.ID)
+func (q *Queries) DeleteFolder(ctx context.Context, db DBTX, arg DeleteFolderParams) error {
+	_, err := db.ExecContext(ctx, deleteFolder, arg.WorkspaceID, arg.ID)
 	return err
 }
 
@@ -215,8 +215,8 @@ type DeleteNotebookParams struct {
 	ID          int64
 }
 
-func (q *Queries) DeleteNotebook(ctx context.Context, arg DeleteNotebookParams) error {
-	_, err := q.db.ExecContext(ctx, deleteNotebook, arg.WorkspaceID, arg.ID)
+func (q *Queries) DeleteNotebook(ctx context.Context, db DBTX, arg DeleteNotebookParams) error {
+	_, err := db.ExecContext(ctx, deleteNotebook, arg.WorkspaceID, arg.ID)
 	return err
 }
 
@@ -229,8 +229,8 @@ type GetCellParams struct {
 	ID         int64
 }
 
-func (q *Queries) GetCell(ctx context.Context, arg GetCellParams) (Cell, error) {
-	row := q.db.QueryRowContext(ctx, getCell, arg.NotebookID, arg.ID)
+func (q *Queries) GetCell(ctx context.Context, db DBTX, arg GetCellParams) (Cell, error) {
+	row := db.QueryRowContext(ctx, getCell, arg.NotebookID, arg.ID)
 	var i Cell
 	err := row.Scan(
 		&i.ID,
@@ -258,8 +258,8 @@ type GetCellInWorkspaceParams struct {
 	WorkspaceID int64
 }
 
-func (q *Queries) GetCellInWorkspace(ctx context.Context, arg GetCellInWorkspaceParams) (Cell, error) {
-	row := q.db.QueryRowContext(ctx, getCellInWorkspace, arg.ID, arg.WorkspaceID)
+func (q *Queries) GetCellInWorkspace(ctx context.Context, db DBTX, arg GetCellInWorkspaceParams) (Cell, error) {
+	row := db.QueryRowContext(ctx, getCellInWorkspace, arg.ID, arg.WorkspaceID)
 	var i Cell
 	err := row.Scan(
 		&i.ID,
@@ -286,8 +286,8 @@ type GetFolderParams struct {
 	ID          int64
 }
 
-func (q *Queries) GetFolder(ctx context.Context, arg GetFolderParams) (Folder, error) {
-	row := q.db.QueryRowContext(ctx, getFolder, arg.WorkspaceID, arg.ID)
+func (q *Queries) GetFolder(ctx context.Context, db DBTX, arg GetFolderParams) (Folder, error) {
+	row := db.QueryRowContext(ctx, getFolder, arg.WorkspaceID, arg.ID)
 	var i Folder
 	err := row.Scan(
 		&i.ID,
@@ -310,8 +310,8 @@ type GetNotebookParams struct {
 	ID          int64
 }
 
-func (q *Queries) GetNotebook(ctx context.Context, arg GetNotebookParams) (Notebook, error) {
-	row := q.db.QueryRowContext(ctx, getNotebook, arg.WorkspaceID, arg.ID)
+func (q *Queries) GetNotebook(ctx context.Context, db DBTX, arg GetNotebookParams) (Notebook, error) {
+	row := db.QueryRowContext(ctx, getNotebook, arg.WorkspaceID, arg.ID)
 	var i Notebook
 	err := row.Scan(
 		&i.ID,
@@ -335,8 +335,8 @@ type GetRevisionParams struct {
 	ID         int64
 }
 
-func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (CellRevision, error) {
-	row := q.db.QueryRowContext(ctx, getRevision, arg.NotebookID, arg.ID)
+func (q *Queries) GetRevision(ctx context.Context, db DBTX, arg GetRevisionParams) (CellRevision, error) {
+	row := db.QueryRowContext(ctx, getRevision, arg.NotebookID, arg.ID)
 	var i CellRevision
 	err := row.Scan(
 		&i.ID,
@@ -360,8 +360,8 @@ const latestRevision = `-- name: LatestRevision :one
 SELECT id, notebook_id, cell_id, "action", kind, position, name, content, config, via, created_by, created_at, "key" FROM cell_revision WHERE cell_id = ? ORDER BY created_at DESC, id DESC LIMIT 1
 `
 
-func (q *Queries) LatestRevision(ctx context.Context, cellID int64) (CellRevision, error) {
-	row := q.db.QueryRowContext(ctx, latestRevision, cellID)
+func (q *Queries) LatestRevision(ctx context.Context, db DBTX, cellID int64) (CellRevision, error) {
+	row := db.QueryRowContext(ctx, latestRevision, cellID)
 	var i CellRevision
 	err := row.Scan(
 		&i.ID,
@@ -385,8 +385,8 @@ const listCells = `-- name: ListCells :many
 SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at, "key" FROM cell WHERE notebook_id = ? ORDER BY position, id
 `
 
-func (q *Queries) ListCells(ctx context.Context, notebookID int64) ([]Cell, error) {
-	rows, err := q.db.QueryContext(ctx, listCells, notebookID)
+func (q *Queries) ListCells(ctx context.Context, db DBTX, notebookID int64) ([]Cell, error) {
+	rows, err := db.QueryContext(ctx, listCells, notebookID)
 	if err != nil {
 		return nil, err
 	}
@@ -424,8 +424,8 @@ const listCellsByAnalysis = `-- name: ListCellsByAnalysis :many
 SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at, "key" FROM cell WHERE analysis_id = ? ORDER BY id
 `
 
-func (q *Queries) ListCellsByAnalysis(ctx context.Context, analysisID null.Int) ([]Cell, error) {
-	rows, err := q.db.QueryContext(ctx, listCellsByAnalysis, analysisID)
+func (q *Queries) ListCellsByAnalysis(ctx context.Context, db DBTX, analysisID null.Int) ([]Cell, error) {
+	rows, err := db.QueryContext(ctx, listCellsByAnalysis, analysisID)
 	if err != nil {
 		return nil, err
 	}
@@ -463,8 +463,8 @@ const listFolders = `-- name: ListFolders :many
 SELECT id, workspace_id, parent_id, name, created_by, created_at, updated_at FROM folder WHERE workspace_id = ? ORDER BY name COLLATE NOCASE, id
 `
 
-func (q *Queries) ListFolders(ctx context.Context, workspaceID int64) ([]Folder, error) {
-	rows, err := q.db.QueryContext(ctx, listFolders, workspaceID)
+func (q *Queries) ListFolders(ctx context.Context, db DBTX, workspaceID int64) ([]Folder, error) {
+	rows, err := db.QueryContext(ctx, listFolders, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -498,8 +498,8 @@ const listNotebooks = `-- name: ListNotebooks :many
 SELECT id, workspace_id, folder_id, title, params, created_by, created_at, updated_at FROM notebook WHERE workspace_id = ? ORDER BY updated_at DESC, id DESC
 `
 
-func (q *Queries) ListNotebooks(ctx context.Context, workspaceID int64) ([]Notebook, error) {
-	rows, err := q.db.QueryContext(ctx, listNotebooks, workspaceID)
+func (q *Queries) ListNotebooks(ctx context.Context, db DBTX, workspaceID int64) ([]Notebook, error) {
+	rows, err := db.QueryContext(ctx, listNotebooks, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -539,8 +539,8 @@ type ListRevisionsParams struct {
 	Limit      int64
 }
 
-func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([]CellRevision, error) {
-	rows, err := q.db.QueryContext(ctx, listRevisions, arg.NotebookID, arg.Limit)
+func (q *Queries) ListRevisions(ctx context.Context, db DBTX, arg ListRevisionsParams) ([]CellRevision, error) {
+	rows, err := db.QueryContext(ctx, listRevisions, arg.NotebookID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -589,8 +589,8 @@ type PruneRevisionsParams struct {
 	Keep       int64
 }
 
-func (q *Queries) PruneRevisions(ctx context.Context, arg PruneRevisionsParams) error {
-	_, err := q.db.ExecContext(ctx, pruneRevisions, arg.NotebookID, arg.Keep)
+func (q *Queries) PruneRevisions(ctx context.Context, db DBTX, arg PruneRevisionsParams) error {
+	_, err := db.ExecContext(ctx, pruneRevisions, arg.NotebookID, arg.Keep)
 	return err
 }
 
@@ -604,8 +604,8 @@ type ReparentFoldersParams struct {
 	FromParent  null.Int
 }
 
-func (q *Queries) ReparentFolders(ctx context.Context, arg ReparentFoldersParams) error {
-	_, err := q.db.ExecContext(ctx, reparentFolders, arg.ToParent, arg.WorkspaceID, arg.FromParent)
+func (q *Queries) ReparentFolders(ctx context.Context, db DBTX, arg ReparentFoldersParams) error {
+	_, err := db.ExecContext(ctx, reparentFolders, arg.ToParent, arg.WorkspaceID, arg.FromParent)
 	return err
 }
 
@@ -619,8 +619,8 @@ type ReparentNotebooksParams struct {
 	FromFolder  null.Int
 }
 
-func (q *Queries) ReparentNotebooks(ctx context.Context, arg ReparentNotebooksParams) error {
-	_, err := q.db.ExecContext(ctx, reparentNotebooks, arg.ToFolder, arg.WorkspaceID, arg.FromFolder)
+func (q *Queries) ReparentNotebooks(ctx context.Context, db DBTX, arg ReparentNotebooksParams) error {
+	_, err := db.ExecContext(ctx, reparentNotebooks, arg.ToFolder, arg.WorkspaceID, arg.FromFolder)
 	return err
 }
 
@@ -633,8 +633,8 @@ type SetCellAnalysisParams struct {
 	ID         int64
 }
 
-func (q *Queries) SetCellAnalysis(ctx context.Context, arg SetCellAnalysisParams) error {
-	_, err := q.db.ExecContext(ctx, setCellAnalysis, arg.AnalysisID, arg.ID)
+func (q *Queries) SetCellAnalysis(ctx context.Context, db DBTX, arg SetCellAnalysisParams) error {
+	_, err := db.ExecContext(ctx, setCellAnalysis, arg.AnalysisID, arg.ID)
 	return err
 }
 
@@ -647,8 +647,8 @@ type SetCellPositionParams struct {
 	ID       int64
 }
 
-func (q *Queries) SetCellPosition(ctx context.Context, arg SetCellPositionParams) error {
-	_, err := q.db.ExecContext(ctx, setCellPosition, arg.Position, arg.ID)
+func (q *Queries) SetCellPosition(ctx context.Context, db DBTX, arg SetCellPositionParams) error {
+	_, err := db.ExecContext(ctx, setCellPosition, arg.Position, arg.ID)
 	return err
 }
 
@@ -661,8 +661,8 @@ type TouchNotebookParams struct {
 	ID        int64
 }
 
-func (q *Queries) TouchNotebook(ctx context.Context, arg TouchNotebookParams) error {
-	_, err := q.db.ExecContext(ctx, touchNotebook, arg.UpdatedAt, arg.ID)
+func (q *Queries) TouchNotebook(ctx context.Context, db DBTX, arg TouchNotebookParams) error {
+	_, err := db.ExecContext(ctx, touchNotebook, arg.UpdatedAt, arg.ID)
 	return err
 }
 
@@ -683,8 +683,8 @@ type UpdateCellParams struct {
 	ID         int64
 }
 
-func (q *Queries) UpdateCell(ctx context.Context, arg UpdateCellParams) error {
-	_, err := q.db.ExecContext(ctx, updateCell,
+func (q *Queries) UpdateCell(ctx context.Context, db DBTX, arg UpdateCellParams) error {
+	_, err := db.ExecContext(ctx, updateCell,
 		arg.Position,
 		arg.Kind,
 		arg.Name,
@@ -709,8 +709,8 @@ type UpdateFolderParams struct {
 	ID        int64
 }
 
-func (q *Queries) UpdateFolder(ctx context.Context, arg UpdateFolderParams) error {
-	_, err := q.db.ExecContext(ctx, updateFolder,
+func (q *Queries) UpdateFolder(ctx context.Context, db DBTX, arg UpdateFolderParams) error {
+	_, err := db.ExecContext(ctx, updateFolder,
 		arg.ParentID,
 		arg.Name,
 		arg.UpdatedAt,
@@ -731,8 +731,8 @@ type UpdateNotebookParams struct {
 	ID        int64
 }
 
-func (q *Queries) UpdateNotebook(ctx context.Context, arg UpdateNotebookParams) error {
-	_, err := q.db.ExecContext(ctx, updateNotebook,
+func (q *Queries) UpdateNotebook(ctx context.Context, db DBTX, arg UpdateNotebookParams) error {
+	_, err := db.ExecContext(ctx, updateNotebook,
 		arg.FolderID,
 		arg.Title,
 		arg.Params,
