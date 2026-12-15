@@ -16,7 +16,7 @@ EXTENSION_ROOT := internal/duck/extensions
 EXTENSION_DIR := $(EXTENSION_ROOT)/$(DUCKDB_PLATFORM)
 EXTENSION_FILES := $(foreach e,$(DUCKDB_EXTENSIONS),$(EXTENSION_DIR)/$(e).duckdb_extension.gz)
 
-.PHONY: all build install ui extensions gen generate test lint lint-go lint-proto lint-web run dev clean
+.PHONY: all build install ui extensions gen generate test lint lint-go lint-proto lint-web breaking run dev clean
 
 all: build
 
@@ -68,6 +68,13 @@ lint-go:
 
 lint-proto:
 	buf lint
+
+# What breaking compares the protos against (any buf input). CI sets it to the pull request's base commit.
+BUF_AGAINST ?= .git\#branch=main
+
+## breaking: fail on proto changes that break existing clients (buf.yaml's FILE rules), compared with main
+breaking:
+	buf breaking --against '$(BUF_AGAINST)'
 
 lint-web:
 	cd web && bun run lint

@@ -48,6 +48,14 @@ jobs:
 
       - run: make lint-proto
 
+      # Pull requests only: compares with the commit the PR is based on, so a main that moved on since doesn't count
+      # against it. buf fetches that commit itself, so the shallow checkout above is enough.
+      - name: Breaking changes
+        if: github.event_name == 'pull_request'
+        env:
+          BUF_AGAINST: ${{ github.event.repository.clone_url }}#format=git,commit=${{ github.event.pull_request.base.sha }}
+        run: make breaking
+
   web:
     runs-on: ubuntu-24.04
     steps:
