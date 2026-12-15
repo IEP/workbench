@@ -1,0 +1,10 @@
+# Keeps the commit-SHA-pinned actions in .github/workflows current (and their version comments in step).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
