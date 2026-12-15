@@ -37,7 +37,11 @@ export function MarkdownCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (
       onMove={onMove}
       onDelete={onDelete}
       className="border-transparent bg-transparent shadow-none hover:border-border focus-within:bg-card"
-      label={<span className="opacity-0 transition-opacity group-hover/cell:opacity-100">Note</span>}
+      cellId={cell.id}
+      name={cell.name}
+      fallback="Note"
+      onRename={(name) => save({ name }, true)}
+      nameClassName={cell.name ? undefined : 'font-sans font-normal text-muted-foreground opacity-0 transition-opacity group-hover/cell:opacity-100 focus-visible:opacity-100'}
       toolbar={
         canEdit && !editing ? (
           <Button size="xs" variant="ghost" onClick={() => setEditing(true)} className="opacity-0 group-hover/cell:opacity-100 focus-visible:opacity-100">

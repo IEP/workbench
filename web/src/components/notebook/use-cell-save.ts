@@ -107,7 +107,7 @@ export function useServerCell(cell: Cell, { pending, saving, savedHere, settled,
             label: 'Use theirs',
             // Saved back as well: by now this page's edit may already have replaced it.
             onClick: () => {
-              restore({ content: theirs.content, config: theirs.config, name: theirs.name ?? undefined })
+              restore({ content: theirs.content, config: theirs.config, name: theirs.name ?? '' })
               adoptRef.current(theirs)
             },
           },

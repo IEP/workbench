@@ -6,6 +6,9 @@ import { DatabaseCard, UrlCard } from '@/components/import/remote-cards'
 import { toast } from 'sonner'
 import { api, type ImportPreview, type Source } from '@/lib/api'
 import { ImportPreviewPanel } from '@/components/import/import-preview'
+import { ReplaceNote } from '@/components/import/replace-note'
+import { useReplaceTarget } from '@/components/import/use-replace-target'
+import { invalidateCatalog } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
@@ -33,10 +36,11 @@ function Sources() {
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('file')
   const [draft, setDraft] = useState<ImportPreview | null>(null)
-  const onImported = (s: Source) => {
-    toast.success(`Imported ${formatCount(s.rowCount ?? 0)} rows into ${s.table}`)
-    void qc.invalidateQueries({ queryKey: ['tables', wsId] })
-    void qc.invalidateQueries({ queryKey: ['sources', wsId] })
+  const onImported = (s: Source, replaced = false) => {
+    const rows = formatCount(s.rowCount ?? 0)
+    toast.success(replaced ? `Replaced the rows of ${s.table}: now ${rows}` : `Imported ${rows} rows into ${s.table}`)
+    // A replace changes a table other pages may show: everything about the catalog re-reads.
+    invalidateCatalog(qc, wsId)
   }
 
   return (
@@ -143,14 +147,18 @@ function UploadCard({ wsId, onDraft }: { wsId: number; onDraft: (p: ImportPrevie
   )
 }
 
-function PasteCard({ wsId, onImported }: { wsId: number; onImported: (s: Source) => void }) {
+function PasteCard({ wsId, onImported }: { wsId: number; onImported: (s: Source, replaced: boolean) => void }) {
   const [table, setTable] = useState('')
   const [format, setFormat] = useState('csv')
   const [data, setData] = useState('')
+  const existing = useReplaceTarget(wsId, table)
+  // Ticked for one name only: typing another one asks again.
+  const [replaceFor, setReplaceFor] = useState<string | null>(null)
+  const replacing = existing !== null && replaceFor === existing ? existing : null
   const paste = useMutation({
-    mutationFn: () => api.paste(wsId, table, format, data),
+    mutationFn: () => api.paste(wsId, table, format, data, !!replacing),
     onSuccess: (s) => {
-      onImported(s)
+      onImported(s, !!replacing)
       setData('')
       setTable('')
     },
@@ -179,10 +187,11 @@ function PasteCard({ wsId, onImported }: { wsId: number; onImported: (s: Source)
         placeholder={'region,target\nnorth,20\nsouth,10'}
         className="min-h-36 font-mono text-[13px]"
       />
-      <div>
-        <Button onClick={() => paste.mutate()} disabled={!table || !data.trim() || paste.isPending}>
-          {paste.isPending && <Spinner />} Create table
+      <div className="flex items-center gap-3">
+        <Button variant={replacing ? 'destructive' : 'default'} onClick={() => paste.mutate()} disabled={!table || !data.trim() || paste.isPending}>
+          {paste.isPending && <Spinner />} {replacing ? `Replace rows of ${replacing}` : 'Create table'}
         </Button>
+        {existing && <ReplaceNote table={existing} checked={!!replacing} onCheckedChange={(v) => setReplaceFor(v ? existing : null)} />}
       </div>
     </SourceCard>
   )

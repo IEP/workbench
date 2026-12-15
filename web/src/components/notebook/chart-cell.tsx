@@ -9,7 +9,7 @@ import { cellKey, useQueryResult } from '@/lib/query-runner'
 import { runCell } from '@/lib/cube'
 import type { Cell, ChartConfig } from '@/lib/api'
 import { CellShell } from './cell-shell'
-import { cellLabel, useNotebook } from './context'
+import { cellLabel, defaultLabel, useNotebook } from './context'
 import { useCellSave, useServerCell } from './use-cell-save'
 
 /** Visualizes another SQL or cube cell's result. Config: source cell, chart type, x column, y columns. */
@@ -37,7 +37,10 @@ export function ChartCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: 
       canEdit={canEdit}
       onMove={onMove}
       onDelete={onDelete}
-      label={<span className="font-mono font-medium text-foreground/80">{cellLabel(cell, cells)}</span>}
+      cellId={cell.id}
+      name={cell.name}
+      fallback={defaultLabel(cell, cells)}
+      onRename={(name) => save({ name }, true)}
       toolbar={
         <div className="flex items-center gap-1">
           <ChartLabelsButton effective={effective} onChange={update} disabled={!canEdit} />

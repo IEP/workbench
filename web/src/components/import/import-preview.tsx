@@ -18,6 +18,9 @@ import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ResultGrid } from '@/components/result-grid'
 import { cn, formatCount } from '@/lib/utils'
+import { invalidateCatalog } from '@/lib/queries'
+import { ReplaceNote } from './replace-note'
+import { useReplaceTarget } from './use-replace-target'
 
 type Choice = { name: string; type: string; include: boolean }
 
@@ -33,6 +36,10 @@ export function ImportPreviewPanel({ wsId, initial, onDone }: { wsId: number; in
   const [tableEdit, setTable] = useState<string | null>(null)
   // Follow the server's suggestion (it changes with the sheet) until the user types their own name.
   const table = tableEdit ?? preview.suggestedTable
+  const existing = useReplaceTarget(wsId, table)
+  // Ticked for one name only: typing another one asks again.
+  const [replaceFor, setReplaceFor] = useState<string | null>(null)
+  const replacing = existing !== null && replaceFor === existing ? existing : null
   const [loading, setLoading] = useState(false)
   const remote = preview.kind !== 'file'
   const qc = useQueryClient()
@@ -95,13 +102,12 @@ export function ImportPreviewPanel({ wsId, initial, onDone }: { wsId: number; in
           type: ch.type !== c.type ? ch.type : undefined,
         }
       })
-      return api.commitImport(wsId, preview.draftId, table, options, cols)
+      return api.commitImport(wsId, preview.draftId, table, options, cols, !!replacing)
     },
     onSuccess: (r) => {
-      toast.success(`Imported ${formatCount(r.rows)} rows into ${r.source.table}`)
+      toast.success(replacing ? `Replaced the rows of ${r.source.table}: now ${formatCount(r.rows)}` : `Imported ${formatCount(r.rows)} rows into ${r.source.table}`)
       r.warnings.forEach((w) => toast.warning(w, { duration: 10_000 }))
-      void qc.invalidateQueries({ queryKey: ['tables', wsId] })
-      void qc.invalidateQueries({ queryKey: ['sources', wsId] })
+      invalidateCatalog(qc, wsId)
       onDone()
     },
     onError: (e) => toast.error((e as Error).message),
@@ -177,13 +183,18 @@ export function ImportPreviewPanel({ wsId, initial, onDone }: { wsId: number; in
       </CardContent>
       <CardFooter className="items-end gap-3 border-t p-4 [.border-t]:pt-4">
         <Field className="w-72 gap-1.5">
-          <FieldLabel htmlFor="import-table">New table name</FieldLabel>
+          <FieldLabel htmlFor="import-table">{replacing ? 'Table to replace' : 'New table name'}</FieldLabel>
           <Input id="import-table" value={table} onChange={(e) => setTable(e.target.value)} className="font-mono" />
         </Field>
-        <Button onClick={() => commit.mutate()} disabled={!table || !included.length || !!preview.error || commit.isPending || loading}>
+        <Button
+          variant={replacing ? 'destructive' : 'default'}
+          onClick={() => commit.mutate()}
+          disabled={!table || !included.length || !!preview.error || commit.isPending || loading}
+        >
           {commit.isPending && <Spinner />}
-          {`Import ${included.length} column${included.length === 1 ? '' : 's'}`}
+          {replacing ? `Replace rows of ${replacing}` : `Import ${included.length} column${included.length === 1 ? '' : 's'}`}
         </Button>
+        {existing && <ReplaceNote table={existing} checked={!!replacing} onCheckedChange={(v) => setReplaceFor(v ? existing : null)} />}
       </CardFooter>
     </Card>
   )

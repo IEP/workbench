@@ -18,7 +18,7 @@ import { QueryStatus } from '@/components/query-status'
 import { ExportMenu } from '@/components/export-menu'
 import { warnIfLarge } from '@/lib/cost-guard'
 import { CellShell } from './cell-shell'
-import { cellLabel, useNotebook } from './context'
+import { defaultLabel, useNotebook } from './context'
 import { useCellSave, useServerCell } from './use-cell-save'
 
 export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
@@ -58,9 +58,12 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
       canEdit={canEdit}
       onMove={onMove}
       onDelete={onDelete}
+      cellId={cell.id}
+      name={cell.name}
+      fallback={defaultLabel(cell, cells)}
+      onRename={(name) => save({ name }, true)}
       label={
         <>
-          <span className="font-mono font-medium text-foreground/80">{cellLabel(cell, cells)}</span>
           {analysis && (
             <Link to="/w/$ws/t/$table" params={{ ws: String(wsId), table: analysis.name }} title="Open the analysis">
               <Badge variant="run" className="font-mono">→ {analysis.name} · {analysis.materialization}</Badge>
