@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"os"
 	"os/signal"
@@ -21,7 +22,9 @@ type app struct {
 	json          bool
 	flags         *pflag.FlagSet
 
-	svc *services
+	// stderr is the running command's error output, where the server version check warns.
+	stderr io.Writer
+	svc    *services
 }
 
 // services are the server's RPC clients.
@@ -61,14 +64,14 @@ func (a *app) workspaceRef() string { return a.setting("workspace", envWorkspace
 // clients builds the RPC clients on first use.
 func (a *app) clients() *services {
 	if a.svc == nil {
-		a.svc = newServices(a.server(), a.token())
+		a.svc = newServices(a.server(), a.token(), a.stderr)
 	}
 	return a.svc
 }
 
-func newServices(baseURL, token string) *services {
+func newServices(baseURL, token string, stderr io.Writer) *services {
 	h := requestHeaders(token)
-	hc := &http.Client{}
+	hc := &http.Client{Transport: &versionCheck{next: http.DefaultTransport, out: stderr}}
 	opt := connectOptions(h)
 	return &services{
 		http:       hc,
@@ -91,6 +94,7 @@ func newServices(baseURL, token string) *services {
 func (a *app) run(fn func(ctx context.Context, cmd *cobra.Command, args []string) error) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) error {
 		cmd.SilenceUsage = true
+		a.stderr = cmd.ErrOrStderr()
 		ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 		defer stop()
 		if err := fn(ctx, cmd, args); err != nil {

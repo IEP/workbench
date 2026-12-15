@@ -5,12 +5,15 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
 	"go.uber.org/fx"
 	"go.uber.org/fx/fxtest"
 
+	"github.com/IEP/workbench/internal/buildinfo"
 	"github.com/IEP/workbench/internal/config"
 	"github.com/IEP/workbench/internal/live"
 )
@@ -52,5 +55,18 @@ func TestServeFailureShutsDown(t *testing.T) {
 	serve(&http.Server{ReadHeaderTimeout: time.Second}, failingListener{ln}, &sd, slog.New(slog.DiscardHandler))
 	if sd.requests != 1 {
 		t.Fatalf("shutdown requests: %d, want 1", sd.requests)
+	}
+}
+
+// Every response carries the server's version and API revision, an error from deeper in the stack included.
+func TestBuildHeaders(t *testing.T) {
+	denied := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+	rec := httptest.NewRecorder()
+	buildHeaders(denied).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/x", nil))
+	if got := rec.Header().Get(buildinfo.HeaderAPIRevision); got != strconv.Itoa(buildinfo.APIRevision) {
+		t.Errorf("revision header = %q, want %d", got, buildinfo.APIRevision)
+	}
+	if got := rec.Header().Get(buildinfo.HeaderVersion); got != buildinfo.Version() {
+		t.Errorf("version header = %q, want %q", got, buildinfo.Version())
 	}
 }

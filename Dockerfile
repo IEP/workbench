@@ -31,8 +31,11 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 COPY --from=ui /src/web/dist web/dist
 COPY --from=extensions /out/extensions internal/duck/extensions
+# Stamped into the binary (internal/buildinfo, `workbench --version`); the image workflow passes the tag or commit.
+# Declared here, not above: it changes every commit, and every RUN after it would miss the cache.
+ARG VERSION=dev
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /out/workbench ./cmd/workbench \
+    CGO_ENABLED=1 go build -trimpath -ldflags="-s -w -X github.com/IEP/workbench/internal/buildinfo.version=${VERSION}" -o /out/workbench ./cmd/workbench \
  && mkdir -p /out/data
 
 # ---------- 4. Runtime (glibc and libstdc++ for DuckDB) ----------

@@ -1,0 +1,165 @@
+# Builds the release binaries and, when a v* tag is pushed, attaches them to the GitHub release:
+# - workbench, the server and CLI (web UI and DuckDB extensions embedded), for Linux and macOS. It is a cgo build
+#   (DuckDB's C++ library), so each platform builds on its own native runner instead of cross-compiling.
+# - workbench-client, the CLI without the server: no cgo, so one job cross-compiles it for Linux, macOS and Windows.
+# Pull requests and main build and upload workflow artifacts only.
+name: binary
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: binary-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ubuntu-22.04 rather than 24.04: the binary links the runner's glibc, and 2.35 runs on more distros.
+          - target: linux_amd64
+            runner: ubuntu-22.04
+          - target: linux_arm64
+            runner: ubuntu-22.04-arm
+          - target: darwin_amd64
+            runner: macos-15-intel
+          - target: darwin_arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      # The Makefile's own targets, so the embedded UI and the DuckDB extensions (for this runner's platform, and
+      # the DuckDB version it pins) match a local `make build`.
+      - run: make ui extensions
+
+      # The version stamped into the binary (internal/buildinfo, `workbench --version`): the tag on a release
+      # (v1.2.3), else the short commit. The image workflow stamps the same.
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="$GITHUB_REF_NAME"; else version="${GITHUB_SHA::7}"; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      # Like the Dockerfile's build: no local paths or symbol tables in the shipped binary.
+      - name: Build
+        env:
+          CGO_ENABLED: "1"
+        run: go build -trimpath -ldflags="-s -w -X github.com/IEP/workbench/internal/buildinfo.version=${VERSION}" -o dist/workbench ./cmd/workbench
+
+      - name: Smoke test
+        run: |
+          ./dist/workbench --help > /dev/null
+          ./dist/workbench --version
+
+      # Archives are named by version without the v (v1.2.3 -> workbench_1.2.3_linux_amd64.tar.gz).
+      - name: Package
+        run: |
+          name="workbench_${VERSION#v}_${{ matrix.target }}"
+          cp LICENSE README.md dist/
+          tar -C dist -czf "${name}.tar.gz" workbench LICENSE README.md
+          echo "ARCHIVE=${name}.tar.gz" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binary-${{ matrix.target }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 1 || 14 }}
+
+  client:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # .tar.gz for Linux and macOS, .zip (with workbench-client.exe) for Windows.
+      - name: Build and package
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then version="$GITHUB_REF_NAME"; else version="${GITHUB_SHA::7}"; fi
+          ldflags="-s -w -X github.com/IEP/workbench/internal/buildinfo.version=${version}"
+          mkdir -p out
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            goos="${target%/*}" goarch="${target#*/}"
+            name="workbench-client_${version#v}_${goos}_${goarch}"
+            exe=workbench-client; [[ "$goos" == windows ]] && exe=workbench-client.exe
+            rm -rf stage && mkdir stage && cp LICENSE README.md stage/
+            GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags="$ldflags" -o "stage/$exe" ./cmd/workbench-client
+            if [[ "$goos" == windows ]]; then
+              (cd stage && zip -q "../out/${name}.zip" "$exe" LICENSE README.md)
+            else
+              tar -C stage -czf "out/${name}.tar.gz" "$exe" LICENSE README.md
+            fi
+          done
+          ls -l out
+
+      # The runner's own platform: the one build here that can run.
+      - name: Smoke test
+        run: |
+          tar -xzf out/workbench-client_*_linux_amd64.tar.gz -C "$RUNNER_TEMP" workbench-client
+          "$RUNNER_TEMP/workbench-client" --help > /dev/null
+          "$RUNNER_TEMP/workbench-client" --version
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binary-client
+          path: out/*
+          if-no-files-found: error
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/v') && 1 || 14 }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [server, client]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          pattern: binary-*
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum *.tar.gz *.zip > checksums.txt
+
+      # Creates the release for the tag (notes generated from the merged pull requests; a tag with a - in it, like
+      # v1.2.3-rc.1, makes a prerelease), or, if it exists already (made in the UI, or by an earlier run), replaces
+      # its assets.
+      - name: Publish release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" --clobber *.tar.gz *.zip checksums.txt
+          else
+            prerelease=(); [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
+            gh release create "$TAG" --verify-tag --generate-notes "${prerelease[@]}" *.tar.gz *.zip checksums.txt
+          fi
