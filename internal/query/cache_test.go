@@ -159,7 +159,7 @@ func TestOnlyWholeResultsAreKept(t *testing.T) {
 type cancelling struct{ cancel context.CancelFunc }
 
 func (c cancelling) Header(string, []string, []string) error { return nil }
-func (c cancelling) Rows([][]byte) error                     { c.cancel(); return nil }
+func (c cancelling) Rows([]string) error                     { c.cancel(); return nil }
 
 func TestDataVersionOutlivesTheServer(t *testing.T) {
 	dir := t.TempDir()

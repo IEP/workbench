@@ -45,12 +45,9 @@ func (s streamSink) Header(queryID string, columns, types []string) error {
 	}})
 }
 
-func (s streamSink) Rows(rows [][]byte) error {
-	batch := make([]string, len(rows))
-	for i, r := range rows {
-		batch[i] = string(r)
-	}
-	return s.stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Rows{Rows: &v1.RowBatch{JsonRows: batch}}})
+func (s streamSink) Rows(rows []string) error {
+	// Send marshals before it returns, so the batch can go out as it is.
+	return s.stream.Send(&v1.RunQueryResponse{Event: &v1.RunQueryResponse_Rows{Rows: &v1.RowBatch{JsonRows: rows}}})
 }
 
 func (h *QueryHandler) RunQuery(ctx context.Context, req *connect.Request[v1.RunQueryRequest], stream *connect.ServerStream[v1.RunQueryResponse]) error {

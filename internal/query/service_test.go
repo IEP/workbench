@@ -57,10 +57,8 @@ func (s *sink) Header(id string, columns, types []string) error {
 	return nil
 }
 
-func (s *sink) Rows(rows [][]byte) error {
-	for _, r := range rows {
-		s.rows = append(s.rows, string(r))
-	}
+func (s *sink) Rows(rows []string) error {
+	s.rows = append(s.rows, rows...)
 	return nil
 }
 
