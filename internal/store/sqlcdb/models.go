@@ -76,6 +76,7 @@ type Cell struct {
 	AnalysisID null.Int
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	Key        null.String
 }
 
 type CellRevision struct {
@@ -91,6 +92,7 @@ type CellRevision struct {
 	Via        string
 	CreatedBy  null.Int
 	CreatedAt  time.Time
+	Key        null.String
 }
 
 type Connection struct {

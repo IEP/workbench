@@ -644,9 +644,11 @@ type Cell struct {
 	Name     *string                `protobuf:"bytes,4,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	Content  string                 `protobuf:"bytes,5,opt,name=content,proto3" json:"content,omitempty"`
 	// Chart cells: {sourceCellId, type, x, y} (the source is a SQL or cube cell). Free-form for other kinds.
-	Config        *structpb.Struct       `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
-	AnalysisId    *int64                 `protobuf:"varint,7,opt,name=analysis_id,json=analysisId,proto3,oneof" json:"analysis_id,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Config     *structpb.Struct       `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
+	AnalysisId *int64                 `protobuf:"varint,7,opt,name=analysis_id,json=analysisId,proto3,oneof" json:"analysis_id,omitempty"`
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// A stable name, unique in the notebook, that notebooks kept as files (notebooks push/pull) match by.
+	Key           *string `protobuf:"bytes,9,opt,name=key,proto3,oneof" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -735,6 +737,13 @@ func (x *Cell) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *Cell) GetKey() string {
+	if x != nil && x.Key != nil {
+		return *x.Key
+	}
+	return ""
 }
 
 // A query failure or rejected request, reported inside a stream after it started.
@@ -835,7 +844,7 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\a_originB\t\n" +
 	"\a_formatB\f\n" +
 	"\n" +
-	"_row_countJ\x04\b\x06\x10\aR\x04live\"\xbc\x02\n" +
+	"_row_countJ\x04\b\x06\x10\aR\x04live\"\xdb\x02\n" +
 	"\x04Cell\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
 	"\bposition\x18\x02 \x01(\x05R\bposition\x12*\n" +
@@ -846,9 +855,11 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\vanalysis_id\x18\a \x01(\x03H\x01R\n" +
 	"analysisId\x88\x01\x01\x129\n" +
 	"\n" +
-	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\a\n" +
+	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x15\n" +
+	"\x03key\x18\t \x01(\tH\x02R\x03key\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0e\n" +
-	"\f_analysis_id\";\n" +
+	"\f_analysis_idB\x06\n" +
+	"\x04_key\";\n" +
 	"\vStreamError\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code*N\n" +

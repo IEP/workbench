@@ -110,6 +110,19 @@ Charts show column names unless you label them. `--x-label` and `--y-label` set 
 workbench charts update 12 43 --x-label Month --y-label USD --label 'revenue=Net revenue'
 ```
 
+## Notebooks as files
+
+A notebook can live in git as a folder of cell files. `notebooks push` makes the notebook match the folder; `notebooks pull` writes the folder from the notebook. Prefer this to adding cells one by one when a notebook has more than a few cells or is kept in a repository.
+
+```sh
+workbench notebooks pull 12 ./notebooks/churn          # writes the files; gives cells without a key one
+workbench notebooks push ./notebooks/churn --dry-run   # what would change
+workbench notebooks push ./notebooks/churn --create    # the notebook named by notebook.yaml's title
+workbench notebooks push ./notebooks/churn --notebook 12 --prune   # also delete keyed cells with no file
+```
+
+Files are cells in file-name order: `NN_key.sql` (a first line `-- name: Title` names the cell), `NN_key.md` (`<!-- name: Title -->`), `NN_key.chart.yaml` (`title`, `source` as a cell key, `type`, `x`, `y`, `x_label`, `y_label`, `labels`) and `NN_key.cube.json`. `notebook.yaml` holds `title:` and `params:`. A cell's key is the file name without its extension and leading number, so renumbering files reorders cells. Push updates only what changed, so pushing the same folder twice changes nothing. Cells without a key, such as ones the person added in the UI, are never touched.
+
 ## History and undo
 
 The CLI marks its requests with the `X-Workbench-Via: cli` header. The server uses it to save every CLI edit to a cell as its own revision. It never merges your edits with a person's autosave burst, so each change you make can be undone. Deleted cells can be restored too.

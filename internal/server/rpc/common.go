@@ -174,7 +174,7 @@ func cellKindFromProto(k v1.CellKind) (entities.CellKind, error) {
 
 func cellToProto(c entities.Cell) *v1.Cell {
 	return &v1.Cell{
-		Id: c.ID, Position: toInt32(c.Position), Kind: cellKindToProto(c.Kind), Name: c.Name.Ptr(), Content: c.Content,
+		Id: c.ID, Position: toInt32(c.Position), Kind: cellKindToProto(c.Kind), Name: c.Name.Ptr(), Key: c.Key.Ptr(), Content: c.Content,
 		Config: structOf(c.Config), AnalysisId: c.AnalysisID.Ptr(), UpdatedAt: ts(c.UpdatedAt),
 	}
 }

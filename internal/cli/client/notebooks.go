@@ -232,8 +232,8 @@ func (a *app) notebooksCmd() *cobra.Command {
 	move.Flags().StringVar(&toFolder, "folder", "", "folder: id, path (Sales/2026) or unique name")
 	move.Flags().BoolVar(&top, "top", false, "move to the top level")
 
-	return group("notebooks", "List, show, create and organize notebooks", []string{"notebook", "nb"},
-		list, show, create, rename, del, move)
+	return group("notebooks", "List, show, create and organize notebooks, and keep them as files", []string{"notebook", "nb"},
+		list, show, create, rename, del, move, a.notebookPushCmd(), a.notebookPullCmd())
 }
 
 // writeNotebookTree lists the folder tree with each folder's notebooks, then the top-level notebooks.

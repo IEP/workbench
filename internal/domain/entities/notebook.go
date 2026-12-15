@@ -50,7 +50,9 @@ type Cell struct {
 	Position   int
 	Kind       CellKind
 	Name       null.String
-	Content    string
+	// A stable name, unique in the notebook, that notebooks kept as files match cells by.
+	Key     null.String
+	Content string
 	// Chart cells: sourceCellId, type, x, y. Free-form for other kinds.
 	Config     map[string]any
 	AnalysisID null.Int
@@ -83,6 +85,7 @@ type CellRevision struct {
 	Kind       CellKind
 	Position   int
 	Name       null.String
+	Key        null.String
 	Content    string
 	Config     map[string]any
 	Via        string

@@ -206,6 +206,9 @@ message AddCellRequest {
   optional int32 position = 4;
   optional string content = 5;
   google.protobuf.Struct config = 6;
+  optional string name = 7;
+  // Unique in the notebook: 1–100 letters, digits, _, . or -.
+  optional string key = 8;
 }
 
 message AddCellResponse {
@@ -219,6 +222,8 @@ message UpdateCellRequest {
   optional string content = 4;
   google.protobuf.Struct config = 5;
   optional string name = 6;
+  // Set to change; empty clears it.
+  optional string key = 7;
 }
 
 message UpdateCellResponse {

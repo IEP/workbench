@@ -7,6 +7,7 @@ import (
 	"errors"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -198,6 +199,8 @@ type NewCell struct {
 	Content  string
 	Config   map[string]any
 	Name     null.String
+	// Unique in the notebook; see checkKey.
+	Key null.String
 }
 
 // AddCell inserts a cell at its position (or last) and renumbers the rest.
@@ -210,13 +213,20 @@ func (s *Service) AddCell(ctx context.Context, access entities.WorkspaceAccess, 
 	if err := checkContent(in.Kind, in.Content); err != nil {
 		return entities.Cell{}, err
 	}
+	key, err := checkKey(in.Key)
+	if err != nil {
+		return entities.Cell{}, err
+	}
 	var c entities.Cell
-	err := s.tx.Execute(ctx, func(ctx context.Context) error {
+	err = s.tx.Execute(ctx, func(ctx context.Context) error {
 		if _, err := s.Get(ctx, access, notebookID); err != nil {
 			return err
 		}
 		cells, err := s.cells.List(ctx, notebookID)
 		if err != nil {
+			return err
+		}
+		if err := keyFree(cells, key, 0); err != nil {
 			return err
 		}
 		at := len(cells)
@@ -229,7 +239,7 @@ func (s *Service) AddCell(ctx context.Context, access entities.WorkspaceAccess, 
 			config = map[string]any{}
 		}
 		c = entities.Cell{
-			NotebookID: notebookID, Position: at, Kind: in.Kind, Name: in.Name, Content: in.Content,
+			NotebookID: notebookID, Position: at, Kind: in.Kind, Name: in.Name, Key: key, Content: in.Content,
 			Config: config, CreatedAt: now, UpdatedAt: now,
 		}
 		if c.ID, err = s.cells.Create(ctx, c); err != nil {
@@ -249,6 +259,8 @@ type CellPatch struct {
 	Config  map[string]any
 	// Set to change; blank clears the name.
 	Name null.String
+	// Set to change; blank clears the key.
+	Key null.String
 }
 
 // UpdateCell saves the cell's previous state to the history, then applies the patch.
@@ -264,9 +276,23 @@ func (s *Service) UpdateCell(ctx context.Context, access entities.WorkspaceAcces
 				return err
 			}
 		}
+		var key null.String
+		if p.Key.Valid {
+			if key, err = checkKey(p.Key); err != nil {
+				return err
+			}
+			cells, err := s.cells.List(ctx, notebookID)
+			if err != nil {
+				return err
+			}
+			if err := keyFree(cells, key, c.ID); err != nil {
+				return err
+			}
+		}
 		changes := (p.Content.Valid && p.Content.String != c.Content) ||
 			(p.Config != nil && !reflect.DeepEqual(normalizeJSON(p.Config), normalizeJSON(c.Config))) ||
-			(p.Name.Valid && strings.TrimSpace(p.Name.String) != c.Name.String)
+			(p.Name.Valid && strings.TrimSpace(p.Name.String) != c.Name.String) ||
+			(p.Key.Valid && key != c.Key)
 		if changes {
 			if err := s.remember(ctx, access, c, entities.RevisionEdit); err != nil {
 				return err
@@ -281,6 +307,13 @@ func (s *Service) UpdateCell(ctx context.Context, access entities.WorkspaceAcces
 		if p.Name.Valid {
 			n := strings.TrimSpace(p.Name.String)
 			c.Name = null.NewString(n, n != "")
+		}
+		if p.Key.Valid {
+			c.Key = key
+		}
+		if !changes {
+			// Nothing to save: an unchanged cell keeps its updated_at, so a re-run push is a no-op.
+			return nil
 		}
 		c.UpdatedAt = entities.Now()
 		if err := s.cells.Update(ctx, c); err != nil {
@@ -398,9 +431,18 @@ func (s *Service) Restore(ctx context.Context, access entities.WorkspaceAccess, 
 		}
 		c, err := s.cells.Get(ctx, notebookID, r.CellID)
 		if errors.Is(err, entities.ErrNotFound) {
+			// The key comes back with the cell unless another cell has taken it since.
+			key := r.Key
+			cells, err := s.cells.List(ctx, notebookID)
+			if err != nil {
+				return err
+			}
+			if keyFree(cells, key, 0) != nil {
+				key = null.String{}
+			}
 			out, err = s.AddCell(ctx, access, notebookID, NewCell{
 				Kind: r.Kind, Position: null.IntFrom(int64(r.Position)),
-				Content: r.Content, Config: maps.Clone(r.Config), Name: r.Name,
+				Content: r.Content, Config: maps.Clone(r.Config), Name: r.Name, Key: key,
 			})
 			return err
 		} else if err != nil {
@@ -445,7 +487,7 @@ func (s *Service) remember(ctx context.Context, access entities.WorkspaceAccess,
 	}
 	if _, err := s.revisions.Create(ctx, entities.CellRevision{
 		NotebookID: c.NotebookID, CellID: c.ID, Action: action, Kind: c.Kind, Position: c.Position, Name: c.Name,
-		Content: c.Content, Config: config, Via: via, CreatedBy: null.IntFrom(access.UserID), CreatedAt: now,
+		Key: c.Key, Content: c.Content, Config: config, Via: via, CreatedBy: null.IntFrom(access.UserID), CreatedAt: now,
 	}); err != nil {
 		return err
 	}
@@ -459,6 +501,35 @@ func (s *Service) renumber(ctx context.Context, cells []entities.Cell) error {
 			if err := s.cells.SetPosition(ctx, cells[i].ID, i); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// keyPattern is what a cell key may look like: a file name's stem, so a notebook kept as files names
+// its cells by their files.
+var keyPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
+
+// checkKey validates a cell key; blank means none.
+func checkKey(raw null.String) (null.String, error) {
+	k := strings.TrimSpace(raw.String)
+	if !raw.Valid || k == "" {
+		return null.String{}, nil
+	}
+	if !keyPattern.MatchString(k) {
+		return null.String{}, apperr.Invalid("A cell key is 1–100 letters, digits, _, . or -, starting with a letter or digit ('%s' isn't)", k)
+	}
+	return null.StringFrom(k), nil
+}
+
+// keyFree checks no other cell than except has the key.
+func keyFree(cells []entities.Cell, key null.String, except int64) error {
+	if !key.Valid {
+		return nil
+	}
+	for _, c := range cells {
+		if c.ID != except && c.Key == key {
+			return apperr.Conflict("Another cell of this notebook has the key '%s'", key.String)
 		}
 	}
 	return nil

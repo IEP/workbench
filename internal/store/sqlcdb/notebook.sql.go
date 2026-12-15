@@ -47,8 +47,8 @@ func (q *Queries) CountSiblingFoldersWithName(ctx context.Context, arg CountSibl
 }
 
 const createCell = `-- name: CreateCell :one
-INSERT INTO cell (notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO cell (notebook_id, position, kind, name, key, content, config, analysis_id, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -57,6 +57,7 @@ type CreateCellParams struct {
 	Position   int64
 	Kind       string
 	Name       null.String
+	Key        null.String
 	Content    string
 	Config     string
 	AnalysisID null.Int
@@ -70,6 +71,7 @@ func (q *Queries) CreateCell(ctx context.Context, arg CreateCellParams) (int64, 
 		arg.Position,
 		arg.Kind,
 		arg.Name,
+		arg.Key,
 		arg.Content,
 		arg.Config,
 		arg.AnalysisID,
@@ -141,8 +143,8 @@ func (q *Queries) CreateNotebook(ctx context.Context, arg CreateNotebookParams) 
 }
 
 const createRevision = `-- name: CreateRevision :one
-INSERT INTO cell_revision (notebook_id, cell_id, action, kind, position, name, content, config, via, created_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO cell_revision (notebook_id, cell_id, action, kind, position, name, key, content, config, via, created_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -153,6 +155,7 @@ type CreateRevisionParams struct {
 	Kind       string
 	Position   int64
 	Name       null.String
+	Key        null.String
 	Content    string
 	Config     string
 	Via        string
@@ -168,6 +171,7 @@ func (q *Queries) CreateRevision(ctx context.Context, arg CreateRevisionParams) 
 		arg.Kind,
 		arg.Position,
 		arg.Name,
+		arg.Key,
 		arg.Content,
 		arg.Config,
 		arg.Via,
@@ -217,7 +221,7 @@ func (q *Queries) DeleteNotebook(ctx context.Context, arg DeleteNotebookParams) 
 }
 
 const getCell = `-- name: GetCell :one
-SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at FROM cell WHERE notebook_id = ? AND id = ?
+SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at, "key" FROM cell WHERE notebook_id = ? AND id = ?
 `
 
 type GetCellParams struct {
@@ -239,12 +243,13 @@ func (q *Queries) GetCell(ctx context.Context, arg GetCellParams) (Cell, error) 
 		&i.AnalysisID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Key,
 	)
 	return i, err
 }
 
 const getCellInWorkspace = `-- name: GetCellInWorkspace :one
-SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at FROM cell c WHERE c.id = ?1
+SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at, "key" FROM cell c WHERE c.id = ?1
     AND c.notebook_id IN (SELECT n.id FROM notebook n WHERE n.workspace_id = ?2)
 `
 
@@ -267,6 +272,7 @@ func (q *Queries) GetCellInWorkspace(ctx context.Context, arg GetCellInWorkspace
 		&i.AnalysisID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Key,
 	)
 	return i, err
 }
@@ -321,7 +327,7 @@ func (q *Queries) GetNotebook(ctx context.Context, arg GetNotebookParams) (Noteb
 }
 
 const getRevision = `-- name: GetRevision :one
-SELECT id, notebook_id, cell_id, "action", kind, position, name, content, config, via, created_by, created_at FROM cell_revision WHERE notebook_id = ? AND id = ?
+SELECT id, notebook_id, cell_id, "action", kind, position, name, content, config, via, created_by, created_at, "key" FROM cell_revision WHERE notebook_id = ? AND id = ?
 `
 
 type GetRevisionParams struct {
@@ -345,12 +351,13 @@ func (q *Queries) GetRevision(ctx context.Context, arg GetRevisionParams) (CellR
 		&i.Via,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.Key,
 	)
 	return i, err
 }
 
 const latestRevision = `-- name: LatestRevision :one
-SELECT id, notebook_id, cell_id, "action", kind, position, name, content, config, via, created_by, created_at FROM cell_revision WHERE cell_id = ? ORDER BY created_at DESC, id DESC LIMIT 1
+SELECT id, notebook_id, cell_id, "action", kind, position, name, content, config, via, created_by, created_at, "key" FROM cell_revision WHERE cell_id = ? ORDER BY created_at DESC, id DESC LIMIT 1
 `
 
 func (q *Queries) LatestRevision(ctx context.Context, cellID int64) (CellRevision, error) {
@@ -369,12 +376,13 @@ func (q *Queries) LatestRevision(ctx context.Context, cellID int64) (CellRevisio
 		&i.Via,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.Key,
 	)
 	return i, err
 }
 
 const listCells = `-- name: ListCells :many
-SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at FROM cell WHERE notebook_id = ? ORDER BY position, id
+SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at, "key" FROM cell WHERE notebook_id = ? ORDER BY position, id
 `
 
 func (q *Queries) ListCells(ctx context.Context, notebookID int64) ([]Cell, error) {
@@ -397,6 +405,7 @@ func (q *Queries) ListCells(ctx context.Context, notebookID int64) ([]Cell, erro
 			&i.AnalysisID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Key,
 		); err != nil {
 			return nil, err
 		}
@@ -412,7 +421,7 @@ func (q *Queries) ListCells(ctx context.Context, notebookID int64) ([]Cell, erro
 }
 
 const listCellsByAnalysis = `-- name: ListCellsByAnalysis :many
-SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at FROM cell WHERE analysis_id = ? ORDER BY id
+SELECT id, notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at, "key" FROM cell WHERE analysis_id = ? ORDER BY id
 `
 
 func (q *Queries) ListCellsByAnalysis(ctx context.Context, analysisID null.Int) ([]Cell, error) {
@@ -435,6 +444,7 @@ func (q *Queries) ListCellsByAnalysis(ctx context.Context, analysisID null.Int) 
 			&i.AnalysisID,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Key,
 		); err != nil {
 			return nil, err
 		}
@@ -521,7 +531,7 @@ func (q *Queries) ListNotebooks(ctx context.Context, workspaceID int64) ([]Noteb
 }
 
 const listRevisions = `-- name: ListRevisions :many
-SELECT id, notebook_id, cell_id, "action", kind, position, name, content, config, via, created_by, created_at FROM cell_revision WHERE notebook_id = ? ORDER BY created_at DESC, id DESC LIMIT ?
+SELECT id, notebook_id, cell_id, "action", kind, position, name, content, config, via, created_by, created_at, "key" FROM cell_revision WHERE notebook_id = ? ORDER BY created_at DESC, id DESC LIMIT ?
 `
 
 type ListRevisionsParams struct {
@@ -551,6 +561,7 @@ func (q *Queries) ListRevisions(ctx context.Context, arg ListRevisionsParams) ([
 			&i.Via,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.Key,
 		); err != nil {
 			return nil, err
 		}
@@ -656,7 +667,7 @@ func (q *Queries) TouchNotebook(ctx context.Context, arg TouchNotebookParams) er
 }
 
 const updateCell = `-- name: UpdateCell :exec
-UPDATE cell SET position = ?, kind = ?, name = ?, content = ?, config = ?, analysis_id = ?, updated_at = ?
+UPDATE cell SET position = ?, kind = ?, name = ?, key = ?, content = ?, config = ?, analysis_id = ?, updated_at = ?
 WHERE id = ?
 `
 
@@ -664,6 +675,7 @@ type UpdateCellParams struct {
 	Position   int64
 	Kind       string
 	Name       null.String
+	Key        null.String
 	Content    string
 	Config     string
 	AnalysisID null.Int
@@ -676,6 +688,7 @@ func (q *Queries) UpdateCell(ctx context.Context, arg UpdateCellParams) error {
 		arg.Position,
 		arg.Kind,
 		arg.Name,
+		arg.Key,
 		arg.Content,
 		arg.Config,
 		arg.AnalysisID,

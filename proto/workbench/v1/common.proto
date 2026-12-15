@@ -105,6 +105,8 @@ message Cell {
   google.protobuf.Struct config = 6;
   optional int64 analysis_id = 7;
   google.protobuf.Timestamp updated_at = 8;
+  // A stable name, unique in the notebook, that notebooks kept as files (notebooks push/pull) match by.
+  optional string key = 9;
 }
 
 // A query failure or rejected request, reported inside a stream after it started.

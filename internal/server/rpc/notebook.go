@@ -204,7 +204,7 @@ func (h *NotebookHandler) AddCell(ctx context.Context, req *connect.Request[v1.A
 	if err != nil {
 		return nil, err
 	}
-	in := notebook.NewCell{Kind: kind, Content: m.GetContent(), Config: mapOf(m.Config)}
+	in := notebook.NewCell{Kind: kind, Content: m.GetContent(), Config: mapOf(m.Config), Name: nullString(m.Name), Key: nullString(m.Key)}
 	if m.Position != nil {
 		in.Position = null.IntFrom(int64(*m.Position))
 	}
@@ -222,7 +222,7 @@ func (h *NotebookHandler) UpdateCell(ctx context.Context, req *connect.Request[v
 		return nil, err
 	}
 	c, err := h.notebooks.UpdateCell(ctx, a, m.NotebookId, m.CellId, notebook.CellPatch{
-		Content: nullString(m.Content), Config: mapOf(m.Config), Name: nullString(m.Name),
+		Content: nullString(m.Content), Config: mapOf(m.Config), Name: nullString(m.Name), Key: nullString(m.Key),
 	})
 	if err != nil {
 		return nil, err
