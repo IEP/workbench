@@ -26,43 +26,43 @@ func toMembership(r sqlcdb.Membership) entities.Membership {
 }
 
 func (r *WorkspaceRepo) Get(ctx context.Context, id int64) (entities.Workspace, error) {
-	row, err := r.db.q(ctx).GetWorkspace(ctx, id)
+	row, err := queries.GetWorkspace(ctx, r.db.conn(ctx), id)
 	return one(row, err, toWorkspace)
 }
 
 func (r *WorkspaceRepo) SlugExists(ctx context.Context, slug string) (bool, error) {
-	n, err := r.db.q(ctx).CountWorkspacesWithSlug(ctx, slug)
+	n, err := queries.CountWorkspacesWithSlug(ctx, r.db.conn(ctx), slug)
 	return n > 0, err
 }
 
 func (r *WorkspaceRepo) Create(ctx context.Context, ws entities.Workspace) (int64, error) {
-	return r.db.q(ctx).CreateWorkspace(ctx, sqlcdb.CreateWorkspaceParams{
+	return queries.CreateWorkspace(ctx, r.db.conn(ctx), sqlcdb.CreateWorkspaceParams{
 		Slug: ws.Slug, Name: ws.Name, CreatedAt: ws.CreatedAt,
 	})
 }
 
 func (r *WorkspaceRepo) Update(ctx context.Context, ws entities.Workspace) error {
-	return r.db.q(ctx).UpdateWorkspace(ctx, sqlcdb.UpdateWorkspaceParams{
+	return queries.UpdateWorkspace(ctx, r.db.conn(ctx), sqlcdb.UpdateWorkspaceParams{
 		Slug: ws.Slug, Name: ws.Name, ID: ws.ID,
 	})
 }
 
 func (r *WorkspaceRepo) Delete(ctx context.Context, id int64) error {
-	return r.db.q(ctx).DeleteWorkspace(ctx, id)
+	return queries.DeleteWorkspace(ctx, r.db.conn(ctx), id)
 }
 
 func (r *WorkspaceRepo) Membership(ctx context.Context, workspaceID, userID int64) (entities.Membership, error) {
-	row, err := r.db.q(ctx).GetMembership(ctx, sqlcdb.GetMembershipParams{WorkspaceID: workspaceID, UserID: userID})
+	row, err := queries.GetMembership(ctx, r.db.conn(ctx), sqlcdb.GetMembershipParams{WorkspaceID: workspaceID, UserID: userID})
 	return one(row, err, toMembership)
 }
 
 func (r *WorkspaceRepo) MembershipsOfUser(ctx context.Context, userID int64) ([]entities.Membership, error) {
-	rows, err := r.db.q(ctx).ListMembershipsOfUser(ctx, userID)
+	rows, err := queries.ListMembershipsOfUser(ctx, r.db.conn(ctx), userID)
 	return all(rows, err, toMembership)
 }
 
 func (r *WorkspaceRepo) Members(ctx context.Context, workspaceID int64) ([]entities.Member, error) {
-	rows, err := r.db.q(ctx).ListMembers(ctx, workspaceID)
+	rows, err := queries.ListMembers(ctx, r.db.conn(ctx), workspaceID)
 	return all(rows, err, func(m sqlcdb.ListMembersRow) entities.Member {
 		role, _ := entities.ParseRole(m.Role)
 		return entities.Member{UserID: m.UserID, Username: m.Username, DisplayName: m.DisplayName, Role: role}
@@ -70,19 +70,19 @@ func (r *WorkspaceRepo) Members(ctx context.Context, workspaceID int64) ([]entit
 }
 
 func (r *WorkspaceRepo) PutMembership(ctx context.Context, m entities.Membership) error {
-	return r.db.q(ctx).PutMembership(ctx, sqlcdb.PutMembershipParams{
+	return queries.PutMembership(ctx, r.db.conn(ctx), sqlcdb.PutMembershipParams{
 		WorkspaceID: m.WorkspaceID, UserID: m.UserID, Role: m.Role.String(),
 	})
 }
 
 func (r *WorkspaceRepo) DeleteMembership(ctx context.Context, workspaceID, userID int64) error {
-	return r.db.q(ctx).DeleteMembership(ctx, sqlcdb.DeleteMembershipParams{WorkspaceID: workspaceID, UserID: userID})
+	return queries.DeleteMembership(ctx, r.db.conn(ctx), sqlcdb.DeleteMembershipParams{WorkspaceID: workspaceID, UserID: userID})
 }
 
 func (r *WorkspaceRepo) CountOtherOwners(ctx context.Context, workspaceID, excludeUserID int64) (int64, error) {
-	return r.db.q(ctx).CountOtherOwners(ctx, sqlcdb.CountOtherOwnersParams{WorkspaceID: workspaceID, UserID: excludeUserID})
+	return queries.CountOtherOwners(ctx, r.db.conn(ctx), sqlcdb.CountOtherOwnersParams{WorkspaceID: workspaceID, UserID: excludeUserID})
 }
 
 func (r *WorkspaceRepo) CountOtherMembers(ctx context.Context, workspaceID, excludeUserID int64) (int64, error) {
-	return r.db.q(ctx).CountOtherMembers(ctx, sqlcdb.CountOtherMembersParams{WorkspaceID: workspaceID, UserID: excludeUserID})
+	return queries.CountOtherMembers(ctx, r.db.conn(ctx), sqlcdb.CountOtherMembersParams{WorkspaceID: workspaceID, UserID: excludeUserID})
 }

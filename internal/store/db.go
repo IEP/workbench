@@ -145,10 +145,12 @@ func foreignKeysHold(ctx context.Context, t *sql.Tx) error {
 	return rows.Err()
 }
 
-// q is the query set bound to ctx's transaction, or to the pool outside one.
-func (d *DB) q(ctx context.Context) *sqlcdb.Queries {
-	return sqlcdb.New(d.tx.Conn(ctx))
-}
+// queries is the generated query set. It holds no connection: each call is given one by conn, so the
+// one value serves the pool and every transaction.
+var queries sqlcdb.Queries
+
+// conn is ctx's transaction, or the pool outside one.
+func (d *DB) conn(ctx context.Context) tx.Conn { return d.tx.Conn(ctx) }
 
 // Tx is the transaction runner for this database.
 func (d *DB) Tx() *tx.Manager { return d.tx }

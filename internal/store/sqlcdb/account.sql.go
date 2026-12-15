@@ -16,8 +16,8 @@ const countActiveAdmins = `-- name: CountActiveAdmins :one
 SELECT count(*) FROM app_user WHERE is_admin AND NOT disabled AND id <> ?
 `
 
-func (q *Queries) CountActiveAdmins(ctx context.Context, id int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countActiveAdmins, id)
+func (q *Queries) CountActiveAdmins(ctx context.Context, db DBTX, id int64) (int64, error) {
+	row := db.QueryRowContext(ctx, countActiveAdmins, id)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -27,8 +27,8 @@ const countPasswordLogins = `-- name: CountPasswordLogins :one
 SELECT count(*) FROM app_user WHERE password_hash IS NOT NULL AND NOT disabled
 `
 
-func (q *Queries) CountPasswordLogins(ctx context.Context) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countPasswordLogins)
+func (q *Queries) CountPasswordLogins(ctx context.Context, db DBTX) (int64, error) {
+	row := db.QueryRowContext(ctx, countPasswordLogins)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -51,8 +51,8 @@ type CreateProviderKeyParams struct {
 	CreatedAt time.Time
 }
 
-func (q *Queries) CreateProviderKey(ctx context.Context, arg CreateProviderKeyParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createProviderKey,
+func (q *Queries) CreateProviderKey(ctx context.Context, db DBTX, arg CreateProviderKeyParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createProviderKey,
 		arg.UserID,
 		arg.Provider,
 		arg.Label,
@@ -82,8 +82,8 @@ type CreateSessionParams struct {
 	UserAgent  null.String
 }
 
-func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createSession,
+func (q *Queries) CreateSession(ctx context.Context, db DBTX, arg CreateSessionParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createSession,
 		arg.UserID,
 		arg.TokenHash,
 		arg.CreatedAt,
@@ -112,8 +112,8 @@ type CreateTokenParams struct {
 	ExpiresAt   null.Time
 }
 
-func (q *Queries) CreateToken(ctx context.Context, arg CreateTokenParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createToken,
+func (q *Queries) CreateToken(ctx context.Context, db DBTX, arg CreateTokenParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createToken,
 		arg.UserID,
 		arg.Name,
 		arg.SecretHash,
@@ -143,8 +143,8 @@ type CreateUserParams struct {
 	CreatedAt    time.Time
 }
 
-func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createUser,
+func (q *Queries) CreateUser(ctx context.Context, db DBTX, arg CreateUserParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createUser,
 		arg.Username,
 		arg.DisplayName,
 		arg.PasswordHash,
@@ -162,8 +162,8 @@ const deleteExpiredSessions = `-- name: DeleteExpiredSessions :exec
 DELETE FROM user_session WHERE expires_at < ?
 `
 
-func (q *Queries) DeleteExpiredSessions(ctx context.Context, expiresAt time.Time) error {
-	_, err := q.db.ExecContext(ctx, deleteExpiredSessions, expiresAt)
+func (q *Queries) DeleteExpiredSessions(ctx context.Context, db DBTX, expiresAt time.Time) error {
+	_, err := db.ExecContext(ctx, deleteExpiredSessions, expiresAt)
 	return err
 }
 
@@ -171,8 +171,8 @@ const deleteProviderKey = `-- name: DeleteProviderKey :exec
 DELETE FROM provider_key WHERE id = ?
 `
 
-func (q *Queries) DeleteProviderKey(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteProviderKey, id)
+func (q *Queries) DeleteProviderKey(ctx context.Context, db DBTX, id int64) error {
+	_, err := db.ExecContext(ctx, deleteProviderKey, id)
 	return err
 }
 
@@ -180,8 +180,8 @@ const deleteSessionByTokenHash = `-- name: DeleteSessionByTokenHash :exec
 DELETE FROM user_session WHERE token_hash = ?
 `
 
-func (q *Queries) DeleteSessionByTokenHash(ctx context.Context, tokenHash string) error {
-	_, err := q.db.ExecContext(ctx, deleteSessionByTokenHash, tokenHash)
+func (q *Queries) DeleteSessionByTokenHash(ctx context.Context, db DBTX, tokenHash string) error {
+	_, err := db.ExecContext(ctx, deleteSessionByTokenHash, tokenHash)
 	return err
 }
 
@@ -194,8 +194,8 @@ type DeleteSessionsForUserParams struct {
 	TokenHash string
 }
 
-func (q *Queries) DeleteSessionsForUser(ctx context.Context, arg DeleteSessionsForUserParams) error {
-	_, err := q.db.ExecContext(ctx, deleteSessionsForUser, arg.UserID, arg.TokenHash)
+func (q *Queries) DeleteSessionsForUser(ctx context.Context, db DBTX, arg DeleteSessionsForUserParams) error {
+	_, err := db.ExecContext(ctx, deleteSessionsForUser, arg.UserID, arg.TokenHash)
 	return err
 }
 
@@ -203,8 +203,8 @@ const deleteUser = `-- name: DeleteUser :exec
 DELETE FROM app_user WHERE id = ?
 `
 
-func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteUser, id)
+func (q *Queries) DeleteUser(ctx context.Context, db DBTX, id int64) error {
+	_, err := db.ExecContext(ctx, deleteUser, id)
 	return err
 }
 
@@ -212,8 +212,8 @@ const getProviderKey = `-- name: GetProviderKey :one
 SELECT id, user_id, provider, label, model, base_url, key_enc, key_last4, created_at FROM provider_key WHERE id = ?
 `
 
-func (q *Queries) GetProviderKey(ctx context.Context, id int64) (ProviderKey, error) {
-	row := q.db.QueryRowContext(ctx, getProviderKey, id)
+func (q *Queries) GetProviderKey(ctx context.Context, db DBTX, id int64) (ProviderKey, error) {
+	row := db.QueryRowContext(ctx, getProviderKey, id)
 	var i ProviderKey
 	err := row.Scan(
 		&i.ID,
@@ -233,8 +233,8 @@ const getSessionByTokenHash = `-- name: GetSessionByTokenHash :one
 SELECT id, user_id, token_hash, created_at, expires_at, last_seen_at, user_agent FROM user_session WHERE token_hash = ?
 `
 
-func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash string) (UserSession, error) {
-	row := q.db.QueryRowContext(ctx, getSessionByTokenHash, tokenHash)
+func (q *Queries) GetSessionByTokenHash(ctx context.Context, db DBTX, tokenHash string) (UserSession, error) {
+	row := db.QueryRowContext(ctx, getSessionByTokenHash, tokenHash)
 	var i UserSession
 	err := row.Scan(
 		&i.ID,
@@ -252,8 +252,8 @@ const getToken = `-- name: GetToken :one
 SELECT id, user_id, name, secret_hash, scope, workspace_id, created_at, expires_at, last_used_at, revoked_at FROM api_token WHERE id = ?
 `
 
-func (q *Queries) GetToken(ctx context.Context, id int64) (ApiToken, error) {
-	row := q.db.QueryRowContext(ctx, getToken, id)
+func (q *Queries) GetToken(ctx context.Context, db DBTX, id int64) (ApiToken, error) {
+	row := db.QueryRowContext(ctx, getToken, id)
 	var i ApiToken
 	err := row.Scan(
 		&i.ID,
@@ -274,8 +274,8 @@ const getUser = `-- name: GetUser :one
 SELECT id, username, display_name, password_hash, oidc_subject, is_admin, disabled, created_at FROM app_user WHERE id = ?
 `
 
-func (q *Queries) GetUser(ctx context.Context, id int64) (AppUser, error) {
-	row := q.db.QueryRowContext(ctx, getUser, id)
+func (q *Queries) GetUser(ctx context.Context, db DBTX, id int64) (AppUser, error) {
+	row := db.QueryRowContext(ctx, getUser, id)
 	var i AppUser
 	err := row.Scan(
 		&i.ID,
@@ -294,8 +294,8 @@ const getUserByOIDCSubject = `-- name: GetUserByOIDCSubject :one
 SELECT id, username, display_name, password_hash, oidc_subject, is_admin, disabled, created_at FROM app_user WHERE oidc_subject = ?
 `
 
-func (q *Queries) GetUserByOIDCSubject(ctx context.Context, oidcSubject null.String) (AppUser, error) {
-	row := q.db.QueryRowContext(ctx, getUserByOIDCSubject, oidcSubject)
+func (q *Queries) GetUserByOIDCSubject(ctx context.Context, db DBTX, oidcSubject null.String) (AppUser, error) {
+	row := db.QueryRowContext(ctx, getUserByOIDCSubject, oidcSubject)
 	var i AppUser
 	err := row.Scan(
 		&i.ID,
@@ -314,8 +314,8 @@ const getUserByUsername = `-- name: GetUserByUsername :one
 SELECT id, username, display_name, password_hash, oidc_subject, is_admin, disabled, created_at FROM app_user WHERE username = ?
 `
 
-func (q *Queries) GetUserByUsername(ctx context.Context, username string) (AppUser, error) {
-	row := q.db.QueryRowContext(ctx, getUserByUsername, username)
+func (q *Queries) GetUserByUsername(ctx context.Context, db DBTX, username string) (AppUser, error) {
+	row := db.QueryRowContext(ctx, getUserByUsername, username)
 	var i AppUser
 	err := row.Scan(
 		&i.ID,
@@ -334,8 +334,8 @@ const listActiveTokens = `-- name: ListActiveTokens :many
 SELECT id, user_id, name, secret_hash, scope, workspace_id, created_at, expires_at, last_used_at, revoked_at FROM api_token WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC, id DESC
 `
 
-func (q *Queries) ListActiveTokens(ctx context.Context, userID int64) ([]ApiToken, error) {
-	rows, err := q.db.QueryContext(ctx, listActiveTokens, userID)
+func (q *Queries) ListActiveTokens(ctx context.Context, db DBTX, userID int64) ([]ApiToken, error) {
+	rows, err := db.QueryContext(ctx, listActiveTokens, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -372,8 +372,8 @@ const listProviderKeys = `-- name: ListProviderKeys :many
 SELECT id, user_id, provider, label, model, base_url, key_enc, key_last4, created_at FROM provider_key WHERE user_id = ? ORDER BY created_at, id
 `
 
-func (q *Queries) ListProviderKeys(ctx context.Context, userID int64) ([]ProviderKey, error) {
-	rows, err := q.db.QueryContext(ctx, listProviderKeys, userID)
+func (q *Queries) ListProviderKeys(ctx context.Context, db DBTX, userID int64) ([]ProviderKey, error) {
+	rows, err := db.QueryContext(ctx, listProviderKeys, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -409,8 +409,8 @@ const listUsers = `-- name: ListUsers :many
 SELECT id, username, display_name, password_hash, oidc_subject, is_admin, disabled, created_at FROM app_user ORDER BY username
 `
 
-func (q *Queries) ListUsers(ctx context.Context) ([]AppUser, error) {
-	rows, err := q.db.QueryContext(ctx, listUsers)
+func (q *Queries) ListUsers(ctx context.Context, db DBTX) ([]AppUser, error) {
+	rows, err := db.QueryContext(ctx, listUsers)
 	if err != nil {
 		return nil, err
 	}
@@ -450,8 +450,8 @@ type RevokeTokenParams struct {
 	ID        int64
 }
 
-func (q *Queries) RevokeToken(ctx context.Context, arg RevokeTokenParams) error {
-	_, err := q.db.ExecContext(ctx, revokeToken, arg.RevokedAt, arg.ID)
+func (q *Queries) RevokeToken(ctx context.Context, db DBTX, arg RevokeTokenParams) error {
+	_, err := db.ExecContext(ctx, revokeToken, arg.RevokedAt, arg.ID)
 	return err
 }
 
@@ -464,8 +464,8 @@ type RevokeTokensForUserParams struct {
 	UserID    int64
 }
 
-func (q *Queries) RevokeTokensForUser(ctx context.Context, arg RevokeTokensForUserParams) error {
-	_, err := q.db.ExecContext(ctx, revokeTokensForUser, arg.RevokedAt, arg.UserID)
+func (q *Queries) RevokeTokensForUser(ctx context.Context, db DBTX, arg RevokeTokensForUserParams) error {
+	_, err := db.ExecContext(ctx, revokeTokensForUser, arg.RevokedAt, arg.UserID)
 	return err
 }
 
@@ -478,8 +478,8 @@ type SetProviderKeyEncParams struct {
 	ID     int64
 }
 
-func (q *Queries) SetProviderKeyEnc(ctx context.Context, arg SetProviderKeyEncParams) error {
-	_, err := q.db.ExecContext(ctx, setProviderKeyEnc, arg.KeyEnc, arg.ID)
+func (q *Queries) SetProviderKeyEnc(ctx context.Context, db DBTX, arg SetProviderKeyEncParams) error {
+	_, err := db.ExecContext(ctx, setProviderKeyEnc, arg.KeyEnc, arg.ID)
 	return err
 }
 
@@ -492,8 +492,8 @@ type TouchSessionParams struct {
 	ID         int64
 }
 
-func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) error {
-	_, err := q.db.ExecContext(ctx, touchSession, arg.LastSeenAt, arg.ID)
+func (q *Queries) TouchSession(ctx context.Context, db DBTX, arg TouchSessionParams) error {
+	_, err := db.ExecContext(ctx, touchSession, arg.LastSeenAt, arg.ID)
 	return err
 }
 
@@ -506,8 +506,8 @@ type TouchTokenParams struct {
 	ID         int64
 }
 
-func (q *Queries) TouchToken(ctx context.Context, arg TouchTokenParams) error {
-	_, err := q.db.ExecContext(ctx, touchToken, arg.LastUsedAt, arg.ID)
+func (q *Queries) TouchToken(ctx context.Context, db DBTX, arg TouchTokenParams) error {
+	_, err := db.ExecContext(ctx, touchToken, arg.LastUsedAt, arg.ID)
 	return err
 }
 
@@ -526,8 +526,8 @@ type UpdateUserParams struct {
 	ID           int64
 }
 
-func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) error {
-	_, err := q.db.ExecContext(ctx, updateUser,
+func (q *Queries) UpdateUser(ctx context.Context, db DBTX, arg UpdateUserParams) error {
+	_, err := db.ExecContext(ctx, updateUser,
 		arg.DisplayName,
 		arg.PasswordHash,
 		arg.OidcSubject,

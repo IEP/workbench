@@ -16,8 +16,8 @@ const countDataSourcesUsingConnection = `-- name: CountDataSourcesUsingConnectio
 SELECT count(*) FROM data_source WHERE connection_id = ?
 `
 
-func (q *Queries) CountDataSourcesUsingConnection(ctx context.Context, connectionID null.Int) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countDataSourcesUsingConnection, connectionID)
+func (q *Queries) CountDataSourcesUsingConnection(ctx context.Context, db DBTX, connectionID null.Int) (int64, error) {
+	row := db.QueryRowContext(ctx, countDataSourcesUsingConnection, connectionID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -40,8 +40,8 @@ type CreateAIThreadParams struct {
 	UpdatedAt   time.Time
 }
 
-func (q *Queries) CreateAIThread(ctx context.Context, arg CreateAIThreadParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createAIThread,
+func (q *Queries) CreateAIThread(ctx context.Context, db DBTX, arg CreateAIThreadParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createAIThread,
 		arg.WorkspaceID,
 		arg.NotebookID,
 		arg.UserID,
@@ -81,8 +81,8 @@ type CreateAnalysisParams struct {
 	CubeID              null.Int
 }
 
-func (q *Queries) CreateAnalysis(ctx context.Context, arg CreateAnalysisParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createAnalysis,
+func (q *Queries) CreateAnalysis(ctx context.Context, db DBTX, arg CreateAnalysisParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createAnalysis,
 		arg.WorkspaceID,
 		arg.Name,
 		arg.Sql,
@@ -120,8 +120,8 @@ type CreateConnectionParams struct {
 	CreatedAt   time.Time
 }
 
-func (q *Queries) CreateConnection(ctx context.Context, arg CreateConnectionParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createConnection,
+func (q *Queries) CreateConnection(ctx context.Context, db DBTX, arg CreateConnectionParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createConnection,
 		arg.WorkspaceID,
 		arg.Name,
 		arg.Kind,
@@ -161,8 +161,8 @@ type CreateDataSourceParams struct {
 	RefreshScheduledBy  null.Int
 }
 
-func (q *Queries) CreateDataSource(ctx context.Context, arg CreateDataSourceParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createDataSource,
+func (q *Queries) CreateDataSource(ctx context.Context, db DBTX, arg CreateDataSourceParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createDataSource,
 		arg.WorkspaceID,
 		arg.TableName,
 		arg.Kind,
@@ -204,8 +204,8 @@ type CreateImportDraftParams struct {
 	ExpiresAt   time.Time
 }
 
-func (q *Queries) CreateImportDraft(ctx context.Context, arg CreateImportDraftParams) error {
-	_, err := q.db.ExecContext(ctx, createImportDraft,
+func (q *Queries) CreateImportDraft(ctx context.Context, db DBTX, arg CreateImportDraftParams) error {
+	_, err := db.ExecContext(ctx, createImportDraft,
 		arg.ID,
 		arg.WorkspaceID,
 		arg.CreatedBy,
@@ -225,8 +225,8 @@ const deleteAIThread = `-- name: DeleteAIThread :exec
 DELETE FROM ai_thread WHERE id = ?
 `
 
-func (q *Queries) DeleteAIThread(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteAIThread, id)
+func (q *Queries) DeleteAIThread(ctx context.Context, db DBTX, id int64) error {
+	_, err := db.ExecContext(ctx, deleteAIThread, id)
 	return err
 }
 
@@ -234,8 +234,8 @@ const deleteAnalysis = `-- name: DeleteAnalysis :exec
 DELETE FROM analysis WHERE id = ?
 `
 
-func (q *Queries) DeleteAnalysis(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteAnalysis, id)
+func (q *Queries) DeleteAnalysis(ctx context.Context, db DBTX, id int64) error {
+	_, err := db.ExecContext(ctx, deleteAnalysis, id)
 	return err
 }
 
@@ -243,8 +243,8 @@ const deleteConnection = `-- name: DeleteConnection :exec
 DELETE FROM connection WHERE id = ?
 `
 
-func (q *Queries) DeleteConnection(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteConnection, id)
+func (q *Queries) DeleteConnection(ctx context.Context, db DBTX, id int64) error {
+	_, err := db.ExecContext(ctx, deleteConnection, id)
 	return err
 }
 
@@ -252,8 +252,8 @@ const deleteDataSource = `-- name: DeleteDataSource :exec
 DELETE FROM data_source WHERE id = ?
 `
 
-func (q *Queries) DeleteDataSource(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteDataSource, id)
+func (q *Queries) DeleteDataSource(ctx context.Context, db DBTX, id int64) error {
+	_, err := db.ExecContext(ctx, deleteDataSource, id)
 	return err
 }
 
@@ -261,8 +261,8 @@ const deleteImportDraft = `-- name: DeleteImportDraft :exec
 DELETE FROM import_draft WHERE id = ?
 `
 
-func (q *Queries) DeleteImportDraft(ctx context.Context, id string) error {
-	_, err := q.db.ExecContext(ctx, deleteImportDraft, id)
+func (q *Queries) DeleteImportDraft(ctx context.Context, db DBTX, id string) error {
+	_, err := db.ExecContext(ctx, deleteImportDraft, id)
 	return err
 }
 
@@ -279,8 +279,8 @@ type FindAIThreadParams struct {
 	NotebookID  null.Int
 }
 
-func (q *Queries) FindAIThread(ctx context.Context, arg FindAIThreadParams) (AiThread, error) {
-	row := q.db.QueryRowContext(ctx, findAIThread, arg.WorkspaceID, arg.UserID, arg.NotebookID)
+func (q *Queries) FindAIThread(ctx context.Context, db DBTX, arg FindAIThreadParams) (AiThread, error) {
+	row := db.QueryRowContext(ctx, findAIThread, arg.WorkspaceID, arg.UserID, arg.NotebookID)
 	var i AiThread
 	err := row.Scan(
 		&i.ID,
@@ -300,8 +300,8 @@ const getAIThread = `-- name: GetAIThread :one
 SELECT id, workspace_id, notebook_id, user_id, transcript, native, native_for, created_at, updated_at FROM ai_thread WHERE id = ?
 `
 
-func (q *Queries) GetAIThread(ctx context.Context, id int64) (AiThread, error) {
-	row := q.db.QueryRowContext(ctx, getAIThread, id)
+func (q *Queries) GetAIThread(ctx context.Context, db DBTX, id int64) (AiThread, error) {
+	row := db.QueryRowContext(ctx, getAIThread, id)
 	var i AiThread
 	err := row.Scan(
 		&i.ID,
@@ -326,8 +326,8 @@ type GetAnalysisParams struct {
 	ID          int64
 }
 
-func (q *Queries) GetAnalysis(ctx context.Context, arg GetAnalysisParams) (Analysis, error) {
-	row := q.db.QueryRowContext(ctx, getAnalysis, arg.WorkspaceID, arg.ID)
+func (q *Queries) GetAnalysis(ctx context.Context, db DBTX, arg GetAnalysisParams) (Analysis, error) {
+	row := db.QueryRowContext(ctx, getAnalysis, arg.WorkspaceID, arg.ID)
 	var i Analysis
 	err := row.Scan(
 		&i.ID,
@@ -359,8 +359,8 @@ type GetAnalysisByNameParams struct {
 	Name        string
 }
 
-func (q *Queries) GetAnalysisByName(ctx context.Context, arg GetAnalysisByNameParams) (Analysis, error) {
-	row := q.db.QueryRowContext(ctx, getAnalysisByName, arg.WorkspaceID, arg.Name)
+func (q *Queries) GetAnalysisByName(ctx context.Context, db DBTX, arg GetAnalysisByNameParams) (Analysis, error) {
+	row := db.QueryRowContext(ctx, getAnalysisByName, arg.WorkspaceID, arg.Name)
 	var i Analysis
 	err := row.Scan(
 		&i.ID,
@@ -392,8 +392,8 @@ type GetConnectionParams struct {
 	ID          int64
 }
 
-func (q *Queries) GetConnection(ctx context.Context, arg GetConnectionParams) (Connection, error) {
-	row := q.db.QueryRowContext(ctx, getConnection, arg.WorkspaceID, arg.ID)
+func (q *Queries) GetConnection(ctx context.Context, db DBTX, arg GetConnectionParams) (Connection, error) {
+	row := db.QueryRowContext(ctx, getConnection, arg.WorkspaceID, arg.ID)
 	var i Connection
 	err := row.Scan(
 		&i.ID,
@@ -417,8 +417,8 @@ type GetConnectionByNameParams struct {
 	Name        string
 }
 
-func (q *Queries) GetConnectionByName(ctx context.Context, arg GetConnectionByNameParams) (Connection, error) {
-	row := q.db.QueryRowContext(ctx, getConnectionByName, arg.WorkspaceID, arg.Name)
+func (q *Queries) GetConnectionByName(ctx context.Context, db DBTX, arg GetConnectionByNameParams) (Connection, error) {
+	row := db.QueryRowContext(ctx, getConnectionByName, arg.WorkspaceID, arg.Name)
 	var i Connection
 	err := row.Scan(
 		&i.ID,
@@ -442,8 +442,8 @@ type GetDataSourceParams struct {
 	ID          int64
 }
 
-func (q *Queries) GetDataSource(ctx context.Context, arg GetDataSourceParams) (DataSource, error) {
-	row := q.db.QueryRowContext(ctx, getDataSource, arg.WorkspaceID, arg.ID)
+func (q *Queries) GetDataSource(ctx context.Context, db DBTX, arg GetDataSourceParams) (DataSource, error) {
+	row := db.QueryRowContext(ctx, getDataSource, arg.WorkspaceID, arg.ID)
 	var i DataSource
 	err := row.Scan(
 		&i.ID,
@@ -475,8 +475,8 @@ type GetDataSourceByTableParams struct {
 	TableName   string
 }
 
-func (q *Queries) GetDataSourceByTable(ctx context.Context, arg GetDataSourceByTableParams) (DataSource, error) {
-	row := q.db.QueryRowContext(ctx, getDataSourceByTable, arg.WorkspaceID, arg.TableName)
+func (q *Queries) GetDataSourceByTable(ctx context.Context, db DBTX, arg GetDataSourceByTableParams) (DataSource, error) {
+	row := db.QueryRowContext(ctx, getDataSourceByTable, arg.WorkspaceID, arg.TableName)
 	var i DataSource
 	err := row.Scan(
 		&i.ID,
@@ -508,8 +508,8 @@ type GetImportDraftParams struct {
 	ID          string
 }
 
-func (q *Queries) GetImportDraft(ctx context.Context, arg GetImportDraftParams) (ImportDraft, error) {
-	row := q.db.QueryRowContext(ctx, getImportDraft, arg.WorkspaceID, arg.ID)
+func (q *Queries) GetImportDraft(ctx context.Context, db DBTX, arg GetImportDraftParams) (ImportDraft, error) {
+	row := db.QueryRowContext(ctx, getImportDraft, arg.WorkspaceID, arg.ID)
 	var i ImportDraft
 	err := row.Scan(
 		&i.ID,
@@ -531,8 +531,8 @@ const listAnalyses = `-- name: ListAnalyses :many
 SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by, cube_id FROM analysis WHERE workspace_id = ? ORDER BY name
 `
 
-func (q *Queries) ListAnalyses(ctx context.Context, workspaceID int64) ([]Analysis, error) {
-	rows, err := q.db.QueryContext(ctx, listAnalyses, workspaceID)
+func (q *Queries) ListAnalyses(ctx context.Context, db DBTX, workspaceID int64) ([]Analysis, error) {
+	rows, err := db.QueryContext(ctx, listAnalyses, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -575,8 +575,8 @@ const listConnections = `-- name: ListConnections :many
 SELECT id, workspace_id, name, kind, params, secret, created_by, created_at FROM connection WHERE workspace_id = ? ORDER BY name
 `
 
-func (q *Queries) ListConnections(ctx context.Context, workspaceID int64) ([]Connection, error) {
-	rows, err := q.db.QueryContext(ctx, listConnections, workspaceID)
+func (q *Queries) ListConnections(ctx context.Context, db DBTX, workspaceID int64) ([]Connection, error) {
+	rows, err := db.QueryContext(ctx, listConnections, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -611,8 +611,8 @@ const listDataSources = `-- name: ListDataSources :many
 SELECT id, workspace_id, table_name, kind, origin, format, row_count, definition, connection_id, created_by, created_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by FROM data_source WHERE workspace_id = ? ORDER BY table_name
 `
 
-func (q *Queries) ListDataSources(ctx context.Context, workspaceID int64) ([]DataSource, error) {
-	rows, err := q.db.QueryContext(ctx, listDataSources, workspaceID)
+func (q *Queries) ListDataSources(ctx context.Context, db DBTX, workspaceID int64) ([]DataSource, error) {
+	rows, err := db.QueryContext(ctx, listDataSources, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -655,8 +655,8 @@ const listExpiredImportDrafts = `-- name: ListExpiredImportDrafts :many
 SELECT id, workspace_id, created_by, file_name, format, staged_path, size_bytes, options, source, created_at, expires_at FROM import_draft WHERE expires_at < ? ORDER BY expires_at
 `
 
-func (q *Queries) ListExpiredImportDrafts(ctx context.Context, expiresAt time.Time) ([]ImportDraft, error) {
-	rows, err := q.db.QueryContext(ctx, listExpiredImportDrafts, expiresAt)
+func (q *Queries) ListExpiredImportDrafts(ctx context.Context, db DBTX, expiresAt time.Time) ([]ImportDraft, error) {
+	rows, err := db.QueryContext(ctx, listExpiredImportDrafts, expiresAt)
 	if err != nil {
 		return nil, err
 	}
@@ -694,8 +694,8 @@ const listScheduledAnalyses = `-- name: ListScheduledAnalyses :many
 SELECT id, workspace_id, name, sql, materialization, depends_on, external, created_by, created_at, updated_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by, cube_id FROM analysis WHERE refresh_every_minutes IS NOT NULL ORDER BY id
 `
 
-func (q *Queries) ListScheduledAnalyses(ctx context.Context) ([]Analysis, error) {
-	rows, err := q.db.QueryContext(ctx, listScheduledAnalyses)
+func (q *Queries) ListScheduledAnalyses(ctx context.Context, db DBTX) ([]Analysis, error) {
+	rows, err := db.QueryContext(ctx, listScheduledAnalyses)
 	if err != nil {
 		return nil, err
 	}
@@ -738,8 +738,8 @@ const listScheduledDataSources = `-- name: ListScheduledDataSources :many
 SELECT id, workspace_id, table_name, kind, origin, format, row_count, definition, connection_id, created_by, created_at, refreshed_at, refresh_every_minutes, refresh_attempt_at, refresh_error, refresh_scheduled_by FROM data_source WHERE refresh_every_minutes IS NOT NULL ORDER BY id
 `
 
-func (q *Queries) ListScheduledDataSources(ctx context.Context) ([]DataSource, error) {
-	rows, err := q.db.QueryContext(ctx, listScheduledDataSources)
+func (q *Queries) ListScheduledDataSources(ctx context.Context, db DBTX) ([]DataSource, error) {
+	rows, err := db.QueryContext(ctx, listScheduledDataSources)
 	if err != nil {
 		return nil, err
 	}
@@ -790,8 +790,8 @@ type UpdateAIThreadParams struct {
 	ID         int64
 }
 
-func (q *Queries) UpdateAIThread(ctx context.Context, arg UpdateAIThreadParams) error {
-	_, err := q.db.ExecContext(ctx, updateAIThread,
+func (q *Queries) UpdateAIThread(ctx context.Context, db DBTX, arg UpdateAIThreadParams) error {
+	_, err := db.ExecContext(ctx, updateAIThread,
 		arg.Transcript,
 		arg.Native,
 		arg.NativeFor,
@@ -823,8 +823,8 @@ type UpdateAnalysisParams struct {
 	ID                  int64
 }
 
-func (q *Queries) UpdateAnalysis(ctx context.Context, arg UpdateAnalysisParams) error {
-	_, err := q.db.ExecContext(ctx, updateAnalysis,
+func (q *Queries) UpdateAnalysis(ctx context.Context, db DBTX, arg UpdateAnalysisParams) error {
+	_, err := db.ExecContext(ctx, updateAnalysis,
 		arg.Name,
 		arg.Sql,
 		arg.Materialization,
@@ -864,8 +864,8 @@ type UpdateDataSourceParams struct {
 	ID                  int64
 }
 
-func (q *Queries) UpdateDataSource(ctx context.Context, arg UpdateDataSourceParams) error {
-	_, err := q.db.ExecContext(ctx, updateDataSource,
+func (q *Queries) UpdateDataSource(ctx context.Context, db DBTX, arg UpdateDataSourceParams) error {
+	_, err := db.ExecContext(ctx, updateDataSource,
 		arg.TableName,
 		arg.Kind,
 		arg.Origin,
@@ -893,7 +893,7 @@ type UpdateImportDraftOptionsParams struct {
 	ID        string
 }
 
-func (q *Queries) UpdateImportDraftOptions(ctx context.Context, arg UpdateImportDraftOptionsParams) error {
-	_, err := q.db.ExecContext(ctx, updateImportDraftOptions, arg.Options, arg.ExpiresAt, arg.ID)
+func (q *Queries) UpdateImportDraftOptions(ctx context.Context, db DBTX, arg UpdateImportDraftOptionsParams) error {
+	_, err := db.ExecContext(ctx, updateImportDraftOptions, arg.Options, arg.ExpiresAt, arg.ID)
 	return err
 }

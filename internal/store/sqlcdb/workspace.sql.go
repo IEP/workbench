@@ -19,8 +19,8 @@ type CountOtherMembersParams struct {
 	UserID      int64
 }
 
-func (q *Queries) CountOtherMembers(ctx context.Context, arg CountOtherMembersParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countOtherMembers, arg.WorkspaceID, arg.UserID)
+func (q *Queries) CountOtherMembers(ctx context.Context, db DBTX, arg CountOtherMembersParams) (int64, error) {
+	row := db.QueryRowContext(ctx, countOtherMembers, arg.WorkspaceID, arg.UserID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -35,8 +35,8 @@ type CountOtherOwnersParams struct {
 	UserID      int64
 }
 
-func (q *Queries) CountOtherOwners(ctx context.Context, arg CountOtherOwnersParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countOtherOwners, arg.WorkspaceID, arg.UserID)
+func (q *Queries) CountOtherOwners(ctx context.Context, db DBTX, arg CountOtherOwnersParams) (int64, error) {
+	row := db.QueryRowContext(ctx, countOtherOwners, arg.WorkspaceID, arg.UserID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -46,8 +46,8 @@ const countWorkspacesWithSlug = `-- name: CountWorkspacesWithSlug :one
 SELECT count(*) FROM workspace WHERE slug = ?
 `
 
-func (q *Queries) CountWorkspacesWithSlug(ctx context.Context, slug string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countWorkspacesWithSlug, slug)
+func (q *Queries) CountWorkspacesWithSlug(ctx context.Context, db DBTX, slug string) (int64, error) {
+	row := db.QueryRowContext(ctx, countWorkspacesWithSlug, slug)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -64,8 +64,8 @@ type CreateWorkspaceParams struct {
 	CreatedAt time.Time
 }
 
-func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, createWorkspace, arg.Slug, arg.Name, arg.CreatedAt)
+func (q *Queries) CreateWorkspace(ctx context.Context, db DBTX, arg CreateWorkspaceParams) (int64, error) {
+	row := db.QueryRowContext(ctx, createWorkspace, arg.Slug, arg.Name, arg.CreatedAt)
 	var id int64
 	err := row.Scan(&id)
 	return id, err
@@ -80,8 +80,8 @@ type DeleteMembershipParams struct {
 	UserID      int64
 }
 
-func (q *Queries) DeleteMembership(ctx context.Context, arg DeleteMembershipParams) error {
-	_, err := q.db.ExecContext(ctx, deleteMembership, arg.WorkspaceID, arg.UserID)
+func (q *Queries) DeleteMembership(ctx context.Context, db DBTX, arg DeleteMembershipParams) error {
+	_, err := db.ExecContext(ctx, deleteMembership, arg.WorkspaceID, arg.UserID)
 	return err
 }
 
@@ -89,8 +89,8 @@ const deleteWorkspace = `-- name: DeleteWorkspace :exec
 DELETE FROM workspace WHERE id = ?
 `
 
-func (q *Queries) DeleteWorkspace(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, deleteWorkspace, id)
+func (q *Queries) DeleteWorkspace(ctx context.Context, db DBTX, id int64) error {
+	_, err := db.ExecContext(ctx, deleteWorkspace, id)
 	return err
 }
 
@@ -103,8 +103,8 @@ type GetMembershipParams struct {
 	UserID      int64
 }
 
-func (q *Queries) GetMembership(ctx context.Context, arg GetMembershipParams) (Membership, error) {
-	row := q.db.QueryRowContext(ctx, getMembership, arg.WorkspaceID, arg.UserID)
+func (q *Queries) GetMembership(ctx context.Context, db DBTX, arg GetMembershipParams) (Membership, error) {
+	row := db.QueryRowContext(ctx, getMembership, arg.WorkspaceID, arg.UserID)
 	var i Membership
 	err := row.Scan(&i.WorkspaceID, &i.UserID, &i.Role)
 	return i, err
@@ -114,8 +114,8 @@ const getWorkspace = `-- name: GetWorkspace :one
 SELECT id, slug, name, created_at FROM workspace WHERE id = ?
 `
 
-func (q *Queries) GetWorkspace(ctx context.Context, id int64) (Workspace, error) {
-	row := q.db.QueryRowContext(ctx, getWorkspace, id)
+func (q *Queries) GetWorkspace(ctx context.Context, db DBTX, id int64) (Workspace, error) {
+	row := db.QueryRowContext(ctx, getWorkspace, id)
 	var i Workspace
 	err := row.Scan(
 		&i.ID,
@@ -140,8 +140,8 @@ type ListMembersRow struct {
 	DisplayName string
 }
 
-func (q *Queries) ListMembers(ctx context.Context, workspaceID int64) ([]ListMembersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listMembers, workspaceID)
+func (q *Queries) ListMembers(ctx context.Context, db DBTX, workspaceID int64) ([]ListMembersRow, error) {
+	rows, err := db.QueryContext(ctx, listMembers, workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -172,8 +172,8 @@ const listMembershipsOfUser = `-- name: ListMembershipsOfUser :many
 SELECT workspace_id, user_id, role FROM membership WHERE user_id = ? ORDER BY workspace_id
 `
 
-func (q *Queries) ListMembershipsOfUser(ctx context.Context, userID int64) ([]Membership, error) {
-	rows, err := q.db.QueryContext(ctx, listMembershipsOfUser, userID)
+func (q *Queries) ListMembershipsOfUser(ctx context.Context, db DBTX, userID int64) ([]Membership, error) {
+	rows, err := db.QueryContext(ctx, listMembershipsOfUser, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -206,8 +206,8 @@ type PutMembershipParams struct {
 	Role        string
 }
 
-func (q *Queries) PutMembership(ctx context.Context, arg PutMembershipParams) error {
-	_, err := q.db.ExecContext(ctx, putMembership, arg.WorkspaceID, arg.UserID, arg.Role)
+func (q *Queries) PutMembership(ctx context.Context, db DBTX, arg PutMembershipParams) error {
+	_, err := db.ExecContext(ctx, putMembership, arg.WorkspaceID, arg.UserID, arg.Role)
 	return err
 }
 
@@ -221,7 +221,7 @@ type UpdateWorkspaceParams struct {
 	ID   int64
 }
 
-func (q *Queries) UpdateWorkspace(ctx context.Context, arg UpdateWorkspaceParams) error {
-	_, err := q.db.ExecContext(ctx, updateWorkspace, arg.Slug, arg.Name, arg.ID)
+func (q *Queries) UpdateWorkspace(ctx context.Context, db DBTX, arg UpdateWorkspaceParams) error {
+	_, err := db.ExecContext(ctx, updateWorkspace, arg.Slug, arg.Name, arg.ID)
 	return err
 }

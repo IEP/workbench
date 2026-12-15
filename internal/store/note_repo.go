@@ -24,30 +24,30 @@ func toTableNote(r sqlcdb.TableNote) entities.TableNote {
 }
 
 func (r *TableNoteRepo) List(ctx context.Context, workspaceID int64) ([]entities.TableNote, error) {
-	rows, err := r.db.q(ctx).ListTableNotes(ctx, workspaceID)
+	rows, err := queries.ListTableNotes(ctx, r.db.conn(ctx), workspaceID)
 	return all(rows, err, toTableNote)
 }
 
 func (r *TableNoteRepo) Of(ctx context.Context, workspaceID int64, table string) ([]entities.TableNote, error) {
-	rows, err := r.db.q(ctx).ListTableNotesOf(ctx, sqlcdb.ListTableNotesOfParams{WorkspaceID: workspaceID, TableName: table})
+	rows, err := queries.ListTableNotesOf(ctx, r.db.conn(ctx), sqlcdb.ListTableNotesOfParams{WorkspaceID: workspaceID, TableName: table})
 	return all(rows, err, toTableNote)
 }
 
 func (r *TableNoteRepo) Put(ctx context.Context, n entities.TableNote) error {
-	return r.db.q(ctx).PutTableNote(ctx, sqlcdb.PutTableNoteParams{
+	return queries.PutTableNote(ctx, r.db.conn(ctx), sqlcdb.PutTableNoteParams{
 		WorkspaceID: n.WorkspaceID, TableName: n.Table, ColumnName: n.Column, Description: n.Description,
 		UpdatedBy: n.UpdatedBy, UpdatedAt: n.UpdatedAt,
 	})
 }
 
 func (r *TableNoteRepo) Delete(ctx context.Context, workspaceID int64, table, column string) error {
-	return r.db.q(ctx).DeleteTableNote(ctx, sqlcdb.DeleteTableNoteParams{WorkspaceID: workspaceID, TableName: table, ColumnName: column})
+	return queries.DeleteTableNote(ctx, r.db.conn(ctx), sqlcdb.DeleteTableNoteParams{WorkspaceID: workspaceID, TableName: table, ColumnName: column})
 }
 
 func (r *TableNoteRepo) DeleteTable(ctx context.Context, workspaceID int64, table string) error {
-	return r.db.q(ctx).DeleteTableNotes(ctx, sqlcdb.DeleteTableNotesParams{WorkspaceID: workspaceID, TableName: table})
+	return queries.DeleteTableNotes(ctx, r.db.conn(ctx), sqlcdb.DeleteTableNotesParams{WorkspaceID: workspaceID, TableName: table})
 }
 
 func (r *TableNoteRepo) Rename(ctx context.Context, workspaceID int64, from, to string) error {
-	return r.db.q(ctx).RenameTableNotes(ctx, sqlcdb.RenameTableNotesParams{WorkspaceID: workspaceID, OldName: from, NewName: to})
+	return queries.RenameTableNotes(ctx, r.db.conn(ctx), sqlcdb.RenameTableNotesParams{WorkspaceID: workspaceID, OldName: from, NewName: to})
 }

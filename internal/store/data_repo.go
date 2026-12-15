@@ -32,22 +32,22 @@ func toDataSource(r sqlcdb.DataSource) entities.DataSource {
 }
 
 func (r *DataSourceRepo) Get(ctx context.Context, workspaceID, id int64) (entities.DataSource, error) {
-	row, err := r.db.q(ctx).GetDataSource(ctx, sqlcdb.GetDataSourceParams{WorkspaceID: workspaceID, ID: id})
+	row, err := queries.GetDataSource(ctx, r.db.conn(ctx), sqlcdb.GetDataSourceParams{WorkspaceID: workspaceID, ID: id})
 	return one(row, err, toDataSource)
 }
 
 func (r *DataSourceRepo) ByTable(ctx context.Context, workspaceID int64, table string) (entities.DataSource, error) {
-	row, err := r.db.q(ctx).GetDataSourceByTable(ctx, sqlcdb.GetDataSourceByTableParams{WorkspaceID: workspaceID, TableName: table})
+	row, err := queries.GetDataSourceByTable(ctx, r.db.conn(ctx), sqlcdb.GetDataSourceByTableParams{WorkspaceID: workspaceID, TableName: table})
 	return one(row, err, toDataSource)
 }
 
 func (r *DataSourceRepo) List(ctx context.Context, workspaceID int64) ([]entities.DataSource, error) {
-	rows, err := r.db.q(ctx).ListDataSources(ctx, workspaceID)
+	rows, err := queries.ListDataSources(ctx, r.db.conn(ctx), workspaceID)
 	return all(rows, err, toDataSource)
 }
 
 func (r *DataSourceRepo) Create(ctx context.Context, d entities.DataSource) (int64, error) {
-	return r.db.q(ctx).CreateDataSource(ctx, sqlcdb.CreateDataSourceParams{
+	return queries.CreateDataSource(ctx, r.db.conn(ctx), sqlcdb.CreateDataSourceParams{
 		WorkspaceID: d.WorkspaceID, TableName: d.TableName, Kind: d.Kind, Origin: d.Origin, Format: d.Format,
 		RowCount: d.RowCount, Definition: d.Definition, ConnectionID: d.ConnectionID,
 		CreatedBy: d.CreatedBy, CreatedAt: d.CreatedAt, RefreshedAt: d.RefreshedAt,
@@ -57,7 +57,7 @@ func (r *DataSourceRepo) Create(ctx context.Context, d entities.DataSource) (int
 }
 
 func (r *DataSourceRepo) Update(ctx context.Context, d entities.DataSource) error {
-	return r.db.q(ctx).UpdateDataSource(ctx, sqlcdb.UpdateDataSourceParams{
+	return queries.UpdateDataSource(ctx, r.db.conn(ctx), sqlcdb.UpdateDataSourceParams{
 		TableName: d.TableName, Kind: d.Kind, Origin: d.Origin, Format: d.Format, RowCount: d.RowCount,
 		Definition: d.Definition, ConnectionID: d.ConnectionID, RefreshedAt: d.RefreshedAt,
 		RefreshEveryMinutes: d.Schedule.EveryMinutes, RefreshAttemptAt: d.Schedule.AttemptAt,
@@ -66,15 +66,15 @@ func (r *DataSourceRepo) Update(ctx context.Context, d entities.DataSource) erro
 }
 
 func (r *DataSourceRepo) Delete(ctx context.Context, id int64) error {
-	return r.db.q(ctx).DeleteDataSource(ctx, id)
+	return queries.DeleteDataSource(ctx, r.db.conn(ctx), id)
 }
 
 func (r *DataSourceRepo) CountUsingConnection(ctx context.Context, connectionID int64) (int64, error) {
-	return r.db.q(ctx).CountDataSourcesUsingConnection(ctx, null.IntFrom(connectionID))
+	return queries.CountDataSourcesUsingConnection(ctx, r.db.conn(ctx), null.IntFrom(connectionID))
 }
 
 func (r *DataSourceRepo) Scheduled(ctx context.Context) ([]entities.DataSource, error) {
-	rows, err := r.db.q(ctx).ListScheduledDataSources(ctx)
+	rows, err := queries.ListScheduledDataSources(ctx, r.db.conn(ctx))
 	return all(rows, err, toDataSource)
 }
 
@@ -99,7 +99,7 @@ func toImportDraft(r sqlcdb.ImportDraft) entities.ImportDraft {
 }
 
 func (r *ImportDraftRepo) Get(ctx context.Context, workspaceID int64, id string) (entities.ImportDraft, error) {
-	row, err := r.db.q(ctx).GetImportDraft(ctx, sqlcdb.GetImportDraftParams{WorkspaceID: workspaceID, ID: id})
+	row, err := queries.GetImportDraft(ctx, r.db.conn(ctx), sqlcdb.GetImportDraftParams{WorkspaceID: workspaceID, ID: id})
 	return one(row, err, toImportDraft)
 }
 
@@ -108,7 +108,7 @@ func (r *ImportDraftRepo) Create(ctx context.Context, d entities.ImportDraft) er
 	if options == "" {
 		options = "{}"
 	}
-	return r.db.q(ctx).CreateImportDraft(ctx, sqlcdb.CreateImportDraftParams{
+	return queries.CreateImportDraft(ctx, r.db.conn(ctx), sqlcdb.CreateImportDraftParams{
 		ID: d.ID, WorkspaceID: d.WorkspaceID, CreatedBy: d.CreatedBy, FileName: d.FileName, Format: d.Format,
 		StagedPath: d.StagedPath, SizeBytes: d.SizeBytes, Options: options,
 		Source: null.NewString(string(d.Source), d.Source != nil), CreatedAt: d.CreatedAt, ExpiresAt: d.ExpiresAt,
@@ -116,17 +116,17 @@ func (r *ImportDraftRepo) Create(ctx context.Context, d entities.ImportDraft) er
 }
 
 func (r *ImportDraftRepo) UpdateOptions(ctx context.Context, id string, options []byte, expiresAt time.Time) error {
-	return r.db.q(ctx).UpdateImportDraftOptions(ctx, sqlcdb.UpdateImportDraftOptionsParams{
+	return queries.UpdateImportDraftOptions(ctx, r.db.conn(ctx), sqlcdb.UpdateImportDraftOptionsParams{
 		Options: string(options), ExpiresAt: expiresAt, ID: id,
 	})
 }
 
 func (r *ImportDraftRepo) Delete(ctx context.Context, id string) error {
-	return r.db.q(ctx).DeleteImportDraft(ctx, id)
+	return queries.DeleteImportDraft(ctx, r.db.conn(ctx), id)
 }
 
 func (r *ImportDraftRepo) Expired(ctx context.Context, now time.Time) ([]entities.ImportDraft, error) {
-	rows, err := r.db.q(ctx).ListExpiredImportDrafts(ctx, now)
+	rows, err := queries.ListExpiredImportDrafts(ctx, r.db.conn(ctx), now)
 	return all(rows, err, toImportDraft)
 }
 
@@ -146,29 +146,29 @@ func toConnection(r sqlcdb.Connection) entities.Connection {
 }
 
 func (r *ConnectionRepo) Get(ctx context.Context, workspaceID, id int64) (entities.Connection, error) {
-	row, err := r.db.q(ctx).GetConnection(ctx, sqlcdb.GetConnectionParams{WorkspaceID: workspaceID, ID: id})
+	row, err := queries.GetConnection(ctx, r.db.conn(ctx), sqlcdb.GetConnectionParams{WorkspaceID: workspaceID, ID: id})
 	return one(row, err, toConnection)
 }
 
 func (r *ConnectionRepo) ByName(ctx context.Context, workspaceID int64, name string) (entities.Connection, error) {
-	row, err := r.db.q(ctx).GetConnectionByName(ctx, sqlcdb.GetConnectionByNameParams{WorkspaceID: workspaceID, Name: name})
+	row, err := queries.GetConnectionByName(ctx, r.db.conn(ctx), sqlcdb.GetConnectionByNameParams{WorkspaceID: workspaceID, Name: name})
 	return one(row, err, toConnection)
 }
 
 func (r *ConnectionRepo) List(ctx context.Context, workspaceID int64) ([]entities.Connection, error) {
-	rows, err := r.db.q(ctx).ListConnections(ctx, workspaceID)
+	rows, err := queries.ListConnections(ctx, r.db.conn(ctx), workspaceID)
 	return all(rows, err, toConnection)
 }
 
 func (r *ConnectionRepo) Create(ctx context.Context, c entities.Connection) (int64, error) {
-	return r.db.q(ctx).CreateConnection(ctx, sqlcdb.CreateConnectionParams{
+	return queries.CreateConnection(ctx, r.db.conn(ctx), sqlcdb.CreateConnectionParams{
 		WorkspaceID: c.WorkspaceID, Name: c.Name, Kind: c.Kind, Secret: c.Secret,
 		Params: encodeObject(c.Params), CreatedBy: c.CreatedBy, CreatedAt: c.CreatedAt,
 	})
 }
 
 func (r *ConnectionRepo) Delete(ctx context.Context, id int64) error {
-	return r.db.q(ctx).DeleteConnection(ctx, id)
+	return queries.DeleteConnection(ctx, r.db.conn(ctx), id)
 }
 
 // AnalysisRepo implements domain.AnalysisRepo: named analyses in SQLite.
@@ -194,22 +194,22 @@ func toAnalysis(r sqlcdb.Analysis) entities.Analysis {
 }
 
 func (r *AnalysisRepo) Get(ctx context.Context, workspaceID, id int64) (entities.Analysis, error) {
-	row, err := r.db.q(ctx).GetAnalysis(ctx, sqlcdb.GetAnalysisParams{WorkspaceID: workspaceID, ID: id})
+	row, err := queries.GetAnalysis(ctx, r.db.conn(ctx), sqlcdb.GetAnalysisParams{WorkspaceID: workspaceID, ID: id})
 	return one(row, err, toAnalysis)
 }
 
 func (r *AnalysisRepo) ByName(ctx context.Context, workspaceID int64, name string) (entities.Analysis, error) {
-	row, err := r.db.q(ctx).GetAnalysisByName(ctx, sqlcdb.GetAnalysisByNameParams{WorkspaceID: workspaceID, Name: name})
+	row, err := queries.GetAnalysisByName(ctx, r.db.conn(ctx), sqlcdb.GetAnalysisByNameParams{WorkspaceID: workspaceID, Name: name})
 	return one(row, err, toAnalysis)
 }
 
 func (r *AnalysisRepo) List(ctx context.Context, workspaceID int64) ([]entities.Analysis, error) {
-	rows, err := r.db.q(ctx).ListAnalyses(ctx, workspaceID)
+	rows, err := queries.ListAnalyses(ctx, r.db.conn(ctx), workspaceID)
 	return all(rows, err, toAnalysis)
 }
 
 func (r *AnalysisRepo) Create(ctx context.Context, a entities.Analysis) (int64, error) {
-	return r.db.q(ctx).CreateAnalysis(ctx, sqlcdb.CreateAnalysisParams{
+	return queries.CreateAnalysis(ctx, r.db.conn(ctx), sqlcdb.CreateAnalysisParams{
 		WorkspaceID: a.WorkspaceID, Name: a.Name, Sql: a.SQL, Materialization: string(a.Materialization),
 		DependsOn: encodeStrings(a.DependsOn), External: encodeStrings(a.External), CreatedBy: a.CreatedBy,
 		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt, RefreshedAt: a.RefreshedAt,
@@ -219,7 +219,7 @@ func (r *AnalysisRepo) Create(ctx context.Context, a entities.Analysis) (int64, 
 }
 
 func (r *AnalysisRepo) Update(ctx context.Context, a entities.Analysis) error {
-	return r.db.q(ctx).UpdateAnalysis(ctx, sqlcdb.UpdateAnalysisParams{
+	return queries.UpdateAnalysis(ctx, r.db.conn(ctx), sqlcdb.UpdateAnalysisParams{
 		Name: a.Name, Sql: a.SQL, Materialization: string(a.Materialization), DependsOn: encodeStrings(a.DependsOn),
 		External: encodeStrings(a.External), UpdatedAt: a.UpdatedAt, RefreshedAt: a.RefreshedAt,
 		RefreshEveryMinutes: a.Schedule.EveryMinutes, RefreshAttemptAt: a.Schedule.AttemptAt,
@@ -228,11 +228,11 @@ func (r *AnalysisRepo) Update(ctx context.Context, a entities.Analysis) error {
 }
 
 func (r *AnalysisRepo) Delete(ctx context.Context, id int64) error {
-	return r.db.q(ctx).DeleteAnalysis(ctx, id)
+	return queries.DeleteAnalysis(ctx, r.db.conn(ctx), id)
 }
 
 func (r *AnalysisRepo) Scheduled(ctx context.Context) ([]entities.Analysis, error) {
-	rows, err := r.db.q(ctx).ListScheduledAnalyses(ctx)
+	rows, err := queries.ListScheduledAnalyses(ctx, r.db.conn(ctx))
 	return all(rows, err, toAnalysis)
 }
 
@@ -256,19 +256,19 @@ func toAIThread(r sqlcdb.AiThread) entities.AIThread {
 }
 
 func (r *AIThreadRepo) Find(ctx context.Context, workspaceID int64, notebookID null.Int, userID int64) (entities.AIThread, error) {
-	row, err := r.db.q(ctx).FindAIThread(ctx, sqlcdb.FindAIThreadParams{
+	row, err := queries.FindAIThread(ctx, r.db.conn(ctx), sqlcdb.FindAIThreadParams{
 		WorkspaceID: workspaceID, UserID: userID, NotebookID: notebookID,
 	})
 	return one(row, err, toAIThread)
 }
 
 func (r *AIThreadRepo) Get(ctx context.Context, id int64) (entities.AIThread, error) {
-	row, err := r.db.q(ctx).GetAIThread(ctx, id)
+	row, err := queries.GetAIThread(ctx, r.db.conn(ctx), id)
 	return one(row, err, toAIThread)
 }
 
 func (r *AIThreadRepo) Create(ctx context.Context, t entities.AIThread) (int64, error) {
-	return r.db.q(ctx).CreateAIThread(ctx, sqlcdb.CreateAIThreadParams{
+	return queries.CreateAIThread(ctx, r.db.conn(ctx), sqlcdb.CreateAIThreadParams{
 		WorkspaceID: t.WorkspaceID, NotebookID: t.NotebookID, UserID: t.UserID, Transcript: transcript(t.Transcript),
 		Native: null.NewString(string(t.Native), t.Native != nil), NativeFor: t.NativeFor, CreatedAt: t.CreatedAt,
 		UpdatedAt: t.UpdatedAt,
@@ -276,14 +276,14 @@ func (r *AIThreadRepo) Create(ctx context.Context, t entities.AIThread) (int64, 
 }
 
 func (r *AIThreadRepo) Update(ctx context.Context, t entities.AIThread) error {
-	return r.db.q(ctx).UpdateAIThread(ctx, sqlcdb.UpdateAIThreadParams{
+	return queries.UpdateAIThread(ctx, r.db.conn(ctx), sqlcdb.UpdateAIThreadParams{
 		Transcript: transcript(t.Transcript), Native: null.NewString(string(t.Native), t.Native != nil),
 		NativeFor: t.NativeFor, UpdatedAt: t.UpdatedAt, ID: t.ID,
 	})
 }
 
 func (r *AIThreadRepo) Delete(ctx context.Context, id int64) error {
-	return r.db.q(ctx).DeleteAIThread(ctx, id)
+	return queries.DeleteAIThread(ctx, r.db.conn(ctx), id)
 }
 
 func transcript(b []byte) string {

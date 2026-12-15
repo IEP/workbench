@@ -8,6 +8,7 @@ sql:
         package: sqlcdb
         out: internal/store/sqlcdb
         emit_empty_slices: true
+        emit_methods_with_db_argument: true
         overrides:
           - db_type: TEXT
             nullable: true
