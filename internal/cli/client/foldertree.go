@@ -92,7 +92,7 @@ func (t *folderTree) resolve(ref string) (int64, error) {
 				}
 			}
 			if next < 0 {
-				return 0, &Error{Code: ExitNotFound, Message: fmt.Sprintf("no folder %q (see: workbench folders list)", ref)}
+				return 0, &Error{Code: ExitNotFound, Message: fmt.Sprintf("no folder %q (see: %s)", ref, cmdLine("folders list"))}
 			}
 			parent = next
 		}
@@ -108,7 +108,7 @@ func (t *folderTree) resolve(ref string) (int64, error) {
 	case 1:
 		return found[0], nil
 	case 0:
-		return 0, &Error{Code: ExitNotFound, Message: fmt.Sprintf("no folder %q (see: workbench folders list)", ref)}
+		return 0, &Error{Code: ExitNotFound, Message: fmt.Sprintf("no folder %q (see: %s)", ref, cmdLine("folders list"))}
 	}
 	var b strings.Builder
 	for _, id := range found {

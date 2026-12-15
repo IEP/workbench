@@ -37,7 +37,7 @@ func pickNotebook(list []*v1.Notebook, title string) (int64, error) {
 	case 1:
 		return found[0].Id, nil
 	case 0:
-		return 0, &Error{Code: ExitNotFound, Message: fmt.Sprintf("no notebook titled %q (see: workbench notebooks list)", title)}
+		return 0, &Error{Code: ExitNotFound, Message: fmt.Sprintf("no notebook titled %q (see: %s)", title, cmdLine("notebooks list"))}
 	}
 	ids := make([]string, len(found))
 	for i, nb := range found {

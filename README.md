@@ -13,6 +13,19 @@ Tailwind), and doubles as the command-line client agents and scripts use.
   by picking measures and dimensions, in notebooks as cube cells, and from the CLI and the assistant.
 - **AI assistant** with your own provider key; **CLI and agent skill** for the same operations.
 
+## Install
+
+Each [release](https://github.com/IEP/workbench/releases) has two builds, with `checksums.txt` beside them:
+
+| Archive | What | Platforms |
+| --- | --- | --- |
+| `workbench_<version>_<os>_<arch>.tar.gz` | `workbench`: the server (`workbench serve`, with the UI and DuckDB extensions built in) and the CLI | Linux, macOS (amd64, arm64) |
+| `workbench-client_<version>_<os>_<arch>.tar.gz` / `.zip` | `workbench-client`: the CLI alone, every command but `serve` | Linux, macOS, Windows (amd64, arm64) |
+
+The Linux server needs glibc 2.35 or later (Ubuntu 22.04, Debian 12). There is no Windows server: run it in Docker, or
+on Linux or macOS, and use `workbench-client` on Windows. The image is `ghcr.io/iep/workbench:<version>` (also
+`:latest`, and `:main` for the main branch). `workbench --version` and `workbench-client --version` print the release.
+
 ## Run (development)
 
 Requirements: Go 1.27+ with a C toolchain (the DuckDB driver uses cgo: Xcode command line tools on macOS, `gcc`/`g++`
@@ -38,6 +51,9 @@ start on any other address unless `single.allow_remote = true`.
 docker compose up -d --build   # http://127.0.0.1:8080
 ```
 
+Or run a released image instead of building one: `ghcr.io/iep/workbench:<version>`, with the same port, environment and
+`/data` volume.
+
 Compose runs just the workbench; there is nothing else to start. The image is the cgo binary on distroless `cc`
 (glibc and libstdc++ for DuckDB), with the DuckDB extensions for the image's architecture built in. The container listens on all interfaces with `WORKBENCH_SINGLE_ALLOW_REMOTE=true`, which is
 safe only because compose publishes the port on the host's `127.0.0.1`: keep it that way in single-user mode. The
@@ -61,6 +77,7 @@ built-in ones (default: none, the built-in ones).
 
 ```sh
 make build       # bin/workbench with the UI and the DuckDB extensions embedded
+make client      # bin/workbench-client: the CLI alone, no cgo (GOOS=windows GOARCH=amd64 make client cross-compiles)
 make install     # the same, installed into GOBIN (default ~/go/bin)
 make extensions  # only the DuckDB extensions, for this machine's platform (DUCKDB_PLATFORM=linux_amd64 for another)
 make gen         # after changing proto/ or internal/store/queries: buf generate + sqlc generate
@@ -77,11 +94,17 @@ On first use the server unpacks one, unchanged (DuckDB still checks its signatur
 them (a plain `go build` before `make extensions`) still does file uploads, paste and everything else; remote imports
 say the extension isn't included in this build.
 
+**Versions and releases.** Builds carry a version (`internal/buildinfo`, set with `-ldflags -X`): `make` uses
+`git describe` (`VERSION=` overrides it), CI the tag or the short commit. Pushing a `vX.Y.Z` tag publishes a release:
+the `binary` workflow attaches both builds to a GitHub release, and the `image` workflow pushes `:X.Y.Z`, `:X.Y` and
+`:latest`. A tag with a `-` (`v1.1.0-rc.1`) makes a prerelease and leaves `:latest` alone.
+
 ## Code layout
 
 | Path | What |
 | --- | --- |
 | `cmd/workbench` | The binary: `serve` plus the client commands |
+| `cmd/workbench-client` | The client commands alone, without cgo |
 | `proto/workbench/v1` | The API contract; `gen/` (Go) and `web/src/gen` (TypeScript) are generated from it |
 | `internal/domain/entities` | Entities: plain values, no storage or transport types |
 | `internal/domain` | Repository interfaces only |
@@ -91,6 +114,7 @@ say the extension isn't included in this build.
 | `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `cube`, `assistant` |
 | `internal/server` | HTTP server, request guard, uploads and sign-in endpoints; `server/rpc` maps services to Connect |
 | `internal/cli` | Cobra commands; `cli/client` is the API client side |
+| `internal/buildinfo` | The build's version and the API revision the server and the CLI exchange |
 | `skills/workbench` | The agent skill, embedded in the binary |
 | `web` | The React app |
 
@@ -127,7 +151,8 @@ change passwords.
 There is no MCP endpoint: agents use the `workbench` CLI, guided by its skill. A running server explains this to agents
 at `/llms.txt` (with its own URL and whether a token is needed), and MCP clients probing `/mcp` are pointed there.
 
-The same binary is the client. Point it at a server and go:
+The same binary is the client; `workbench-client` (see [Install](#install)) is the client alone, with the same commands,
+for machines that don't run a server. Point either at a server and go:
 
 ```sh
 export WORKBENCH_URL=http://127.0.0.1:8080   # default
@@ -140,6 +165,9 @@ workbench --help
 
 - Every command takes `-w/--workspace` (id or slug; optional when you have one workspace) and `--json`.
 - Exit codes: 2 invalid, 3 not signed in or not allowed, 4 not found, 5 server unreachable, 130 interrupted.
+- The server and the CLI send each other their version and API revision (`X-Workbench-Version`,
+  `X-Workbench-Api-Revision` headers). A CLI newer than the server's API warns once, on stderr: the server may ignore
+  options it doesn't know. An older CLI against a newer server just works.
 - `workbench skill install` writes the agent skill to `~/.claude/skills/workbench/SKILL.md` (`skill show` prints it).
 - Edits made through the CLI are each kept in a notebook's history (an agent's change between two of a person's edits
   never hides the state in between), so they're undoable.

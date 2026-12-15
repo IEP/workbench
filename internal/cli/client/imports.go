@@ -417,7 +417,7 @@ func (a *app) connectionID(ctx context.Context, ws int64, ref string) (int64, er
 			return c.Id, nil
 		}
 	}
-	return 0, &Error{Code: ExitNotFound, Message: fmt.Sprintf("no connection %q (see: workbench connections list; connections are created in the web UI)", ref)}
+	return 0, &Error{Code: ExitNotFound, Message: fmt.Sprintf("no connection %q (see: %s; connections are created in the web UI)", ref, cmdLine("connections list"))}
 }
 
 func (a *app) connectionsCmd() *cobra.Command {
