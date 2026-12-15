@@ -462,6 +462,24 @@ func (c *Catalog) forget(ctx context.Context, access entities.WorkspaceAccess, n
 	return nil
 }
 
+// Copies are the table analyses built on name, directly or not, deepest first: snapshots that keep
+// their old rows when name's rows change, until they are refreshed. Views read name afresh and aren't
+// included. Cube pre-aggregations are table analyses, so they are.
+func (c *Catalog) Copies(ctx context.Context, access entities.WorkspaceAccess, name string) ([]string, error) {
+	all, err := c.analyses.List(ctx, access.WorkspaceID())
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, n := range downstream(name, all) {
+		if i := slices.IndexFunc(all, func(a entities.Analysis) bool { return strings.EqualFold(a.Name, n) }); i >= 0 &&
+			all[i].Materialization == entities.MaterializeTable {
+			out = append(out, all[i].Name)
+		}
+	}
+	return out, nil
+}
+
 // downstream is every analysis built on name, directly or not, deepest first (dependents of
 // dependents come before what they depend on). name itself isn't included.
 func downstream(name string, all []entities.Analysis) []string {

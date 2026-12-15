@@ -133,8 +133,9 @@ func (s *Service) previewRemote(ctx context.Context, access entities.WorkspaceAc
 // commitRemote exports an S3 or database source to a Parquet file in the workspace's staging directory
 // through a fetcher, then creates the table from it.
 func (s *Service) commitRemote(ctx context.Context, access entities.WorkspaceAccess, d entities.ImportDraft, opts Options,
-	req CommitRequest, table string,
+	req CommitRequest, t target,
 ) (CommitResult, error) {
+	table := t.table
 	spec, err := draftSpec(d)
 	if err != nil {
 		return CommitResult{}, err
@@ -146,16 +147,19 @@ func (s *Service) commitRemote(ctx context.Context, access entities.WorkspaceAcc
 	committed := false
 	defer func() {
 		if created && !committed {
-			s.dropTable(ctx, access.WorkspaceID(), table)
+			s.dropTable(ctx, access.WorkspaceID(), t.load)
 		}
 	}()
 	err = s.fetchInto(ctx, access, def, func(ctx context.Context, ses *duck.Session, from string, e remote.Exported) error {
 		ex = e
-		if _, err := ses.Exec(ctx, "CREATE TABLE "+duck.Ident(table)+" AS SELECT * FROM "+from); err != nil {
+		if err := t.prepare(ctx, ses); err != nil {
+			return err
+		}
+		if _, err := ses.Exec(ctx, "CREATE TABLE "+duck.Ident(t.load)+" AS SELECT * FROM "+from); err != nil {
 			return tabular.SourceError(err, "Import failed: ", nil)
 		}
 		created = true
-		rows, err = count(ctx, ses, table)
+		rows, err = t.finish(ctx, ses)
 		return err
 	})
 	if err != nil {
@@ -180,13 +184,16 @@ func (s *Service) commitRemote(ctx context.Context, access entities.WorkspaceAcc
 		origin = name + ":" + origin
 	}
 	src.Origin = null.NewString(origin, origin != "")
-	if src, err = s.record(ctx, src, d.ID); err != nil {
+	if src, err = s.save(ctx, t, src, d.ID); err != nil {
 		return CommitResult{}, err
 	}
 	committed = true
 	res := CommitResult{Source: src, Rows: rows}
 	if ex.Retyped > 0 {
 		res.Warnings = []string{convertedWarning}
+	}
+	if w := s.staleWarning(ctx, access, t); w != "" {
+		res.Warnings = append(res.Warnings, w)
 	}
 	return res, nil
 }

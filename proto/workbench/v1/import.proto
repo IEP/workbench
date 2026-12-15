@@ -173,6 +173,9 @@ message CommitImportRequest {
   // Was live remote views; every remote import is now a snapshot.
   reserved 6;
   reserved "live";
+  // Replace the rows of the existing import named table instead of creating a table. The table keeps
+  // its name, so views reading it keep working; table analyses built on it are not rebuilt.
+  bool replace = 7;
 }
 
 message CommitImportResponse {
@@ -199,6 +202,8 @@ message PasteImportRequest {
   ImportOptions options = 5;
   // Keys are the source column names.
   repeated ColumnChoice columns = 6;
+  // Replace the rows of the existing import named table instead of creating a table.
+  bool replace = 7;
 }
 
 message PasteImportResponse {

@@ -109,7 +109,7 @@ func TestDeliberatelyMissingCommands(t *testing.T) {
 	walk = func(c *cobra.Command) {
 		path := c.CommandPath()
 		for _, banned := range []string{
-			"connections create", "connections delete", "tables delete", "tables drop",
+			"connections create", "connections delete", "tables delete",
 			"analyses delete", "analyses drop", "token", "member", "user", "login",
 		} {
 			if strings.Contains(path, banned) {

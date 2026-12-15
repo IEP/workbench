@@ -73,7 +73,7 @@ func (h *ImportHandler) CommitImport(ctx context.Context, req *connect.Request[v
 	}
 	choices := choicesFromProto(m.Columns)
 	r, err := h.imports.Commit(ctx, a, m.DraftId, ingest.CommitRequest{
-		Table: m.Table, Options: importOptionsFromProto(m.Options), Columns: choices,
+		Table: m.Table, Options: importOptionsFromProto(m.Options), Columns: choices, Replace: m.Replace,
 	})
 	if err != nil {
 		return nil, err
@@ -100,6 +100,7 @@ func (h *ImportHandler) PasteImport(ctx context.Context, req *connect.Request[v1
 	}
 	r, err := h.imports.Paste(ctx, a, ingest.PasteRequest{
 		Table: m.Table, Format: m.Format, Data: m.Data, Options: importOptionsFromProto(m.Options), Columns: choicesFromProto(m.Columns),
+		Replace: m.Replace,
 	})
 	if err != nil {
 		return nil, err

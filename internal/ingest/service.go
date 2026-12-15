@@ -70,6 +70,8 @@ type CommitRequest struct {
 	// Default: the draft's current options.
 	Options null.Value[Options]
 	Columns []tabular.Choice
+	// Replace an existing import's rows, keeping its table name, instead of creating a table.
+	Replace bool
 }
 
 // CommitResult is the recorded source of a committed import, its row count and warnings about values
@@ -213,9 +215,13 @@ func (s *Service) commit(ctx context.Context, access entities.WorkspaceAccess, d
 	if table == "" {
 		table = suggestedTable(d)
 	}
-	if table, err = s.catalog.RequireNewName(ctx, access, table); err != nil {
+	t, err := s.target(ctx, access, table, req.Replace)
+	if err != nil {
 		return CommitResult{}, err
 	}
+	defer t.release()
+	defer s.cleanup(ctx, access.WorkspaceID(), t)
+	table = t.table
 	opts := req.Options.V
 	if !req.Options.Valid {
 		opts = storedOptions(d.Options)
@@ -223,7 +229,7 @@ func (s *Service) commit(ctx context.Context, access entities.WorkspaceAccess, d
 	ctx, cancel := context.WithTimeout(ctx, s.importTimeout)
 	defer cancel()
 	if !d.StagedPath.Valid {
-		return s.commitRemote(ctx, access, d, opts, req, table)
+		return s.commitRemote(ctx, access, d, opts, req, t)
 	}
 	format := Format(d.Format)
 	path, err := s.staging.Path(d)
@@ -234,16 +240,20 @@ func (s *Service) commit(ctx context.Context, access entities.WorkspaceAccess, d
 	var resolved Options
 	var rows int64
 	// From the moment the table exists: if the import can't be completed, drop it so the name is free.
+	// A replace drops only its temporary table, which is gone once it has been swapped in.
 	created := false
 	committed := false
 	defer func() {
 		if created && !committed {
-			s.dropTable(ctx, access.WorkspaceID(), table)
+			s.dropTable(ctx, access.WorkspaceID(), t.load)
 		}
 	}()
 	err = s.engine.Session(ctx, access.WorkspaceID(), duck.Trusted, func(ctx context.Context, ses *duck.Session) error {
+		if err := t.prepare(ctx, ses); err != nil {
+			return err
+		}
 		if format == XLSX {
-			warnings, err = s.loadExcel(ctx, ses, d, path, opts, req.Columns, table)
+			warnings, err = s.loadExcel(ctx, ses, d, path, opts, req.Columns, t.load)
 		} else {
 			var in inferred
 			if in, err = inferFile(ctx, ses, path, format, opts); err != nil {
@@ -251,7 +261,7 @@ func (s *Service) commit(ctx context.Context, access entities.WorkspaceAccess, d
 			}
 			resolved = in.options
 			var retyped []string
-			if retyped, err = loadFile(ctx, ses, path, format, in, req.Columns, table); err == nil && len(retyped) > 0 {
+			if retyped, err = loadFile(ctx, ses, path, format, in, req.Columns, t.load); err == nil && len(retyped) > 0 {
 				warnings = []string{convertedWarning}
 			}
 		}
@@ -259,7 +269,7 @@ func (s *Service) commit(ctx context.Context, access entities.WorkspaceAccess, d
 			return err
 		}
 		created = true
-		rows, err = count(ctx, ses, table)
+		rows, err = t.finish(ctx, ses)
 		return err
 	})
 	if err != nil {
@@ -285,11 +295,14 @@ func (s *Service) commit(ctx context.Context, access entities.WorkspaceAccess, d
 		}
 		src.Kind, src.Origin, src.Definition = spec.Kind, null.StringFrom(spec.Label()), null.StringFrom(string(def))
 	}
-	if src, err = s.record(ctx, src, d.ID); err != nil {
+	if src, err = s.save(ctx, t, src, d.ID); err != nil {
 		return CommitResult{}, err
 	}
 	committed = true
 	s.forgetFile(d)
+	if w := s.staleWarning(ctx, access, t); w != "" {
+		warnings = append(warnings, w)
+	}
 	return CommitResult{Source: src, Rows: rows, Warnings: warnings}, nil
 }
 
@@ -338,6 +351,8 @@ type PasteRequest struct {
 	Data    string
 	Options null.Value[Options]
 	Columns []tabular.Choice
+	// Replace an existing import's rows instead of creating a table.
+	Replace bool
 }
 
 // Paste creates a table from pasted text: a draft committed at once.
@@ -371,7 +386,7 @@ func (s *Service) Paste(ctx context.Context, access entities.WorkspaceAccess, re
 	if err != nil {
 		return CommitResult{}, err
 	}
-	res, err := s.commit(ctx, access, p.DraftID, CommitRequest{Table: table, Options: req.Options, Columns: req.Columns}, "paste")
+	res, err := s.commit(ctx, access, p.DraftID, CommitRequest{Table: table, Options: req.Options, Columns: req.Columns, Replace: req.Replace}, "paste")
 	if err != nil {
 		s.discardFailed(ctx, access, p.DraftID)
 	}

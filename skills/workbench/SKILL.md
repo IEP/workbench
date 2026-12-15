@@ -197,11 +197,13 @@ workbench connections list
 workbench sources list
 workbench tables refresh events                           # re-read a snapshot now
 workbench tables schedule events --every 60               # minutes; --clear removes it
+workbench imports file ./orders.csv --table orders --replace   # new rows for an existing import
+workbench tables drop orders_old --yes                    # only when the person asked for it
 ```
 
 Column types of CSV, TSV, JSON-lines and Excel imports are detected from the first rows. `--types` (or `--types-file`) declares some or all of them by column name: `'id int, name string, notes'`, a `CREATE TABLE`, `{"id": "integer"}`, a BigQuery/Frictionless field list or a JSON Schema. Type names from SQL, BigQuery, Spark and pandas work; a column without a type, typed `auto`, or left out is detected. A value that doesn't fit a declared type fails the import, with the column and value in the message. `--type-detection full` scans the whole file instead of a sample, `none` makes undeclared columns text. `--exclude a,b` leaves columns out; they're read as text, so their values never fail the import. Check with `--dry-run` first.
 
-If you leave out `--table`, the table gets the preview's suggested name. Remote imports are snapshots: the data is copied once. Refresh it, or schedule a refresh, to pick up changes.
+If you leave out `--table`, the table gets the preview's suggested name. `--replace` (on `file`, `remote` and `paste`) swaps in new rows for an existing import in one step: the table keeps its name, so views that read it keep working. Table analyses built on it keep their old rows until they are refreshed; the import warns which ones. Remote imports are snapshots: the data is copied once. Refresh it, or schedule a refresh, to pick up changes.
 
 ## Export
 
@@ -226,10 +228,14 @@ Errors go to stderr with a non-zero exit code:
 
 Ctrl-C stops a running query on the server.
 
+## Dropping tables
+
+`workbench tables drop NAME --yes` deletes a table, or a saved analysis of that name, for good. Data loss is the person's decision: run it only when they have asked for that table or analysis to be dropped. While saved analyses read it, the drop is refused and names them; tell the person those names and ask before adding `--cascade`, which drops them too. Tables that cubes read can't be dropped here.
+
 ## Not available here
 
 The CLI leaves these out on purpose. If one is needed, ask the person to do it in the web UI:
 
 - **Creating connections.** Their passwords and secret keys would pass through your context. You can list connections and use them by name.
-- **Dropping tables, analyses or cubes.** Data loss should be a person's decision.
+- **Dropping cubes.**
 - **Accounts, tokens, members and administration.**

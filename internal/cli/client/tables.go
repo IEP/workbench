@@ -144,8 +144,44 @@ func (a *app) tablesCmd() *cobra.Command {
 	schedule.Flags().Int32Var(&every, "every", 0, "refresh every N minutes (5–10080)")
 	schedule.Flags().BoolVar(&clearSchedule, "clear", false, "remove the schedule")
 
-	return group("tables", "Browse, profile and refresh the workspace's tables", []string{"table"},
-		list, describe, profile, refresh, schedule)
+	var cascade, yes bool
+	drop := &cobra.Command{
+		Use:   "drop TABLE --yes [--cascade]",
+		Short: "Delete a table or analysis, and with --cascade the saved analyses built on it",
+		Long: "Delete a table or analysis. The data is gone for good, so --yes is required.\n" +
+			"While saved analyses read it the drop is refused and names them; --cascade drops them too.",
+		Example: "  workbench tables drop heesi_long --yes",
+		Args:    cobra.ExactArgs(1),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			if !yes {
+				return usageError("dropping %s deletes its data for good; add --yes to confirm", args[0])
+			}
+			ws, err := a.workspaceID(ctx)
+			if err != nil {
+				return err
+			}
+			res, err := a.clients().catalog.DeleteTable(ctx, connect.NewRequest(&v1.DeleteTableRequest{
+				WorkspaceId: ws, Name: args[0], Cascade: cascade,
+			}))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			for _, name := range res.Msg.Dropped {
+				if _, err := fmt.Fprintln(cmd.OutOrStdout(), "dropped "+name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}),
+	}
+	drop.Flags().BoolVar(&yes, "yes", false, "confirm that the data should be deleted")
+	drop.Flags().BoolVar(&cascade, "cascade", false, "also drop the saved analyses that read it, deepest first")
+
+	return group("tables", "Browse, profile, refresh and drop the workspace's tables", []string{"table"},
+		list, describe, profile, refresh, schedule, drop)
 }
 
 func writeTableDetail(w io.Writer, t *v1.TableDetail) error {

@@ -231,6 +231,19 @@ func (s fakeAnalyses) UpdateAnalysis(_ context.Context, req *connect.Request[v1.
 	return connect.NewResponse(&v1.UpdateAnalysisResponse{Analysis: &v1.Analysis{Id: 99, Name: "monthly", Warnings: []string{"weekly stopped working"}}}), nil
 }
 
+type fakeCatalog struct {
+	workbenchv1connect.UnimplementedCatalogServiceHandler
+	f *fakeServer
+}
+
+func (s fakeCatalog) DeleteTable(_ context.Context, req *connect.Request[v1.DeleteTableRequest]) (*connect.Response[v1.DeleteTableResponse], error) {
+	s.f.record("DeleteTable", req.Header(), req.Msg)
+	if !req.Msg.Cascade {
+		return nil, connect.NewError(connect.CodeAlreadyExists, errors.New("'orders' is used by monthly"))
+	}
+	return connect.NewResponse(&v1.DeleteTableResponse{Dropped: []string{"monthly", req.Msg.Name}}), nil
+}
+
 func newFakeServer(t *testing.T) (*fakeServer, *httptest.Server) {
 	t.Helper()
 	f := &fakeServer{
@@ -243,6 +256,7 @@ func newFakeServer(t *testing.T) (*fakeServer, *httptest.Server) {
 	mux.Handle(workbenchv1connect.NewNotebookServiceHandler(fakeNotebooks{f: f}))
 	mux.Handle(workbenchv1connect.NewImportServiceHandler(fakeImports{f: f}))
 	mux.Handle(workbenchv1connect.NewAnalysisServiceHandler(fakeAnalyses{f: f}))
+	mux.Handle(workbenchv1connect.NewCatalogServiceHandler(fakeCatalog{f: f}))
 	mux.HandleFunc("POST /api/workspaces/{id}/uploads", func(w http.ResponseWriter, r *http.Request) {
 		_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		part, err := multipart.NewReader(r.Body, params["boundary"]).NextPart()
@@ -484,6 +498,54 @@ func TestAnalysisUpdateByName(t *testing.T) {
 	}
 	if _, _, err := runCLI(t, srv, "", "-w", "sales", "analyses", "refresh", "nope"); ExitCode(err) != ExitNotFound {
 		t.Errorf("unknown analysis: %v", err)
+	}
+}
+
+func TestTablesDrop(t *testing.T) {
+	f, srv := newFakeServer(t)
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "tables", "drop", "orders"); ExitCode(err) != ExitInvalid || !strings.Contains(err.Error(), "--yes") {
+		t.Errorf("without --yes: %v", err)
+	}
+	if f.request("DeleteTable") != nil {
+		t.Fatal("dropped without --yes")
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "tables", "drop", "orders", "--yes"); ExitCode(err) != ExitInvalid || !strings.Contains(err.Error(), "used by monthly") {
+		t.Errorf("with dependents: %v", err)
+	}
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "tables", "drop", "orders", "--yes", "--cascade")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := f.request("DeleteTable").(*v1.DeleteTableRequest)
+	if got.Name != "orders" || !got.Cascade || got.WorkspaceId == 0 {
+		t.Errorf("request %v", got)
+	}
+	if out != "dropped monthly\ndropped orders\n" {
+		t.Errorf("output %q", out)
+	}
+}
+
+func TestImportsReplace(t *testing.T) {
+	f, srv := newFakeServer(t)
+	file := filepath.Join(t.TempDir(), "orders.csv")
+	if err := os.WriteFile(file, []byte("id\n1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "imports", "file", file, "--table", "orders", "--replace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("CommitImport").(*v1.CommitImportRequest); !got.Replace || got.Table != "orders" {
+		t.Errorf("request %v", got)
+	}
+	if !strings.Contains(out, "replaced the rows of orders: now 2 rows") {
+		t.Errorf("output %q", out)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "imports", "paste", "--table", "cities", "--replace", "-f", file); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("PasteImport").(*v1.PasteImportRequest); !got.Replace {
+		t.Errorf("paste request %v", got)
 	}
 }
 
