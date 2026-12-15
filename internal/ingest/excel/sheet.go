@@ -83,6 +83,8 @@ type sheetReader struct {
 	dec *xml.Decoder
 	// arrays are the array-formula ranges still ahead: their cells hold formula results.
 	arrays []Merge
+	// width is the last row's, to size the next one: rows of a table are mostly alike.
+	width int
 }
 
 // readSheet streams the rows of a sheet to fn and, when wantMerges is set, reads the merged ranges that
@@ -215,6 +217,9 @@ func (r *sheetReader) row(rowNum int) ([]Cell, error) {
 			}
 			width = max(width, min(col, MaxColumns)+1)
 			if col < MaxColumns {
+				if cells == nil {
+					cells = make([]Cell, 0, max(col+1, r.width))
+				}
 				if len(cells) <= col {
 					cells = append(cells, make([]Cell, col+1-len(cells))...)
 				}
@@ -226,6 +231,7 @@ func (r *sheetReader) row(rowNum int) ([]Cell, error) {
 				if len(cells) < width {
 					cells = append(cells, make([]Cell, width-len(cells))...)
 				}
+				r.width = width
 				return cells, nil
 			}
 		}
