@@ -1,11 +1,13 @@
 ---
 name: workbench
-description: Drive a Workbench data server with the `workbench` CLI. Covers browsing a workspace's tables, running DuckDB SQL, editing notebooks (cells, charts, parameters, history), importing files, URLs, S3 and databases, saving named analyses, and defining and querying cubes (a semantic layer of measures and dimensions in YAML). Use when asked to query or analyze data in Workbench, change a Workbench notebook, import data into Workbench, save an analysis there, or define or query metrics in Workbench.
+description: Drive a Workbench data server with the `workbench` CLI (or `workbench-client`, the same commands without the server). Covers browsing a workspace's tables, running DuckDB SQL, editing notebooks (cells, charts, parameters, history), importing files, URLs, S3 and databases, saving named analyses, and defining and querying cubes (a semantic layer of measures and dimensions in YAML). Use when asked to query or analyze data in Workbench, change a Workbench notebook, import data into Workbench, save an analysis there, or define or query metrics in Workbench.
 ---
 
 # Workbench CLI
 
 Workbench stores data in DuckDB, one database per workspace. Each workspace has tables, notebooks (SQL, markdown, chart and cube cells, grouped in folders), named analyses (SQL saved as a view or table), and cubes (metrics defined in YAML). The `workbench` CLI drives a running server.
+
+The CLI comes in two builds with the same commands: `workbench`, which also runs the server (`workbench serve`), and `workbench-client`, which only talks to one (the only build on Windows). This skill writes `workbench`; if that isn't on the PATH, run `workbench-client` in its place.
 
 ## Connect
 

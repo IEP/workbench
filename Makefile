@@ -4,6 +4,10 @@
 # Pinned, and built with the Go toolchain in use (a prebuilt binary older than the toolchain can't load its packages).
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
+# Stamped into the binaries (internal/buildinfo): the nearest tag, plus commits since and -dirty for local changes.
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+GO_LDFLAGS := -X github.com/IEP/workbench/internal/buildinfo.version=$(VERSION)
+
 # The DuckDB release the Go driver embeds (github.com/duckdb/duckdb-go/v2 v2.20001.0): extensions must match it.
 DUCKDB_VERSION ?= v2.0.1
 DUCKDB_EXTENSIONS := httpfs postgres_scanner mysql_scanner
@@ -16,20 +20,24 @@ EXTENSION_ROOT := internal/duck/extensions
 EXTENSION_DIR := $(EXTENSION_ROOT)/$(DUCKDB_PLATFORM)
 EXTENSION_FILES := $(foreach e,$(DUCKDB_EXTENSIONS),$(EXTENSION_DIR)/$(e).duckdb_extension.gz)
 
-.PHONY: all build install ui extensions gen generate test lint lint-go lint-proto lint-web breaking run dev clean
+.PHONY: all build client install ui extensions gen generate test lint lint-go lint-proto lint-web breaking run dev clean
 
 all: build
 
 ## build: the server and CLI, with the web UI and the DuckDB extensions embedded
 build: ui extensions
-	CGO_ENABLED=1 go build -o bin/workbench ./cmd/workbench
+	CGO_ENABLED=1 go build -ldflags '$(GO_LDFLAGS)' -o bin/workbench ./cmd/workbench
+
+## client: workbench-client, the CLI without the server (no cgo, no UI); GOOS/GOARCH cross-compile it
+client:
+	CGO_ENABLED=0 go build -ldflags '$(GO_LDFLAGS)' -o bin/workbench-client$(if $(filter windows,$(GOOS)),.exe) ./cmd/workbench-client
 
 # Where `go install` puts binaries: GOBIN, else the first GOPATH entry's bin.
 INSTALL_DIR = $(or $(shell go env GOBIN),$(firstword $(subst :, ,$(shell go env GOPATH)))/bin)
 
 ## install: like build, but into GOBIN (default ~/go/bin)
 install: ui extensions
-	CGO_ENABLED=1 go install ./cmd/workbench
+	CGO_ENABLED=1 go install -ldflags '$(GO_LDFLAGS)' ./cmd/workbench
 	@echo "installed $(INSTALL_DIR)/workbench"
 
 ## ui: the web UI into web/dist (embedded by the next Go build)

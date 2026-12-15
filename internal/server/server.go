@@ -9,12 +9,14 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"time"
 
 	"connectrpc.com/connect"
 	"go.uber.org/fx"
 
 	"github.com/IEP/workbench/internal/auth"
+	"github.com/IEP/workbench/internal/buildinfo"
 	"github.com/IEP/workbench/internal/config"
 	"github.com/IEP/workbench/internal/live"
 	"github.com/IEP/workbench/internal/server/rpc"
@@ -65,7 +67,18 @@ func NewHandler(p handlerParams) (http.Handler, error) {
 		return nil, err
 	}
 	mux.Handle("/", app)
-	return p.Guard.Middleware(p.Identity.Middleware(mux)), nil
+	return buildHeaders(p.Guard.Middleware(p.Identity.Middleware(mux))), nil
+}
+
+// buildHeaders puts the server's version and API revision on every response, rejections by the guard included, so
+// a client can tell when it is newer than the server it talks to.
+func buildHeaders(next http.Handler) http.Handler {
+	version, revision := buildinfo.Version(), strconv.Itoa(buildinfo.APIRevision)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set(buildinfo.HeaderVersion, version)
+		w.Header().Set(buildinfo.HeaderAPIRevision, revision)
+		next.ServeHTTP(w, r)
+	})
 }
 
 func writeJSONError(w http.ResponseWriter, status int, message, code string) {
