@@ -98,7 +98,9 @@ type workbook struct {
 	// format ids to their format codes.
 	xfFormats []string
 	numFmts   map[string]string
-	sst       *sharedStrings
+	// xfTemporal is what each cell style renders numbers as, classified once from xfFormats.
+	xfTemporal []temporal
+	sst        *sharedStrings
 }
 
 func openWorkbook(file string) (*workbook, error) {
@@ -212,6 +214,11 @@ func (wb *workbook) load() error {
 		if err != nil {
 			return err
 		}
+		// Once per style, not per cell: classifying a format code parses it.
+		wb.xfTemporal = make([]temporal, len(wb.xfFormats))
+		for i := range wb.xfFormats {
+			wb.xfTemporal[i] = classifyFormat(wb.format(i))
+		}
 	}
 	if sstPart != "" {
 		f := wb.entry(sstPart)
@@ -310,19 +317,24 @@ func (wb *workbook) sheetPart(index int) (*zip.File, error) {
 	return f, nil
 }
 
-// format is the number format of a cell style: its id (hasID false when unknown) and custom code.
-func (wb *workbook) format(style string) (int, bool, string) {
-	if style == "" {
-		return 0, false, ""
-	}
-	s, err := strconv.Atoi(style)
-	if err != nil || s < 0 || s >= len(wb.xfFormats) {
-		return 0, false, ""
-	}
+// format is the number format of cell style s: its id (hasID false when unknown) and custom code.
+func (wb *workbook) format(s int) (int, bool, string) {
 	idText := wb.xfFormats[s]
 	code := wb.numFmts[idText]
 	id, err := strconv.Atoi(idText)
 	return id, err == nil, code
+}
+
+// temporal is what a cell's style (its s attribute) renders numbers as.
+func (wb *workbook) temporal(style string) temporal {
+	if style == "" {
+		return notTemporal
+	}
+	s, err := strconv.Atoi(style)
+	if err != nil || s < 0 || s >= len(wb.xfTemporal) {
+		return notTemporal
+	}
+	return wb.xfTemporal[s]
 }
 
 // sharedStrings reads the shared string table lazily, as far as the highest index asked for.

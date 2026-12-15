@@ -147,8 +147,7 @@ func (r *sheetReader) formulaCell(raw, style string) Cell {
 }
 
 func (r *sheetReader) numberOrTemporal(n decimal, style string) Cell {
-	id, hasID, code := r.wb.format(style)
-	kind := classifyFormat(id, hasID, code)
+	kind := r.wb.temporal(style)
 	if kind == notTemporal {
 		return numberCell(n)
 	}

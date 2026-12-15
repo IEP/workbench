@@ -1,7 +1,6 @@
 package excel
 
 import (
-	"fmt"
 	"strconv"
 	"time"
 )
@@ -86,27 +85,61 @@ func temporalCell(k Kind, t time.Time) Cell {
 
 func (c Cell) asBool() bool { return c.Text == "true" }
 
+// The iso* texts are built in a stack buffer: they run for every date cell, and the only allocation
+// left is the returned string.
+
 func isoDate(t time.Time) string {
-	return fmt.Sprintf("%04d-%02d-%02d", t.Year(), int(t.Month()), t.Day())
+	var buf [10]byte
+	return string(appendISODate(buf[:0], t))
 }
 
-// isoTime is HH:mm, with :ss only when the seconds aren't zero, and the fraction only when present.
 func isoTime(t time.Time) string {
-	s := fmt.Sprintf("%02d:%02d", t.Hour(), t.Minute())
-	ns := t.Nanosecond()
-	if t.Second() > 0 || ns > 0 {
-		s += fmt.Sprintf(":%02d", t.Second())
-		switch {
-		case ns == 0:
-		case ns%1_000_000 == 0:
-			s += fmt.Sprintf(".%03d", ns/1_000_000)
-		case ns%1000 == 0:
-			s += fmt.Sprintf(".%06d", ns/1000)
-		default:
-			s += fmt.Sprintf(".%09d", ns)
-		}
-	}
-	return s
+	var buf [18]byte
+	return string(appendISOTime(buf[:0], t))
 }
 
-func isoDateTime(t time.Time) string { return isoDate(t) + " " + isoTime(t) }
+func isoDateTime(t time.Time) string {
+	var buf [29]byte
+	b := append(appendISODate(buf[:0], t), ' ')
+	return string(appendISOTime(b, t))
+}
+
+// appendISODate appends YYYY-MM-DD; the year is never negative here.
+func appendISODate(b []byte, t time.Time) []byte {
+	y, m, d := t.Date()
+	b = appendPadded(b, y, 4)
+	b = appendPadded(append(b, '-'), int(m), 2)
+	return appendPadded(append(b, '-'), d, 2)
+}
+
+// appendISOTime appends HH:mm, with :ss only when the seconds aren't zero, and the fraction only when
+// present (as milli-, micro- or nanoseconds, whichever is exact).
+func appendISOTime(b []byte, t time.Time) []byte {
+	b = appendPadded(b, t.Hour(), 2)
+	b = appendPadded(append(b, ':'), t.Minute(), 2)
+	ns := t.Nanosecond()
+	if t.Second() == 0 && ns == 0 {
+		return b
+	}
+	b = appendPadded(append(b, ':'), t.Second(), 2)
+	switch {
+	case ns == 0:
+	case ns%1_000_000 == 0:
+		b = appendPadded(append(b, '.'), ns/1_000_000, 3)
+	case ns%1000 == 0:
+		b = appendPadded(append(b, '.'), ns/1000, 6)
+	default:
+		b = appendPadded(append(b, '.'), ns, 9)
+	}
+	return b
+}
+
+// appendPadded appends n (not negative) zero-padded to width digits, like %0*d.
+func appendPadded(b []byte, n, width int) []byte {
+	var digits [20]byte
+	s := strconv.AppendInt(digits[:0], int64(n), 10)
+	for range width - len(s) {
+		b = append(b, '0')
+	}
+	return append(b, s...)
+}
