@@ -23,6 +23,10 @@ func TestAllows(t *testing.T) {
 		{"anyone@corp.example.org", false}, // a wildcard doesn't cover the domain itself
 		{"anyone@evilcorp.example.org", false},
 		{"anyone@example.com.evil.io", false},
+		{"\u212Aate@example.com", true},            // any local part at an allowed domain
+		{"al\u0130ce@partner.io", false},           // İ isn't i: no Unicode case mapping
+		{"anyone@\u212Aample.com", false},          // nor K (Kelvin sign) in a domain
+		{"anyone@eu.corp.example.or\u0261", false}, // nor look-alike letters
 		{"no-at-sign", false},
 		{"@example.com", false},
 		{"", false},
@@ -46,6 +50,7 @@ func TestParseRefusesEntriesThatNeverMatch(t *testing.T) {
 		"", " ", "*", "*example.com", "*.", "*.*.example.com", "ex*mple.com",
 		"@example.com", "a@*.example.com", "a@", "a@b@c.com", "*@example.com",
 		"example..com", ".example.com", "-bad.com", "exa mple.com", "https://example.com",
+		"exam\u212Ale.com", "*.\u212A.com",
 	} {
 		if _, err := Parse([]string{"example.com", bad}); err == nil {
 			t.Errorf("Parse accepted %q", bad)

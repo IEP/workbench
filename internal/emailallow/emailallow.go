@@ -1,6 +1,6 @@
 // Package emailallow decides which email addresses may sign in. An entry is a whole address
 // (alice@example.com), a domain (example.com: its addresses, not its subdomains') or a wildcard
-// (*.example.com: addresses of any subdomain, not of example.com itself). Matching ignores case.
+// (*.example.com: addresses of any subdomain, not of example.com itself). Matching ignores ASCII case only.
 package emailallow
 
 import (
@@ -38,7 +38,7 @@ func Parse(raw []string) (List, error) {
 }
 
 func parseEntry(raw string) (entry, error) {
-	s := strings.ToLower(strings.TrimSpace(raw))
+	s := asciiLower(strings.TrimSpace(raw))
 	switch {
 	case s == "":
 		return entry{}, fmt.Errorf("empty entry")
@@ -82,6 +82,17 @@ func validDomain(s string) bool {
 	return true
 }
 
+// asciiLower lowercases A-Z only. Unicode case mapping would let a different address match an entry:
+// strings.ToLower turns the Kelvin sign (U+212A) into "k" and U+0130 into "i".
+func asciiLower(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, s)
+}
+
 // Empty reports whether the list allows everyone.
 func (l List) Empty() bool { return len(l.entries) == 0 }
 
@@ -90,7 +101,7 @@ func (l List) Allows(email string) bool {
 	if l.Empty() {
 		return true
 	}
-	email = strings.ToLower(strings.TrimSpace(email))
+	email = asciiLower(strings.TrimSpace(email))
 	at := strings.LastIndex(email, "@")
 	if at <= 0 || at == len(email)-1 {
 		return false
