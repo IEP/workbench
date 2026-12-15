@@ -16,7 +16,7 @@ EXTENSION_ROOT := internal/duck/extensions
 EXTENSION_DIR := $(EXTENSION_ROOT)/$(DUCKDB_PLATFORM)
 EXTENSION_FILES := $(foreach e,$(DUCKDB_EXTENSIONS),$(EXTENSION_DIR)/$(e).duckdb_extension.gz)
 
-.PHONY: all build install ui extensions gen generate test lint run dev clean
+.PHONY: all build install ui extensions gen generate test lint lint-go lint-proto lint-web run dev clean
 
 all: build
 
@@ -58,11 +58,18 @@ test:
 	go test ./...
 	cd web && bun run lint
 
-## lint: golangci-lint (.golangci.yml), the protos and the UI; GOLANGCI_LINT picks another binary
-lint:
+## lint: golangci-lint (.golangci.yml), the protos and the UI; GOLANGCI_LINT picks another binary.
+## CI runs lint-go, lint-proto and lint-web as separate jobs.
+lint: lint-go lint-proto lint-web
+
+lint-go:
 	go vet ./...
 	$(GOLANGCI_LINT) run ./...
+
+lint-proto:
 	buf lint
+
+lint-web:
 	cd web && bun run lint
 
 ## run: the server, its data in ./.workbench
