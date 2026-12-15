@@ -286,7 +286,7 @@ func (a *app) cubeApplyCmd() *cobra.Command {
 			fmt.Fprintf(cmd.OutOrStdout(), "%s cube %s (%d dimensions, %d measures, %d pre-aggregations)\n",
 				verb, c.Name, len(c.Dimensions), len(c.Measures), len(c.PreAggregations))
 			if c.Building {
-				fmt.Fprintf(cmd.ErrOrStderr(), "building pre-aggregations in the background; see: workbench cubes show %s\n", c.Name)
+				fmt.Fprintf(cmd.ErrOrStderr(), "building pre-aggregations in the background; see: %s\n", cmdLine("cubes show "+c.Name))
 			}
 			for _, w := range warnings {
 				fmt.Fprintln(cmd.ErrOrStderr(), "warning: "+w)

@@ -26,7 +26,7 @@ func parseCellKind(s string) (v1.CellKind, error) {
 	case "markdown", "md", "note":
 		return v1.CellKind_CELL_KIND_MARKDOWN, nil
 	}
-	return 0, usageError("--kind must be sql or markdown (charts: workbench charts create)")
+	return 0, usageError("--kind must be sql or markdown (charts: %s)", cmdLine("charts create"))
 }
 
 func (a *app) cellsCmd() *cobra.Command {
@@ -173,7 +173,7 @@ func (a *app) cellDeleteCmd() *cobra.Command {
 			if a.json {
 				return printJSON(cmd.OutOrStdout(), res.Msg)
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "deleted cell %d (undo: workbench history list %d, then history restore)\n", cell, nb)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "deleted cell %d (undo: %s %d, then history restore)\n", cell, cmdLine("history list"), nb)
 			return err
 		}),
 	}

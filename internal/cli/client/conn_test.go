@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"github.com/IEP/workbench/internal/buildinfo"
 )
 
@@ -58,5 +60,22 @@ func TestRequestHeadersCarryBuildInfo(t *testing.T) {
 	h := requestHeaders("")
 	if h.Get(buildinfo.HeaderAPIRevision) != strconv.Itoa(buildinfo.APIRevision) || h.Get(buildinfo.HeaderVersion) == "" {
 		t.Fatalf("headers = %v", h)
+	}
+}
+
+// Under another name (workbench-client), the examples and the hints name that command, not workbench.
+func TestRegisterUnderAnotherName(t *testing.T) {
+	t.Cleanup(func() { cmdName = "workbench" })
+	root := &cobra.Command{Use: "workbench-client"}
+	Register(root)
+	run, _, err := root.Find([]string{"query", "run"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(run.Example, "workbench query") || !strings.Contains(run.Example, "| workbench-client query run -") {
+		t.Errorf("example not renamed:\n%s", run.Example)
+	}
+	if got := cmdLine("folders list"); got != "workbench-client folders list" {
+		t.Errorf("cmdLine = %q", got)
 	}
 }
