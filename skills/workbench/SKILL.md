@@ -26,11 +26,13 @@ export WORKBENCH_WORKSPACE=sales                      # -w/--workspace, an id or
 1. Find the data. Read the schema before you write SQL.
    ```sh
    workbench tables list
-   workbench tables describe orders     # columns, kind, rows, dependencies, schedule
+   workbench tables describe orders     # columns, notes, kind, rows, dependencies, schedule
    workbench tables profile orders      # nulls, distinct values, min/max, quartiles, top values
    workbench lineage                    # what feeds what
    workbench cubes list                 # agreed metrics, if the workspace defines any
    ```
+   Notes on a table or column (`note:` lines and the NOTE column of `describe`) are caveats from the people who know the data: units, series breaks, what must not be summed. Follow them, and mention one when it affects the answer.
+
    If a cube defines the metric you're asked about, query it with `workbench cubes query` (see Cubes) instead of writing the SQL yourself: its measures are the workspace's agreed definitions.
 2. Estimate a query before running it on a big table, then run it with a limit.
    ```sh
@@ -199,6 +201,8 @@ workbench tables refresh events                           # re-read a snapshot n
 workbench tables schedule events --every 60               # minutes; --clear removes it
 workbench imports file ./orders.csv --table orders --replace   # new rows for an existing import
 workbench tables drop orders_old --yes                    # only when the person asked for it
+workbench tables note orders "Amounts are in EUR, net of refunds."
+workbench tables note orders --column region "Renamed EMEA → Europe in 2025."   # --clear removes it
 ```
 
 Column types of CSV, TSV, JSON-lines and Excel imports are detected from the first rows. `--types` (or `--types-file`) declares some or all of them by column name: `'id int, name string, notes'`, a `CREATE TABLE`, `{"id": "integer"}`, a BigQuery/Frictionless field list or a JSON Schema. Type names from SQL, BigQuery, Spark and pandas work; a column without a type, typed `auto`, or left out is detected. A value that doesn't fit a declared type fails the import, with the column and value in the message. `--type-detection full` scans the whole file instead of a sample, `none` makes undeclared columns text. `--exclude a,b` leaves columns out; they're read as text, so their values never fail the import. Check with `--dry-run` first.

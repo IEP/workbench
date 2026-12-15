@@ -35,6 +35,8 @@ message User {
 message Column {
   string name = 1;
   string type = 2;
+  // The column's note (a caveat, a unit, how it may be summed); empty when it has none.
+  string description = 3;
 }
 
 // What a workspace table is: an import, an analysis, or anything else in its DuckDB database.
@@ -54,6 +56,8 @@ message TableInfo {
   repeated Column columns = 5;
   // Set when it's a cube's pre-aggregation: that cube's name.
   optional string cube = 6;
+  // The table's note; empty when it has none.
+  string description = 7;
 }
 
 message Source {

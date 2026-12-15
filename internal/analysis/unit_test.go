@@ -97,7 +97,7 @@ func TestCheckParams(t *testing.T) {
 }
 
 func TestProfileSQLAndParse(t *testing.T) {
-	cols := []Column{{"s", "VARCHAR"}, {"n", "INTEGER"}, {"f", "DOUBLE"}, {"a", "UTINYINT[]"}, {"m", "DECIMAL(18,3)"}}
+	cols := []Column{{Name: "s", Type: "VARCHAR"}, {Name: "n", Type: "INTEGER"}, {Name: "f", Type: "DOUBLE"}, {Name: "a", Type: "UTINYINT[]"}, {Name: "m", Type: "DECIMAL(18,3)"}}
 	sql := profileSQL("prof", cols)
 	for _, part := range []string{
 		`WITH sample AS MATERIALIZED (SELECT * FROM "prof" LIMIT 1000001)`, `SELECT count(*) AS "rows"`,

@@ -19,4 +19,5 @@ var (
 	_ domain.AnalysisRepo    = (*AnalysisRepo)(nil)
 	_ domain.AIThreadRepo    = (*AIThreadRepo)(nil)
 	_ domain.CubeRepo        = (*CubeRepo)(nil)
+	_ domain.TableNoteRepo   = (*TableNoteRepo)(nil)
 )

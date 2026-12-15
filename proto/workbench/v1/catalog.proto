@@ -33,6 +33,9 @@ service CatalogService {
   // Drops a table (editors). Refused while analyses use it, naming them, unless cascade drops them
   // too (deepest first).
   rpc DeleteTable(DeleteTableRequest) returns (DeleteTableResponse);
+  // Sets the note on a table or one of its columns, or clears it with an empty description (editors).
+  // Notes carry caveats, units and summing rules wherever the table is shown, the assistant included.
+  rpc SetTableNote(SetTableNoteRequest) returns (SetTableNoteResponse);
 
   // Imports, their remote origins, analyses and other tables, with their dependencies.
   rpc GetLineage(GetLineageRequest) returns (GetLineageResponse) {
@@ -90,6 +93,8 @@ message TableDetail {
   RefreshSchedule schedule = 11;
   // Set when it's a cube's pre-aggregation: that cube's name (it changes only through the cube's YAML).
   optional string cube = 12;
+  // The table's note; empty when it has none.
+  string description = 13;
 }
 
 message GetTableRequest {
@@ -187,4 +192,17 @@ message GetLineageRequest {
 message GetLineageResponse {
   repeated LineageNode nodes = 1;
   repeated LineageEdge edges = 2;
+}
+
+message SetTableNoteRequest {
+  int64 workspace_id = 1;
+  string table = 2;
+  // Unset: the table's own note.
+  optional string column = 3;
+  // At most 2000 characters; empty deletes the note.
+  string description = 4;
+}
+
+message SetTableNoteResponse {
+  TableDetail table = 1;
 }

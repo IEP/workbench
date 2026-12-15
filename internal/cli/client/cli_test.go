@@ -244,6 +244,19 @@ func (s fakeCatalog) DeleteTable(_ context.Context, req *connect.Request[v1.Dele
 	return connect.NewResponse(&v1.DeleteTableResponse{Dropped: []string{"monthly", req.Msg.Name}}), nil
 }
 
+func (s fakeCatalog) SetTableNote(_ context.Context, req *connect.Request[v1.SetTableNoteRequest]) (*connect.Response[v1.SetTableNoteResponse], error) {
+	s.f.record("SetTableNote", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.SetTableNoteResponse{Table: &v1.TableDetail{Name: req.Msg.Table}}), nil
+}
+
+func (s fakeCatalog) GetTable(_ context.Context, req *connect.Request[v1.GetTableRequest]) (*connect.Response[v1.GetTableResponse], error) {
+	s.f.record("GetTable", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.GetTableResponse{Table: &v1.TableDetail{
+		Name: req.Msg.Name, Kind: v1.TableKind_TABLE_KIND_SOURCE, Engine: "Table", Description: "Never sum across\nentity_type.",
+		Columns: []*v1.Column{{Name: "country", Type: "VARCHAR"}, {Name: "value", Type: "DOUBLE", Description: "In Mt\nCO2."}},
+	}}), nil
+}
+
 func newFakeServer(t *testing.T) (*fakeServer, *httptest.Server) {
 	t.Helper()
 	f := &fakeServer{
@@ -546,6 +559,48 @@ func TestImportsReplace(t *testing.T) {
 	}
 	if got := f.request("PasteImport").(*v1.PasteImportRequest); !got.Replace {
 		t.Errorf("paste request %v", got)
+	}
+}
+
+func TestTablesNote(t *testing.T) {
+	f, srv := newFakeServer(t)
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "tables", "note", "ei_series", "--column", "value", "In", "Mt", "CO2.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := f.request("SetTableNote").(*v1.SetTableNoteRequest)
+	if got.Table != "ei_series" || got.GetColumn() != "value" || got.Description != "In Mt CO2." {
+		t.Errorf("request %v", got)
+	}
+	if out != "noted ei_series.value\n" {
+		t.Errorf("output %q", out)
+	}
+	if _, _, err := runCLI(t, srv, "Never sum.", "-w", "sales", "tables", "note", "ei_series", "-"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("SetTableNote").(*v1.SetTableNoteRequest); got.Column != nil || got.Description != "Never sum." {
+		t.Errorf("stdin request %v", got)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "tables", "note", "ei_series", "--clear"); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("SetTableNote").(*v1.SetTableNoteRequest); got.Description != "" {
+		t.Errorf("clear request %v", got)
+	}
+	for _, args := range [][]string{{"ei_series"}, {"ei_series", "--clear", "text"}} {
+		if _, _, err := runCLI(t, srv, "", append([]string{"-w", "sales", "tables", "note"}, args...)...); ExitCode(err) != ExitInvalid {
+			t.Errorf("%v: %v", args, err)
+		}
+	}
+
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "tables", "describe", "ei_series")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"note: Never sum across\n  entity_type.", "NOTE", "In Mt CO2."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("describe lacks %q:\n%s", want, out)
+		}
 	}
 }
 

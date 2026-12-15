@@ -354,7 +354,10 @@ func (s *Service) Rename(ctx context.Context, access entities.WorkspaceAccess, i
 		}
 		x.Name, x.UpdatedAt = name, entities.Now()
 		saved = x
-		return s.analyses.Update(ctx, x)
+		if err := s.analyses.Update(ctx, x); err != nil {
+			return err
+		}
+		return s.catalog.notes.Rename(ctx, access.WorkspaceID(), a.Name, name)
 	})
 	return saved, err
 }

@@ -60,11 +60,11 @@ func (t *Tools) Specs() []ToolSpec {
 	specs := []ToolSpec{
 		{
 			Name:        "list_tables",
-			Description: "List the workspace's tables, views and analyses with row counts and columns.",
+			Description: "List the workspace's tables, views and analyses with row counts, columns and notes.",
 		},
 		{
 			Name:        "describe_table",
-			Description: "Columns and types, row count, where the data came from (import or analysis SQL) and what uses it.",
+			Description: "Columns and types, notes on the table and its columns (caveats, units, summing rules), row count, where the data came from (import or analysis SQL) and what uses it.",
 			Properties:  []Property{{Name: "table", Schema: prop("string", "Table name")}},
 			Required:    []string{"table"},
 		},
@@ -257,6 +257,12 @@ func (t *Tools) listTables(ctx context.Context, access entities.WorkspaceAccess)
 			cols = []string{"(parameterized: describe_table shows how to call it)"}
 		}
 		fmt.Fprintf(&sb, "%s [%s, %s]: %s\n", tb.Name, tb.Kind, rows, strings.Join(cols, ", "))
+		if tb.Description != "" {
+			fmt.Fprintf(&sb, "  note: %s\n", oneLine(tb.Description))
+		}
+		if n := notedColumns(tb.Columns); n > 0 {
+			fmt.Fprintf(&sb, "  %d column notes: describe_table shows them\n", n)
+		}
 	}
 	return sb.String(), nil
 }
@@ -276,8 +282,15 @@ func (t *Tools) describe(ctx context.Context, access entities.WorkspaceAccess, n
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "%s (%s, %s)\n", info.Name, info.Kind, rows)
+	if info.Description != "" {
+		fmt.Fprintf(&sb, "Note: %s\n", oneLine(info.Description))
+	}
 	for _, c := range info.Columns {
-		fmt.Fprintf(&sb, "  %s %s\n", c.Name, c.Type)
+		if c.Description != "" {
+			fmt.Fprintf(&sb, "  %s %s  -- note: %s\n", c.Name, c.Type, oneLine(c.Description))
+		} else {
+			fmt.Fprintf(&sb, "  %s %s\n", c.Name, c.Type)
+		}
 	}
 	if info.IsSource {
 		fmt.Fprintf(&sb, "Imported from: %s\n", info.Source.Origin.String)
@@ -487,6 +500,17 @@ func describeMember(title, description string) string {
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// notedColumns counts the columns that have a note.
+func notedColumns(cols []analysis.Column) int {
+	n := 0
+	for _, c := range cols {
+		if c.Description != "" {
+			n++
+		}
+	}
+	return n
+}
 
 // queryCube compiles the query and runs it read-only.
 func (t *Tools) queryCube(ctx context.Context, access entities.WorkspaceAccess, in map[string]any) (string, error) {

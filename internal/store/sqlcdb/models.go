@@ -188,6 +188,16 @@ type ProviderKey struct {
 	CreatedAt time.Time
 }
 
+type TableNote struct {
+	ID          int64
+	WorkspaceID int64
+	TableName   string
+	ColumnName  string
+	Description string
+	UpdatedBy   null.Int
+	UpdatedAt   time.Time
+}
+
 type UserSession struct {
 	ID         int64
 	UserID     int64

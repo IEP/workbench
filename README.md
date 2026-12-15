@@ -145,6 +145,8 @@ workbench --help
   never hides the state in between), so they're undoable.
 - `tables drop NAME --yes` deletes a table or analysis (`--cascade` also drops the saved analyses that read it), and
   `imports file|remote|paste --replace --table NAME` swaps new rows into an existing import, keeping its name.
+- `tables note NAME [--column COL] TEXT` stores a note (a caveat, a unit, a summing rule) on a table or column. Notes show
+  in `tables describe`, on the table page and in the sidebar, and in what the assistant sees of the table.
 - Not offered on purpose: creating connections (their secrets would pass through an agent), dropping cubes, and
   account, token and member management. Use the UI for those.
 

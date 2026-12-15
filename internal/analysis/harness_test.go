@@ -74,7 +74,7 @@ func setup(t *testing.T) env {
 		books: store.NewNotebookRepo(db),
 	}
 	analyses := store.NewAnalysisRepo(db)
-	e.catalog = NewCatalog(engine, e.sources, analyses, store.NewCubeRepo(db))
+	e.catalog = NewCatalog(engine, e.sources, analyses, store.NewCubeRepo(db), store.NewTableNoteRepo(db))
 	e.deps = NewDependencies(engine)
 	e.analyses = NewService(engine, cfg, e.deps, e.catalog, db.Tx(), analyses, e.sources, e.cells, workspace.NewTableLocks())
 	e.profiler = NewProfiler(e.catalog, e.queries)
