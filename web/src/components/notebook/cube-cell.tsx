@@ -16,7 +16,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Toggle } from '@/components/ui/toggle'
 import { CellShell } from './cell-shell'
-import { cellLabel, useNotebook } from './context'
+import { defaultLabel, useNotebook } from './context'
 import { useCellSave, useServerCell } from './use-cell-save'
 
 /**
@@ -54,9 +54,12 @@ export function CubeCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -
       canEdit={canEdit}
       onMove={onMove}
       onDelete={onDelete}
+      cellId={cell.id}
+      name={cell.name}
+      fallback={defaultLabel(cell, cells)}
+      onRename={(name) => save({ name }, true)}
       label={
         <>
-          <span className="font-mono font-medium text-foreground/80">{cellLabel(cell, cells)}</span>
           <QueryStatus result={result} />
           {result.status !== 'idle' && <PreAggregationBadge compiled={compiled} />}
         </>

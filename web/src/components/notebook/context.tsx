@@ -21,7 +21,11 @@ export function useNotebook() {
 
 /** Human label for a cell, used when a chart picks its source. */
 export function cellLabel(cell: Cell, cells: Cell[]) {
-  if (cell.name) return cell.name
+  return cell.name || defaultLabel(cell, cells)
+}
+
+/** What a cell without a name is called: its kind and its number among cells of that kind (SQL 2). */
+export function defaultLabel(cell: Cell, cells: Cell[]) {
   const n = cells.filter((c) => c.kind === cell.kind).findIndex((c) => c.id === cell.id) + 1
   return `${cell.kind.toUpperCase()} ${n}`
 }

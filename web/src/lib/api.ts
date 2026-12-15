@@ -1184,13 +1184,13 @@ export const api = {
 
   tables: (wsId: number) => call(async () => (await rpc.workspace.listTables(W(wsId))).tables.map(toTableInfo)),
   sources: (wsId: number) => call(async () => (await rpc.catalog.listSources(W(wsId))).sources.map(toSource)),
-  paste: (wsId: number, table: string, format: string, data: string) =>
-    call(async () => toImportResult(await rpc.imports.pasteImport({ ...W(wsId), table, format, data })).source),
+  paste: (wsId: number, table: string, format: string, data: string, replace = false) =>
+    call(async () => toImportResult(await rpc.imports.pasteImport({ ...W(wsId), table, format, data, replace })).source),
 
   createImport: (wsId: number, file: File) => uploadFile(wsId, file),
   previewImport: (wsId: number, id: string, options: ImportOptions) =>
     call(async () => toImportPreview(must((await rpc.imports.previewImport({ ...W(wsId), draftId: id, options: fromImportOptions(options) })).preview, 'preview'))),
-  commitImport: (wsId: number, id: string, table: string, options: ImportOptions, columns: ColumnChoice[]) =>
+  commitImport: (wsId: number, id: string, table: string, options: ImportOptions, columns: ColumnChoice[], replace = false) =>
     call(async () => {
       const r = await rpc.imports.commitImport({
         ...W(wsId),
@@ -1198,6 +1198,7 @@ export const api = {
         table,
         options: fromImportOptions(options),
         columns: columns.map((c) => ({ key: c.key, name: c.name, type: c.type, include: c.include })),
+        replace,
       })
       return toImportResult(r)
     }),
