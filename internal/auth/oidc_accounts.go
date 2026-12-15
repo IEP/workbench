@@ -11,6 +11,7 @@ import (
 
 	"github.com/IEP/workbench/internal/apperr"
 	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/emailallow"
 )
 
 // Claims identify someone signed in through the OpenID Connect provider.
@@ -34,7 +35,7 @@ func (a *Accounts) ResolveOIDC(ctx context.Context, c Claims) (entities.User, er
 	if c.Issuer == "" || c.Subject == "" {
 		return entities.User{}, apperr.Forbidden("The sign-in provider didn't identify you")
 	}
-	if err := a.checkDomain(c); err != nil {
+	if err := a.checkEmail(c); err != nil {
 		return entities.User{}, err
 	}
 	key := c.Issuer + "|" + c.Subject
@@ -69,21 +70,16 @@ func (a *Accounts) ResolveOIDC(ctx context.Context, c Claims) (entities.User, er
 	return out, err
 }
 
-func (a *Accounts) checkDomain(c Claims) error {
-	domains := a.cfg.OIDC.AllowedEmailDomains
-	if len(domains) == 0 {
+// checkEmail applies oidc.allowed_emails. The refusal doesn't list the entries: they may name people.
+func (a *Accounts) checkEmail(c Claims) error {
+	list, err := emailallow.Parse(a.cfg.OIDC.EmailAllowlist())
+	if err != nil {
+		return err // config validation refuses bad entries at start, so this is only a safeguard
+	}
+	if list.Empty() || (c.EmailVerified && list.Allows(c.Email)) {
 		return nil
 	}
-	email := strings.ToLower(c.Email)
-	at := strings.LastIndex(email, "@")
-	if c.EmailVerified && at > 0 {
-		for _, d := range domains {
-			if email[at+1:] == strings.ToLower(strings.TrimSpace(d)) {
-				return nil
-			}
-		}
-	}
-	return apperr.Forbidden("Sign-in is limited to verified addresses of: %s", strings.Join(domains, ", "))
+	return apperr.Forbidden("This account isn't allowed to sign in here; ask an administrator")
 }
 
 func usernameBase(c Claims) string {

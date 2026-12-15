@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/BurntSushi/toml"
 	"github.com/guregu/null/v6"
+
+	"github.com/IEP/workbench/internal/emailallow"
 )
 
 // Mode is how the server decides who is calling.
@@ -77,8 +80,16 @@ type OIDC struct {
 	ClientSecret string `toml:"client_secret"`
 	// Create an account the first time someone signs in through the provider.
 	AutoCreate bool `toml:"auto_create"`
-	// When set, only verified emails of these domains may sign in.
+	// When set, only verified emails these entries match may sign in: an address (alice@example.com),
+	// a domain (example.com) or every subdomain of one (*.example.com).
+	AllowedEmails []string `toml:"allowed_emails"`
+	// Deprecated: the former name of AllowedEmails, still honored (the two lists are joined).
 	AllowedEmailDomains []string `toml:"allowed_email_domains"`
+}
+
+// EmailAllowlist is AllowedEmails and the deprecated AllowedEmailDomains together.
+func (o OIDC) EmailAllowlist() []string {
+	return append(slices.Clone(o.AllowedEmails), o.AllowedEmailDomains...)
 }
 
 // Enabled reports whether organization sign-in is configured.
@@ -223,6 +234,7 @@ func load(path string, getenv func(string) string) (*Config, error) {
 	c.OIDC.ClientID = e.str("WORKBENCH_OIDC_CLIENT_ID", c.OIDC.ClientID)
 	c.OIDC.ClientSecret = e.str("WORKBENCH_OIDC_CLIENT_SECRET", c.OIDC.ClientSecret)
 	c.OIDC.AutoCreate = e.bool("WORKBENCH_OIDC_AUTO_CREATE", c.OIDC.AutoCreate)
+	c.OIDC.AllowedEmails = e.list("WORKBENCH_OIDC_ALLOWED_EMAILS", c.OIDC.AllowedEmails)
 	c.OIDC.AllowedEmailDomains = e.list("WORKBENCH_OIDC_ALLOWED_EMAIL_DOMAINS", c.OIDC.AllowedEmailDomains)
 	if b := e.optBool("WORKBENCH_LLM_ALLOW_PRIVATE_BASE_URLS"); b.Valid {
 		c.LLM.AllowPrivateBaseURLs = b
@@ -287,6 +299,9 @@ func (c *Config) validate() error {
 	}
 	if c.OIDC.Enabled() && (c.OIDC.ClientID == "" || c.OIDC.ClientSecret == "") {
 		return errors.New("oidc.issuer needs oidc.client_id and oidc.client_secret")
+	}
+	if _, err := emailallow.Parse(c.OIDC.EmailAllowlist()); err != nil {
+		return fmt.Errorf("oidc.allowed_emails: %w", err)
 	}
 	return nil
 }

@@ -164,8 +164,10 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
 - **Sign in with your organization (OIDC):** set `oidc.issuer`, `oidc.client_id`, `oidc.client_secret`, and register
   `https://<host>/api/auth/oidc/login` as redirect URI. Code flow with PKCE; the user then gets a normal workbench
   session. Accounts are matched by issuer + subject (never by username or email); first sign-ins create an account
-  unless `oidc.auto_create = false`. With a provider that isn't your organization's own, set
-  `oidc.allowed_email_domains` (verified emails only).
+  unless `oidc.auto_create = false`. With a provider that isn't your organization's own (Google, for example), set
+  `oidc.allowed_emails` (verified emails only): each entry is an address (`alice@example.com`), a domain
+  (`example.com`) or every subdomain of one (`*.example.com`). An entry that could never match stops the server
+  from starting. `oidc.allowed_email_domains`, its former name, still works.
 - Connections are used only by imports and refreshes (editors), never by SQL a person writes: no one can query or
   write through a connection directly. Its account still decides what editors can import.
 
