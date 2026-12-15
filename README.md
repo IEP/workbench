@@ -205,6 +205,8 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
 
 ## Architecture notes
 
+Design proposals for work not built yet live in `docs/design/` (for now: [the panel model and entity registry](docs/design/panel-model.md)).
+
 - **Embedded DuckDB** (`internal/duck`, driver `github.com/duckdb/duckdb-go/v2`, DuckDB v2.0.1): each workspace's
   database is opened on first use and closed after `duckdb.idle_close` unused. Results are read row by row and
   written as JSON arrays: BIGINT, UBIGINT, HUGEINT and DECIMAL values, and non-finite floats, are strings so nothing
