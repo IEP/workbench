@@ -133,6 +133,11 @@ func (c *Catalog) RequireNewName(ctx context.Context, access entities.WorkspaceA
 	if engine != "" {
 		return "", taken
 	}
+	// Nothing has the name, so notes left on it (by a table dropped with raw SQL, which skips forget)
+	// are stale: they must not attach to what takes the name now.
+	if err := c.notes.DeleteTable(ctx, access.WorkspaceID(), name); err != nil {
+		return "", err
+	}
 	return name, nil
 }
 

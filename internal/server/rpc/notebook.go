@@ -311,7 +311,7 @@ func (h *NotebookHandler) CreateChart(ctx context.Context, req *connect.Request[
 	if spec, err = spec.WithLabels(notebook.ChartLabels{}, labelsPatch(m.XLabel, m.YLabel, m.Labels)); err != nil {
 		return nil, err
 	}
-	in := notebook.NewCell{Kind: entities.CellChart, Config: spec.Config(m.SourceCellId)}
+	in := notebook.NewCell{Kind: entities.CellChart, Config: spec.Config(m.SourceCellId), Name: nullString(m.Name), Key: nullString(m.Key)}
 	if m.Position != nil {
 		in.Position = null.IntFrom(int64(*m.Position))
 	}

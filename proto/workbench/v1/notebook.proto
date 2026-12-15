@@ -277,6 +277,10 @@ message CreateChartRequest {
   optional string y_label = 9;
   // Names shown for value columns (legend, tooltip, KPI caption), by column; each must be a plotted y.
   map<string, string> labels = 10;
+  // The chart's title (the cell's name).
+  optional string name = 11;
+  // Unique in the notebook: 1–100 letters, digits, _, . or -.
+  optional string key = 12;
 }
 
 message CreateChartResponse {

@@ -78,3 +78,28 @@ func TestNotesMoveWithARenamedAnalysis(t *testing.T) {
 		t.Fatalf("%+v %v", tb, err)
 	}
 }
+
+func TestStaleNotesDontAttachToANewName(t *testing.T) {
+	e := setup(t)
+	e.paste(t, "orders", "id INTEGER, amount DOUBLE", "(1, 2.5)")
+	e.sql(t, "CREATE TABLE scratch AS SELECT 1 AS amount")
+	if _, err := e.catalog.SetNote(e.ctx, e.access, "scratch", "amount", "Old caveat."); err != nil {
+		t.Fatal(err)
+	}
+	// Dropped with raw SQL: the catalog never hears of it.
+	e.sql(t, "DROP TABLE scratch")
+	a, err := e.analyses.Create(e.ctx, e.access, NewAnalysis{Name: "big", SQL: "SELECT * FROM orders"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.catalog.SetNote(e.ctx, e.access, "big", "amount", "In euros."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.analyses.Rename(e.ctx, e.access, a.ID, "scratch"); err != nil {
+		t.Fatal(err)
+	}
+	tb, err := e.catalog.Describe(e.ctx, e.access, "scratch")
+	if err != nil || tb.Columns[1].Description != "In euros." {
+		t.Fatalf("%+v %v", tb, err)
+	}
+}

@@ -357,6 +357,10 @@ func (s *Service) Rename(ctx context.Context, access entities.WorkspaceAccess, i
 		if err := s.analyses.Update(ctx, x); err != nil {
 			return err
 		}
+		// Any notes still on the new name are stale; the renamed analysis's notes replace them.
+		if err := s.catalog.notes.DeleteTable(ctx, access.WorkspaceID(), name); err != nil {
+			return err
+		}
 		return s.catalog.notes.Rename(ctx, access.WorkspaceID(), a.Name, name)
 	})
 	return saved, err

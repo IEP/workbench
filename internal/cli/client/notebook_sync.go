@@ -232,14 +232,7 @@ func (p *pusher) chart(f fileCell) error {
 		}
 		res, err := p.a.clients().notebooks.CreateChart(p.ctx, connect.NewRequest(&v1.CreateChartRequest{
 			WorkspaceId: p.ws, NotebookId: p.nb, SourceCellId: src.Id, Type: optString(ch.Type), X: optString(ch.X), Y: ch.Y,
-			XLabel: optString(ch.XLabel), YLabel: optString(ch.YLabel), Labels: ch.Labels,
-		}))
-		if err != nil {
-			return err
-		}
-		// A chart can't be created with a name or key: set them on the new cell.
-		_, err = p.a.clients().notebooks.UpdateCell(p.ctx, connect.NewRequest(&v1.UpdateCellRequest{
-			WorkspaceId: p.ws, NotebookId: p.nb, CellId: res.Msg.Cell.GetId(), Key: &f.key, Name: f.name,
+			XLabel: optString(ch.XLabel), YLabel: optString(ch.YLabel), Labels: ch.Labels, Name: optString(*f.name), Key: &f.key,
 		}))
 		if err != nil {
 			return err
@@ -379,12 +372,13 @@ func optString(s string) *string {
 }
 
 func (a *app) notebookPullCmd() *cobra.Command {
-	var noAssign bool
+	var noAssign, force bool
 	cmd := &cobra.Command{
-		Use:   "pull NOTEBOOK DIR [--no-assign]",
+		Use:   "pull NOTEBOOK DIR [--no-assign] [--force]",
 		Short: "Write a notebook as a folder of cell files, the reverse of push",
 		Long: "Write a notebook's cells to DIR as the files notebooks push reads (see its help), plus notebook.yaml.\n" +
-			"Cell files already in DIR are replaced. Cells without a key get one, from their name or kind and id, so\n" +
+			"Cell files already in DIR are replaced; pull refuses while DIR holds cell files of keys the notebook\n" +
+			"doesn't have, unless --force (a README.md is never touched). Cells without a key get one, from their name or kind and id, so\n" +
 			"the next push matches them; --no-assign leaves the notebook unchanged instead (a push would then add\n" +
 			"those cells again). Assistant cells aren't written.",
 		Example: "  workbench notebooks pull \"Five tests of the energy transition\" ./notebooks/transition",
@@ -412,27 +406,47 @@ func (a *app) notebookPullCmd() *cobra.Command {
 					taken[*c.Key] = true
 				}
 			}
-			assigned := 0
+			var fresh []*v1.Cell
 			for _, c := range cells {
-				if c.Key != nil {
-					continue
+				if c.Key == nil {
+					k := keyFor(c, taken)
+					c.Key = &k
+					fresh = append(fresh, c)
 				}
-				k := keyFor(c, taken)
-				c.Key = &k
-				if noAssign {
-					continue
-				}
-				if _, err := a.clients().notebooks.UpdateCell(ctx, connect.NewRequest(&v1.UpdateCellRequest{
-					WorkspaceId: ws, NotebookId: nb, CellId: c.Id, Key: &k,
-				})); err != nil {
-					return fmt.Errorf("give cell %d the key %s: %w", c.Id, k, err)
-				}
-				assigned++
 			}
-			removed, err := clearCellFiles(dir)
+			keys := map[string]bool{}
+			for _, c := range cells {
+				keys[*c.Key] = true
+			}
+			existing, err := cellFiles(dir)
 			if err != nil {
 				return err
 			}
+			var foreign []string
+			for _, name := range existing {
+				_, stem, _ := cellFileKind(name)
+				if !keys[orderPrefix.ReplaceAllString(stem, "")] {
+					foreign = append(foreign, name)
+				}
+			}
+			if len(foreign) > 0 && !force {
+				return usageError("%s holds cell files the notebook has no cell for (%s); pull would delete them. "+
+					"Move them, or add --force", dir, strings.Join(truncateList(foreign, 5), ", "))
+			}
+			// Checked before anything changes: only now give the new keys to the notebook's cells.
+			assigned := 0
+			for _, c := range fresh {
+				if noAssign {
+					break
+				}
+				if _, err := a.clients().notebooks.UpdateCell(ctx, connect.NewRequest(&v1.UpdateCellRequest{
+					WorkspaceId: ws, NotebookId: nb, CellId: c.Id, Key: c.Key,
+				})); err != nil {
+					return fmt.Errorf("give cell %d the key %s: %w", c.Id, *c.Key, err)
+				}
+				assigned++
+			}
+			written := map[string]bool{}
 			byID := map[int64]*v1.Cell{}
 			for _, c := range cells {
 				byID[c.Id] = c
@@ -454,8 +468,20 @@ func (a *app) notebookPullCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if err := os.WriteFile(filepath.Join(dir, cellFileName(i, len(cells), *c.Key, c.Kind)), []byte(text), 0o600); err != nil {
+				name := cellFileName(i, len(cells), *c.Key, c.Kind)
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 					return err
+				}
+				written[name] = true
+			}
+			// Only now that the new files are written: remove the old ones (renumbered or deleted cells).
+			removed := 0
+			for _, name := range existing {
+				if !written[name] {
+					if err := os.Remove(filepath.Join(dir, name)); err != nil {
+						return err
+					}
+					removed++
 				}
 			}
 			m := manifest{Title: res.Notebook.GetTitle(), Params: res.Notebook.GetParams()}
@@ -471,7 +497,7 @@ func (a *app) notebookPullCmd() *cobra.Command {
 			}
 			msg := fmt.Sprintf("wrote %d cells to %s", len(cells), dir)
 			if removed > 0 {
-				msg += fmt.Sprintf(" (replacing %d files)", removed)
+				msg += fmt.Sprintf(" (removed %d old files)", removed)
 			}
 			if assigned > 0 {
 				msg += fmt.Sprintf("; gave %d cells a key", assigned)
@@ -481,23 +507,29 @@ func (a *app) notebookPullCmd() *cobra.Command {
 		}),
 	}
 	cmd.Flags().BoolVar(&noAssign, "no-assign", false, "don't give cells without a key one in the notebook")
+	cmd.Flags().BoolVar(&force, "force", false, "delete cell files in DIR that the notebook has no cell for")
 	return cmd
 }
 
-// clearCellFiles deletes the cell files in dir, so a pull leaves no file of a deleted cell behind.
-func clearCellFiles(dir string) (int, error) {
+// cellFiles are the names of the cell files in dir.
+func cellFiles(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	n := 0
+	var out []string
 	for _, e := range entries {
 		if _, _, ok := cellFileKind(e.Name()); ok && !e.IsDir() {
-			if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
-				return n, err
-			}
-			n++
+			out = append(out, e.Name())
 		}
 	}
-	return n, nil
+	return out, nil
+}
+
+// truncateList is at most n items, with a count of the rest.
+func truncateList(items []string, n int) []string {
+	if len(items) <= n {
+		return items
+	}
+	return append(slices.Clone(items[:n]), fmt.Sprintf("and %d more", len(items)-n))
 }

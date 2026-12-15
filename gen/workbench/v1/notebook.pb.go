@@ -1971,7 +1971,11 @@ type CreateChartRequest struct {
 	XLabel *string `protobuf:"bytes,8,opt,name=x_label,json=xLabel,proto3,oneof" json:"x_label,omitempty"`
 	YLabel *string `protobuf:"bytes,9,opt,name=y_label,json=yLabel,proto3,oneof" json:"y_label,omitempty"`
 	// Names shown for value columns (legend, tooltip, KPI caption), by column; each must be a plotted y.
-	Labels        map[string]string `protobuf:"bytes,10,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Labels map[string]string `protobuf:"bytes,10,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The chart's title (the cell's name).
+	Name *string `protobuf:"bytes,11,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Unique in the notebook: 1–100 letters, digits, _, . or -.
+	Key           *string `protobuf:"bytes,12,opt,name=key,proto3,oneof" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2074,6 +2078,20 @@ func (x *CreateChartRequest) GetLabels() map[string]string {
 		return x.Labels
 	}
 	return nil
+}
+
+func (x *CreateChartRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *CreateChartRequest) GetKey() string {
+	if x != nil && x.Key != nil {
+		return *x.Key
+	}
+	return ""
 }
 
 type CreateChartResponse struct {
@@ -2784,7 +2802,7 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\acell_id\x18\x03 \x01(\x03R\x06cellId\x12\x1a\n" +
 	"\bposition\x18\x04 \x01(\x05R\bposition\"<\n" +
 	"\x10MoveCellResponse\x12(\n" +
-	"\x05cells\x18\x01 \x03(\v2\x12.workbench.v1.CellR\x05cells\"\xca\x03\n" +
+	"\x05cells\x18\x01 \x03(\v2\x12.workbench.v1.CellR\x05cells\"\x8b\x04\n" +
 	"\x12CreateChartRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x1f\n" +
 	"\vnotebook_id\x18\x02 \x01(\x03R\n" +
@@ -2797,7 +2815,9 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\ax_label\x18\b \x01(\tH\x03R\x06xLabel\x88\x01\x01\x12\x1c\n" +
 	"\ay_label\x18\t \x01(\tH\x04R\x06yLabel\x88\x01\x01\x12D\n" +
 	"\x06labels\x18\n" +
-	" \x03(\v2,.workbench.v1.CreateChartRequest.LabelsEntryR\x06labels\x1a9\n" +
+	" \x03(\v2,.workbench.v1.CreateChartRequest.LabelsEntryR\x06labels\x12\x17\n" +
+	"\x04name\x18\v \x01(\tH\x05R\x04name\x88\x01\x01\x12\x15\n" +
+	"\x03key\x18\f \x01(\tH\x06R\x03key\x88\x01\x01\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\a\n" +
@@ -2807,7 +2827,9 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\n" +
 	"\b_x_labelB\n" +
 	"\n" +
-	"\b_y_label\"=\n" +
+	"\b_y_labelB\a\n" +
+	"\x05_nameB\x06\n" +
+	"\x04_key\"=\n" +
 	"\x13CreateChartResponse\x12&\n" +
 	"\x04cell\x18\x01 \x01(\v2\x12.workbench.v1.CellR\x04cell\"\xcd\x03\n" +
 	"\x12UpdateChartRequest\x12!\n" +

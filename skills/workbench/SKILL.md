@@ -121,7 +121,7 @@ workbench notebooks push ./notebooks/churn --create    # the notebook named by n
 workbench notebooks push ./notebooks/churn --notebook 12 --prune   # also delete keyed cells with no file
 ```
 
-Files are cells in file-name order: `NN_key.sql` (a first line `-- name: Title` names the cell), `NN_key.md` (`<!-- name: Title -->`), `NN_key.chart.yaml` (`title`, `source` as a cell key, `type`, `x`, `y`, `x_label`, `y_label`, `labels`) and `NN_key.cube.json`. `notebook.yaml` holds `title:` and `params:`. A cell's key is the file name without its extension and leading number, so renumbering files reorders cells. Push updates only what changed, so pushing the same folder twice changes nothing. Cells without a key, such as ones the person added in the UI, are never touched.
+Files are cells in file-name order: `NN_key.sql` (a first line `-- name: Title` names the cell), `NN_key.md` (`<!-- name: Title -->`), `NN_key.chart.yaml` (`title`, `source` as a cell key, `type`, `x`, `y`, `x_label`, `y_label`, `labels`) and `NN_key.cube.json`. `notebook.yaml` holds `title:` and `params:`. A cell's key is the file name without its extension and leading number, so renumbering files reorders cells. Push updates only what changed, so pushing the same folder twice changes nothing. Cells without a key, such as ones the person added in the UI, are never touched. A `README.md` in the folder is not a cell. Pull refuses to overwrite a folder holding cell files the notebook has no cell for; ask the person before adding `--force`, which deletes them.
 
 ## History and undo
 

@@ -3,6 +3,9 @@
 Status: proposal, not built. Covers ideas 2.1 (panel model) and 2.2 (entity registry) from the energy-research
 review, and leaves room for 2.3 (units) and 2.4 (events and series breaks).
 
+The counts below come from the review. Sheet names, measure names and SQL in the examples are reconstructed to show
+the shape of the problem; they are not copied from the energy-research notebooks.
+
 ## Why
 
 The energy-research workspace is almost entirely *panel* data: an entity (country or region) × a year × a measure,
@@ -127,7 +130,8 @@ WITH base AS (                       -- stage 1: today's compiler, unchanged; ma
 ),
 series AS (                          -- stage 2: per-row modifiers, windows partitioned by every non-year dimension
   SELECT *,
-    100.0 * (co2 / lag(co2) OVER w - 1)                       AS "ei.co2:yoy",
+    CASE WHEN lag(year) OVER w = year - 1                     -- a gap in the years gives NULL, not a 2-year change
+         THEN 100.0 * (co2 / lag(co2) OVER w - 1) END         AS "ei.co2:yoy",
     100.0 * co2 / max(co2) FILTER (WHERE year = 1990) OVER (PARTITION BY entity)
                                                               AS "ei.co2:index(1990)"
   FROM base WINDOW w AS (PARTITION BY entity ORDER BY year)
@@ -152,8 +156,8 @@ Three details:
   the last stage, not in stage 1. Otherwise the first year in range would have no YoY, and `index(1990)` would find
   no base year when the range starts at 2000. Entity and measure filters stay in stage 1, where they shrink the scan.
 - **Gaps are not filled.** `lag` reads the previous *row*, so a missing year would make the next YoY span two
-  years. Stage 2 uses `lag(co2) OVER w` only when the previous row's year is `year - 1`, and NULL otherwise. Gap
-  filling stays out of scope.
+  years. Stage 2 uses `lag(co2) OVER w` only when the previous row's year is `year - 1`, as in the example above, and
+  NULL otherwise. Gap filling stays out of scope.
 - **Year stays an integer.** Panel time is a `number` dimension, not a `time` dimension, so `date_trunc` never
   touches it and outputs stay `2025`, not timestamps. Time-dimension features (granularity, `date_range`) are not
   needed for yearly panels; `in`, `gte` and `lte` filters cover the ranges. A panel with monthly data is out of
@@ -237,7 +241,8 @@ workbench cubes query -m ei.co2 -m ei.tes -d ei.year --filter 'ei.entity equals 
 SELECT country, year, 100.0 * (co2 / lag(co2) OVER (PARTITION BY country ORDER BY year) - 1) AS co2_yoy
 FROM (SELECT country, year, max(value) FILTER (WHERE sheet = 'CO2 from Energy') AS co2 FROM ei_series GROUP BY ALL)
 ```
-becomes `-m ei.co2:yoy -d ei.entity -d ei.year`.
+becomes `-m ei.co2:yoy -d ei.entity -d ei.year`. It is also more correct: run on a series missing 1992, the
+hand-written query reports 1993's change from 1991 as a one-year change, while the modifier returns NULL.
 
 **Solar ramp: years from 1% to 10% of electricity.**
 

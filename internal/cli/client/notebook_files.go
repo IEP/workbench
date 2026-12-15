@@ -21,6 +21,7 @@ import (
 //	03_accounting.chart.yaml a chart of a SQL or cube cell, named by key
 //	04_by_region.cube.json  a cube cell's query
 //
+// A README.md is not a cell, and other files are ignored.
 // A cell's key is its file name without the extension and without a leading number and _ (so 02_accounting
 // is accounting): renumbering the files reorders the cells without changing which cell a file is.
 
@@ -149,8 +150,12 @@ func readNotebookDir(dir string) (notebookFiles, error) {
 	return nf, nil
 }
 
-// cellFileKind is the cell kind of a file name and the name without its extension.
+// cellFileKind is the cell kind of a file name and the name without its extension. A README.md
+// describes the folder; it isn't a cell.
 func cellFileKind(name string) (v1.CellKind, string, bool) {
+	if strings.EqualFold(name, "README.md") {
+		return 0, "", false
+	}
 	for _, e := range cellExtensions {
 		if stem, ok := strings.CutSuffix(name, e.ext); ok && stem != "" {
 			return e.kind, stem, true
