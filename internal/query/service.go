@@ -69,7 +69,7 @@ type Run struct {
 type ResultSink interface {
 	Header(queryID string, columns, types []string) error
 	// Rows gets each row as a JSON array. The slices are only valid during the call.
-	Rows(rows [][]byte) error
+	Rows(rows []string) error
 }
 
 // Outcome is how a streamed result ended.
@@ -162,7 +162,7 @@ func (s *Service) Stream(ctx context.Context, access entities.WorkspaceAccess, r
 // "exactly limit" from "truncated"). A failure after the header is the Outcome's, not an error.
 func streamRows(ctx context.Context, ses *duck.Session, sel string, params map[string]string, limit int64, sink ResultSink) (Outcome, error) {
 	var out Outcome
-	batch := make([][]byte, 0, batchRows)
+	batch := make([]string, 0, batchRows)
 	var sinkErr error
 	flush := func() bool {
 		if len(batch) == 0 {
@@ -178,7 +178,7 @@ func streamRows(ctx context.Context, ses *duck.Session, sel string, params map[s
 			return false
 		}
 		out.Rows++
-		batch = append(batch, []byte(finiteJSON(row)))
+		batch = append(batch, finiteJSON(row))
 		return len(batch) < batchRows || flush()
 	})
 	if sinkErr != nil {

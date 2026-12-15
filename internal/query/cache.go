@@ -2,7 +2,6 @@ package query
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -119,7 +118,7 @@ func (c resultCache) replay(ctx context.Context, workspaceID int64, key, version
 		return Outcome{}, errNoCachedResult
 	}
 	var meta cacheMeta
-	if json.Unmarshal(line, &meta) != nil || meta.Version != version || meta.Encoding != encoding() {
+	if json.Unmarshal([]byte(line), &meta) != nil || meta.Version != version || meta.Encoding != encoding() {
 		// Computed from data that has changed since, or encoded by another server version: never served again.
 		_ = os.Remove(path)
 		return Outcome{}, errNoCachedResult
@@ -131,7 +130,7 @@ func (c resultCache) replay(ctx context.Context, workspaceID int64, key, version
 		return Outcome{}, err
 	}
 	out := Outcome{CachedAt: null.TimeFrom(meta.RanAt)}
-	batch := make([][]byte, 0, batchRows)
+	batch := make([]string, 0, batchRows)
 	for {
 		if err := ctx.Err(); err != nil {
 			return out, err
@@ -144,7 +143,7 @@ func (c resultCache) replay(ctx context.Context, workspaceID int64, key, version
 		}
 		if len(line) > 0 && line[0] == '{' {
 			var end cacheEnd
-			if err := json.Unmarshal(line, &end); err != nil {
+			if err := json.Unmarshal([]byte(line), &end); err != nil {
 				_ = os.Remove(path)
 				return out, err
 			}
@@ -161,7 +160,7 @@ func (c resultCache) replay(ctx context.Context, workspaceID int64, key, version
 			if err := sink.Rows(batch); err != nil {
 				return out, err
 			}
-			batch = make([][]byte, 0, batchRows)
+			batch = batch[:0]
 		}
 	}
 }
@@ -169,13 +168,13 @@ func (c resultCache) replay(ctx context.Context, workspaceID int64, key, version
 var errNoCachedResult = apperr.NotFound("No cached result: run the query")
 
 // readLine is the next line without its newline; a last line without one is an error (cut short).
-func readLine(r *bufio.Reader) ([]byte, error) {
-	line, err := r.ReadBytes('\n')
+func readLine(r *bufio.Reader) (string, error) {
+	line, err := r.ReadString('\n')
 	if err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, io.ErrUnexpectedEOF
+			return "", io.ErrUnexpectedEOF
 		}
-		return nil, err
+		return "", err
 	}
 	return line[:len(line)-1], nil
 }
@@ -216,17 +215,17 @@ func (r *recorder) Header(queryID string, columns, types []string) error {
 	}
 	r.tmp, r.w = tmp, bufio.NewWriterSize(tmp, 64<<10)
 	meta, _ := json.Marshal(cacheMeta{Encoding: encoding(), Version: r.version, Columns: columns, Types: types, RanAt: r.ranAt})
-	r.write(meta)
+	r.write(string(meta))
 	return nil
 }
 
-func (r *recorder) Rows(rows [][]byte) error {
-	// Copied before the sink sees them: the slices are only valid during the call.
+func (r *recorder) Rows(rows []string) error {
+	// Written before the sink sees them: the batch is only valid during the call.
 	for _, row := range rows {
 		if r.off {
 			break
 		}
-		if bytes.IndexByte(row, '\n') >= 0 { // never from DuckDB's JSON, but a line is a row
+		if strings.IndexByte(row, '\n') >= 0 { // never from DuckDB's JSON, but a line is a row
 			r.off = true
 			break
 		}
@@ -235,7 +234,7 @@ func (r *recorder) Rows(rows [][]byte) error {
 	return r.sink.Rows(rows)
 }
 
-func (r *recorder) write(line []byte) {
+func (r *recorder) write(line string) {
 	if r.off || r.w == nil {
 		return
 	}
@@ -244,7 +243,7 @@ func (r *recorder) write(line []byte) {
 		r.off = true
 		return
 	}
-	if _, err := r.w.Write(line); err != nil {
+	if _, err := r.w.WriteString(line); err != nil {
 		r.off = true
 		return
 	}
@@ -260,7 +259,7 @@ func (r *recorder) commit(out Outcome) {
 		return
 	}
 	end, _ := json.Marshal(cacheEnd{Rows: out.Rows, Truncated: out.Truncated})
-	r.write(end)
+	r.write(string(end))
 	if r.off || r.w.Flush() != nil || r.tmp.Close() != nil {
 		r.off = true
 		return
