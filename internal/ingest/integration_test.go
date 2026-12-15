@@ -560,12 +560,27 @@ func TestReplaceAURLImportWithAFile(t *testing.T) {
 	if err := e.sources.Update(e.ctx, ds); err != nil {
 		t.Fatal(err)
 	}
+	// The same source again keeps the schedule.
+	same, err := e.imports.CreateRemote(e.ctx, e.access, remote.Spec{Kind: "url", URL: null.StringFrom(srv.URL + "/items.csv")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := e.imports.Commit(e.ctx, e.access, same.DraftID, CommitRequest{Table: "items", Replace: true}); err != nil || len(r.Warnings) != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if got, _ := e.sources.Get(e.ctx, e.access.WorkspaceID(), r.Source.ID); got.Schedule.EveryMinutes.Int64 != 60 {
+		t.Errorf("schedule lost: %+v", got.Schedule)
+	}
 	p, err := e.upload(t, "items.csv", strings.NewReader("id\n1\n2\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "items", Replace: true}); err != nil {
+	rep, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "items", Replace: true})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(rep.Warnings) != 1 || rep.Warnings[0] != unscheduledWarning {
+		t.Errorf("warnings %q", rep.Warnings)
 	}
 	got, err := e.sources.Get(e.ctx, e.access.WorkspaceID(), r.Source.ID)
 	if err != nil {

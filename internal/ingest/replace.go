@@ -96,35 +96,39 @@ func (t target) finish(ctx context.Context, ses *duck.Session) (int64, error) {
 }
 
 // save records the committed import and deletes its draft, in one transaction. A replace updates the
-// existing source: it keeps its id, creator and, while the new source can still be refreshed, its
-// schedule.
-func (s *Service) save(ctx context.Context, t target, src entities.DataSource, draftID string) (entities.DataSource, error) {
+// existing source: it keeps its id and creator. It keeps the refresh schedule only when the source it
+// re-reads is unchanged: a schedule runs as the person who set it, and must not start re-reading a
+// source someone else chose. unscheduled reports a schedule that was removed.
+func (s *Service) save(ctx context.Context, t target, src entities.DataSource, draftID string) (ds entities.DataSource, unscheduled bool, err error) {
 	if !t.replacing {
-		return s.record(ctx, src, draftID)
+		ds, err = s.record(ctx, src, draftID)
+		return ds, false, err
 	}
-	var ds entities.DataSource
-	err := s.tx.Execute(ctx, func(ctx context.Context) error {
+	err = s.tx.Execute(ctx, func(ctx context.Context) error {
 		// Re-read: a schedule may have changed during the load.
 		var err error
 		if ds, err = s.sources.Get(ctx, t.existing.WorkspaceID, t.existing.ID); err != nil {
 			return err
 		}
+		sameSource := src.Definition.Valid && ds.Definition == src.Definition && ds.ConnectionID == src.ConnectionID
+		if ds.Schedule.EveryMinutes.Valid && !sameSource {
+			ds.Schedule, unscheduled = entities.RefreshSchedule{}, true
+		}
 		ds.Kind, ds.Origin, ds.Format, ds.ConnectionID, ds.Definition = src.Kind, src.Origin, src.Format, src.ConnectionID, src.Definition
 		ds.RowCount, ds.RefreshedAt = src.RowCount, src.RefreshedAt
-		if !ds.Definition.Valid {
-			// An uploaded file can't be refreshed, so a schedule would only fail.
-			ds.Schedule = entities.RefreshSchedule{}
-		}
 		if err := s.sources.Update(ctx, ds); err != nil {
 			return err
 		}
 		return s.drafts.Delete(ctx, draftID)
 	})
 	if err != nil {
-		return ds, fmt.Errorf("record import: %w", err)
+		return ds, false, fmt.Errorf("record import: %w", err)
 	}
-	return ds, nil
+	return ds, unscheduled, nil
 }
+
+// unscheduledWarning says a replace removed the import's refresh schedule.
+const unscheduledWarning = "The refresh schedule was removed because the import now reads a different source; set it again if it should still refresh."
 
 // staleWarning names the table analyses a replace left holding the old rows, or is "" when there are
 // none. Best effort: the replace itself has succeeded.

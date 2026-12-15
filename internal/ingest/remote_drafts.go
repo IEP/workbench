@@ -184,13 +184,17 @@ func (s *Service) commitRemote(ctx context.Context, access entities.WorkspaceAcc
 		origin = name + ":" + origin
 	}
 	src.Origin = null.NewString(origin, origin != "")
-	if src, err = s.save(ctx, t, src, d.ID); err != nil {
+	src, unscheduled, err := s.save(ctx, t, src, d.ID)
+	if err != nil {
 		return CommitResult{}, err
 	}
 	committed = true
 	res := CommitResult{Source: src, Rows: rows}
 	if ex.Retyped > 0 {
 		res.Warnings = []string{convertedWarning}
+	}
+	if unscheduled {
+		res.Warnings = append(res.Warnings, unscheduledWarning)
 	}
 	if w := s.staleWarning(ctx, access, t); w != "" {
 		res.Warnings = append(res.Warnings, w)

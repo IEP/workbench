@@ -295,11 +295,15 @@ func (s *Service) commit(ctx context.Context, access entities.WorkspaceAccess, d
 		}
 		src.Kind, src.Origin, src.Definition = spec.Kind, null.StringFrom(spec.Label()), null.StringFrom(string(def))
 	}
-	if src, err = s.save(ctx, t, src, d.ID); err != nil {
+	src, unscheduled, err := s.save(ctx, t, src, d.ID)
+	if err != nil {
 		return CommitResult{}, err
 	}
 	committed = true
 	s.forgetFile(d)
+	if unscheduled {
+		warnings = append(warnings, unscheduledWarning)
+	}
 	if w := s.staleWarning(ctx, access, t); w != "" {
 		warnings = append(warnings, w)
 	}
