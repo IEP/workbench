@@ -3,6 +3,7 @@ package auth
 import (
 	"log/slog"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -105,5 +106,33 @@ func TestTokenFormat(t *testing.T) {
 	ok := "wbk_12_" + "abcdefghijABCDEFGHIJ0123456789-_abcdefghijk"
 	if !tokenFormat.MatchString(ok) || tokenFormat.MatchString("wbk_12_short") || tokenFormat.MatchString("xbk_1_"+ok[7:]) {
 		t.Error("token format")
+	}
+}
+
+// The allowlist applies only to verified addresses, and the refusal doesn't reveal its entries.
+func TestCheckEmail(t *testing.T) {
+	a := &Accounts{cfg: &config.Config{OIDC: config.OIDC{AllowedEmails: []string{"alice@partner.io", "*.example.com"}}}}
+	cases := []struct {
+		email    string
+		verified bool
+		ok       bool
+	}{
+		{"alice@partner.io", true, true},
+		{"bob@eu.example.com", true, true},
+		{"alice@partner.io", false, false},
+		{"bob@partner.io", true, false},
+	}
+	for _, c := range cases {
+		err := a.checkEmail(Claims{Email: c.email, EmailVerified: c.verified})
+		if (err == nil) != c.ok {
+			t.Errorf("%s verified=%v: %v", c.email, c.verified, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "partner.io") {
+			t.Errorf("refusal reveals the allowlist: %v", err)
+		}
+	}
+	open := &Accounts{cfg: &config.Config{}}
+	if err := open.checkEmail(Claims{Email: "x@any.io"}); err != nil {
+		t.Errorf("an empty allowlist should admit unverified addresses too, as before: %v", err)
 	}
 }

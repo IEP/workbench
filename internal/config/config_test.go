@@ -145,3 +145,23 @@ func TestPrepareDataDir(t *testing.T) {
 		t.Fatal("want a refusal for a world-writable data directory")
 	}
 }
+
+// Both allowlist keys count, from the file and the environment; an entry that could never match stops the start.
+func TestOIDCEmailAllowlist(t *testing.T) {
+	c, err := load(write(t, "[oidc]\nallowed_emails = [\"a@x.io\", \"*.corp.io\"]\nallowed_email_domains = [\"y.io\"]\n"),
+		envOf(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(c.OIDC.EmailAllowlist(), ","); got != "a@x.io,*.corp.io,y.io" {
+		t.Errorf("allowlist %q", got)
+	}
+	c, err = load("", envOf(map[string]string{"WORKBENCH_OIDC_ALLOWED_EMAILS": "a@x.io, *.corp.io"}))
+	if err != nil || len(c.OIDC.AllowedEmails) != 2 {
+		t.Fatalf("env: %v %v", c.OIDC.AllowedEmails, err)
+	}
+	_, err = load(write(t, "[oidc]\nallowed_emails = [\"*example.com\"]\n"), envOf(nil))
+	if err == nil || !strings.Contains(err.Error(), "oidc.allowed_emails") {
+		t.Fatalf("got %v", err)
+	}
+}

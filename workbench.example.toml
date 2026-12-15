@@ -36,8 +36,11 @@ client_id = ""
 client_secret = ""
 # Create an account the first time someone signs in through the provider.
 auto_create = true
-# Only verified emails of these domains may sign in. Set it whenever the provider isn't your organization's own.
-allowed_email_domains = []
+# Only verified emails these entries match may sign in: an address ("alice@example.com"), a domain
+# ("example.com", not its subdomains) or every subdomain of one ("*.example.com", not the domain itself).
+# Set it whenever the provider isn't your organization's own (Google, for example).
+# (allowed_email_domains, its former name, still works.)
+allowed_emails = []
 
 [llm]
 # Let OpenAI-compatible base URLs reach private, loopback or link-local addresses (a local Ollama).
