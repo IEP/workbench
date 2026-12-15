@@ -24,7 +24,8 @@ export type Session = {
   user: { id: number; username: string; admin: boolean }
   workspaces: Workspace[]
 }
-export type Column = { name: string; type: string }
+/** description is the column's note (a caveat, a unit, how it may be summed); '' when it has none. */
+export type Column = { name: string; type: string; description: string }
 export type TableKind = 'source' | 'analysis' | 'table' | 'view'
 export type TableInfo = {
   name: string
@@ -34,6 +35,8 @@ export type TableInfo = {
   columns: Column[]
   /** Set when it's a cube's pre-aggregation: that cube's name. */
   cube: string | null
+  /** The table's note; '' when it has none. */
+  description: string
 }
 export type Materialization = 'view' | 'table'
 export type Analysis = {
@@ -70,6 +73,8 @@ export type TableDetail = {
   schedule: RefreshSchedule | null
   /** Set when it's a cube's pre-aggregation: that cube's name (it changes only through the cube's YAML). */
   cube: string | null
+  /** The table's note; '' when it has none. */
+  description: string
 }
 export type RefreshSchedule = { everyMinutes: number | null; lastAttemptAt: string | null; lastError: string | null }
 export type LineageNode = {
@@ -603,7 +608,7 @@ const toAuthStatus = (s: authPb.GetAuthStatusResponse): AuthStatus => ({
   oidc: s.oidc,
 })
 
-const toColumn = (c: commonPb.Column): Column => ({ name: c.name, type: c.type })
+const toColumn = (c: commonPb.Column): Column => ({ name: c.name, type: c.type, description: c.description })
 
 const toTableInfo = (t: commonPb.TableInfo): TableInfo => ({
   name: t.name,
@@ -612,6 +617,7 @@ const toTableInfo = (t: commonPb.TableInfo): TableInfo => ({
   rows: optNum(t.rows),
   columns: t.columns.map(toColumn),
   cube: opt(t.cube),
+  description: t.description,
 })
 
 const toSource = (s: commonPb.Source): Source => ({
@@ -652,6 +658,7 @@ const toSchedule = (s: catalogPb.RefreshSchedule): RefreshSchedule => ({
 
 const toTableDetail = (t: catalogPb.TableDetail): TableDetail => ({
   cube: opt(t.cube),
+  description: t.description,
   name: t.name,
   kind: toTableKind(t.kind),
   engine: t.engine,
@@ -1234,6 +1241,9 @@ export const api = {
       const { schedule } = await rpc.catalog.scheduleTable({ ...W(wsId), name, everyMinutes: und(everyMinutes) })
       return schedule ? toSchedule(schedule) : { everyMinutes: null, lastAttemptAt: null, lastError: null }
     }),
+  /** Sets the note on a table (column null) or one of its columns; '' clears it. */
+  setTableNote: (wsId: number, table: string, column: string | null, description: string) =>
+    call(async () => toTableDetail(must((await rpc.catalog.setTableNote({ ...W(wsId), table, column: und(column), description })).table, 'table'))),
   deleteTable: (wsId: number, name: string, cascade = false) =>
     call(async () => ({ dropped: (await rpc.catalog.deleteTable({ ...W(wsId), name, cascade })).dropped })),
   lineage: (wsId: number) => call(async () => toLineage(await rpc.catalog.getLineage(W(wsId)))),

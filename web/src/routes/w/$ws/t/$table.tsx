@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  AlertCircleIcon, ArrowRightIcon, CodeIcon, FilterIcon, GitForkIcon, PencilIcon, RefreshCwIcon, TerminalSquareIcon, Trash2Icon, XIcon, BarChartHorizontalIcon } from 'lucide-react'
+  AlertCircleIcon, ArrowRightIcon, CodeIcon, StickyNoteIcon, FilterIcon, GitForkIcon, PencilIcon, RefreshCwIcon, TerminalSquareIcon, Trash2Icon, XIcon, BarChartHorizontalIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type TableDetail } from '@/lib/api'
 import { invalidateCatalog, tableQuery } from '@/lib/queries'
@@ -24,6 +24,7 @@ import { Toggle } from '@/components/ui/toggle'
 import { ago, formatBytes, formatCount } from '@/lib/utils'
 import { openInConsole } from '@/lib/console-store'
 import { EditAnalysisDialog } from '@/components/edit-analysis-dialog'
+import { TableNotesDialog } from '@/components/table-notes-dialog'
 
 export const Route = createFileRoute('/w/$ws/t/$table')({ component: TablePage })
 
@@ -174,6 +175,7 @@ function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: Ta
   const navigate = useNavigate()
   const [deleting, setDeleting] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [noting, setNoting] = useState(false)
   const src = detail.source
   const an = detail.analysis
   // A cube's pre-aggregation changes only through the cube's YAML.
@@ -212,6 +214,7 @@ function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: Ta
         </span>
         <div className="ml-auto flex items-center gap-1">
           {an && canEdit && !cube && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><PencilIcon /> Edit</Button>}
+          {canEdit && <Button size="sm" variant="outline" onClick={() => setNoting(true)}><StickyNoteIcon /> Notes</Button>}
           <Button size="sm" variant="outline" onClick={onOpenSql}><TerminalSquareIcon /> Open in SQL</Button>
           {canRefresh && (
             <Button size="sm" variant="ghost" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
@@ -225,6 +228,9 @@ function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: Ta
           {canEdit && !cube && <Button size="icon-sm" variant="ghost" onClick={() => setDeleting(true)} aria-label="Delete table"><Trash2Icon /></Button>}
         </div>
       </div>
+      {detail.description && (
+        <p className="mt-2 max-w-3xl text-sm whitespace-pre-line text-foreground/80">{detail.description}</p>
+      )}
       <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {src && <span>From <span className="font-mono text-foreground/80">{src.origin ?? src.kind}</span>{src.refreshedAt && ` · refreshed ${ago(src.refreshedAt)}`}</span>}
         {an?.refreshedAt && <span>Refreshed {ago(an.refreshedAt)}</span>}
@@ -252,6 +258,7 @@ function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: Ta
           onOpenChange={setEditing}
         />
       )}
+      {noting && <TableNotesDialog wsId={wsId} detail={detail} open={noting} onOpenChange={setNoting} />}
       <DeleteDialog
         wsId={wsId}
         name={detail.name}

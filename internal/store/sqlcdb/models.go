@@ -76,6 +76,7 @@ type Cell struct {
 	AnalysisID null.Int
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+	Key        null.String
 }
 
 type CellRevision struct {
@@ -91,6 +92,7 @@ type CellRevision struct {
 	Via        string
 	CreatedBy  null.Int
 	CreatedAt  time.Time
+	Key        null.String
 }
 
 type Connection struct {
@@ -186,6 +188,16 @@ type ProviderKey struct {
 	KeyEnc    string
 	KeyLast4  string
 	CreatedAt time.Time
+}
+
+type TableNote struct {
+	ID          int64
+	WorkspaceID int64
+	TableName   string
+	ColumnName  string
+	Description string
+	UpdatedBy   null.Int
+	UpdatedAt   time.Time
 }
 
 type UserSession struct {

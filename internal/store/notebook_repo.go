@@ -122,7 +122,7 @@ func NewCellRepo(db *DB) *CellRepo { return &CellRepo{db: db} }
 func toCell(r sqlcdb.Cell) entities.Cell {
 	return entities.Cell{
 		ID: r.ID, NotebookID: r.NotebookID, Position: int(r.Position), Kind: entities.CellKind(r.Kind), Name: r.Name,
-		Content: r.Content, Config: decodeObject(r.Config), AnalysisID: r.AnalysisID, CreatedAt: r.CreatedAt,
+		Key: r.Key, Content: r.Content, Config: decodeObject(r.Config), AnalysisID: r.AnalysisID, CreatedAt: r.CreatedAt,
 		UpdatedAt: r.UpdatedAt,
 	}
 }
@@ -139,14 +139,14 @@ func (r *CellRepo) List(ctx context.Context, notebookID int64) ([]entities.Cell,
 
 func (r *CellRepo) Create(ctx context.Context, c entities.Cell) (int64, error) {
 	return r.db.q(ctx).CreateCell(ctx, sqlcdb.CreateCellParams{
-		NotebookID: c.NotebookID, Position: int64(c.Position), Kind: string(c.Kind), Name: c.Name, Content: c.Content,
+		NotebookID: c.NotebookID, Position: int64(c.Position), Kind: string(c.Kind), Name: c.Name, Key: c.Key, Content: c.Content,
 		Config: encodeObject(c.Config), AnalysisID: c.AnalysisID, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	})
 }
 
 func (r *CellRepo) Update(ctx context.Context, c entities.Cell) error {
 	return r.db.q(ctx).UpdateCell(ctx, sqlcdb.UpdateCellParams{
-		Position: int64(c.Position), Kind: string(c.Kind), Name: c.Name, Content: c.Content,
+		Position: int64(c.Position), Kind: string(c.Kind), Name: c.Name, Key: c.Key, Content: c.Content,
 		Config: encodeObject(c.Config), AnalysisID: c.AnalysisID, UpdatedAt: c.UpdatedAt, ID: c.ID,
 	})
 }
@@ -188,7 +188,7 @@ func NewRevisionRepo(db *DB) *RevisionRepo { return &RevisionRepo{db: db} }
 func toRevision(r sqlcdb.CellRevision) entities.CellRevision {
 	return entities.CellRevision{
 		ID: r.ID, NotebookID: r.NotebookID, CellID: r.CellID, Action: entities.RevisionAction(r.Action),
-		Kind: entities.CellKind(r.Kind), Position: int(r.Position), Name: r.Name, Content: r.Content,
+		Kind: entities.CellKind(r.Kind), Position: int(r.Position), Name: r.Name, Key: r.Key, Content: r.Content,
 		Config: decodeObject(r.Config), Via: r.Via, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt,
 	}
 }
@@ -196,7 +196,7 @@ func toRevision(r sqlcdb.CellRevision) entities.CellRevision {
 func (r *RevisionRepo) Create(ctx context.Context, v entities.CellRevision) (int64, error) {
 	return r.db.q(ctx).CreateRevision(ctx, sqlcdb.CreateRevisionParams{
 		NotebookID: v.NotebookID, CellID: v.CellID, Action: string(v.Action), Kind: string(v.Kind),
-		Position: int64(v.Position), Name: v.Name, Content: v.Content, Config: encodeObject(v.Config), Via: v.Via,
+		Position: int64(v.Position), Name: v.Name, Key: v.Key, Content: v.Content, Config: encodeObject(v.Config), Via: v.Via,
 		CreatedBy: v.CreatedBy, CreatedAt: v.CreatedAt,
 	})
 }

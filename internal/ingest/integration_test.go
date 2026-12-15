@@ -33,14 +33,15 @@ import (
 
 // env is a workspace on a temporary DuckDB engine with a fresh metadata store.
 type env struct {
-	ctx     context.Context
-	engine  *duck.Engine
-	access  entities.WorkspaceAccess
-	imports *Service
-	sources *store.DataSourceRepo
-	conns   *store.ConnectionRepo
-	staging *Staging
-	cfg     *config.Config
+	ctx      context.Context
+	engine   *duck.Engine
+	access   entities.WorkspaceAccess
+	imports  *Service
+	sources  *store.DataSourceRepo
+	analyses *store.AnalysisRepo
+	conns    *store.ConnectionRepo
+	staging  *Staging
+	cfg      *config.Config
 }
 
 func setup(t *testing.T) env {
@@ -82,10 +83,13 @@ func setup(t *testing.T) env {
 	// Tests serve sources from loopback.
 	importer := remote.NewImporter(engine, box, cfg, nil)
 	imports := NewService(engine, workspace.NewTableLocks(), db.Tx(), store.NewImportDraftRepo(db), sources,
-		analysis.NewCatalog(engine, sources, analyses, store.NewCubeRepo(db)), staging, importer,
+		analysis.NewCatalog(engine, sources, analyses, store.NewCubeRepo(db), store.NewTableNoteRepo(db)), staging, importer,
 		remote.NewConnections(importer, box, connections, sources), cfg, log)
 	access := entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleOwner}
-	return env{ctx: ctx, engine: engine, access: access, imports: imports, sources: sources, conns: connections, staging: staging, cfg: cfg}
+	return env{
+		ctx: ctx, engine: engine, access: access, imports: imports, sources: sources, analyses: analyses,
+		conns: connections, staging: staging, cfg: cfg,
+	}
 }
 
 // rows runs a query in the workspace and returns its rows as TSV (NULL as \N).
@@ -442,6 +446,148 @@ func TestPasteAndRefreshRules(t *testing.T) {
 	}
 	if _, err := e.imports.RefreshSource(e.ctx, e.access, r.Source.ID+100); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatal(err)
+	}
+}
+
+func TestReplaceKeepsTheNameAndItsViews(t *testing.T) {
+	e := setup(t)
+	first, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "cities", Data: "city,pop\nBerlin,3\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.exec(t, "CREATE VIEW big AS SELECT city FROM cities WHERE pop > 2")
+	if _, err := e.analyses.Create(e.ctx, entities.Analysis{
+		WorkspaceID: e.access.WorkspaceID(), Name: "city_copy", SQL: "SELECT * FROM cities",
+		Materialization: entities.MaterializeTable, DependsOn: []string{"cities"}, CreatedAt: entities.Now(), UpdatedAt: entities.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	p, err := e.upload(t, "cities.csv", strings.NewReader("city,pop\nParis,2\nRome,4\nOslo,5\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "cities", Replace: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Rows != 3 || r.Source.ID != first.Source.ID || r.Source.Kind != "upload" || r.Source.Origin.String != "cities.csv" {
+		t.Errorf("result %+v", r)
+	}
+	if len(r.Warnings) != 1 || !strings.Contains(r.Warnings[0], "city_copy") {
+		t.Errorf("warnings %q", r.Warnings)
+	}
+	if got := e.rows(t, "SELECT city FROM big ORDER BY city"); got != "Oslo\nRome" {
+		t.Errorf("view reads %q", got)
+	}
+	if got := e.rows(t, "SELECT count(*) FROM duckdb_tables() WHERE table_name LIKE '%__refresh'"); got != "0" {
+		t.Errorf("temporary tables left: %s", got)
+	}
+	ds, err := e.sources.ByTable(e.ctx, e.access.WorkspaceID(), "cities")
+	if err != nil || ds.RowCount.Int64 != 3 || ds.Kind != "upload" {
+		t.Errorf("source %+v %v", ds, err)
+	}
+	if left := e.staged(t); len(left) != 0 {
+		t.Errorf("staged files left: %v", left)
+	}
+}
+
+func TestReplaceRefusals(t *testing.T) {
+	e := setup(t)
+	if _, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "nope", Data: "a\n1\n", Replace: true}); apperr.KindOf(err) != apperr.KindNotFound {
+		t.Errorf("nothing to replace: %v", err)
+	}
+	e.exec(t, "CREATE TABLE handmade AS SELECT 1 AS a")
+	if _, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "handmade", Data: "a\n2\n", Replace: true}); apperr.KindOf(err) != apperr.KindConflict ||
+		!strings.Contains(err.Error(), "isn't an imported table") {
+		t.Errorf("not an import: %v", err)
+	}
+	if got := e.rows(t, "SELECT a FROM handmade"); got != "1" {
+		t.Errorf("handmade changed: %q", got)
+	}
+	if _, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "kept", Data: "a\n1\n"}); err != nil {
+		t.Fatal(err)
+	}
+	// A failed replace leaves the old rows.
+	if _, err := e.imports.Paste(e.ctx, e.access, PasteRequest{
+		Table: "kept", Data: "a\nx\n", Replace: true,
+		Columns: []tabular.Choice{{Key: "a", Type: null.StringFrom("integer")}},
+	}); err == nil {
+		t.Fatal("a bad value should fail the replace")
+	}
+	if got := e.rows(t, "SELECT a FROM kept"); got != "1" {
+		t.Errorf("kept reads %q", got)
+	}
+	// So does a file that can't be read at all.
+	p, err := e.upload(t, "kept.xlsx", strings.NewReader("PK\x03\x04 not really a workbook"))
+	if err == nil {
+		if _, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "kept", Replace: true}); err == nil {
+			t.Fatal("a broken workbook should fail the replace")
+		}
+	}
+	if got := e.rows(t, "SELECT a FROM kept"); got != "1" {
+		t.Errorf("kept reads %q", got)
+	}
+	if got := e.rows(t, "SELECT count(*) FROM duckdb_tables() WHERE table_name LIKE '%"+workspace.TempSuffix+"'"); got != "0" {
+		t.Errorf("temporary tables left: %s", got)
+	}
+	if _, err := e.analyses.Create(e.ctx, entities.Analysis{
+		WorkspaceID: e.access.WorkspaceID(), Name: "summary", SQL: "SELECT 1", Materialization: entities.MaterializeView,
+		CreatedAt: entities.Now(), UpdatedAt: entities.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "summary", Data: "a\n2\n", Replace: true}); apperr.KindOf(err) != apperr.KindConflict {
+		t.Errorf("an analysis: %v", err)
+	}
+	// Names match the import case-insensitively, as DuckDB does.
+	r, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "KEPT", Data: "a\n7\n8\n", Replace: true})
+	if err != nil || r.Source.TableName != "kept" || r.Rows != 2 {
+		t.Errorf("case-insensitive replace: %+v %v", r, err)
+	}
+}
+
+func TestReplaceAURLImportWithAFile(t *testing.T) {
+	e := setup(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "id\n1\n") }))
+	t.Cleanup(srv.Close)
+	r, err := e.imports.ImportRemote(e.ctx, e.access, remote.Spec{Kind: "url", URL: null.StringFrom(srv.URL + "/items.csv")}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ds := r.Source
+	ds.Schedule.EveryMinutes = null.IntFrom(60)
+	if err := e.sources.Update(e.ctx, ds); err != nil {
+		t.Fatal(err)
+	}
+	// The same source again keeps the schedule.
+	same, err := e.imports.CreateRemote(e.ctx, e.access, remote.Spec{Kind: "url", URL: null.StringFrom(srv.URL + "/items.csv")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r, err := e.imports.Commit(e.ctx, e.access, same.DraftID, CommitRequest{Table: "items", Replace: true}); err != nil || len(r.Warnings) != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if got, _ := e.sources.Get(e.ctx, e.access.WorkspaceID(), r.Source.ID); got.Schedule.EveryMinutes.Int64 != 60 {
+		t.Errorf("schedule lost: %+v", got.Schedule)
+	}
+	p, err := e.upload(t, "items.csv", strings.NewReader("id\n1\n2\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "items", Replace: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Warnings) != 1 || rep.Warnings[0] != unscheduledWarning {
+		t.Errorf("warnings %q", rep.Warnings)
+	}
+	got, err := e.sources.Get(e.ctx, e.access.WorkspaceID(), r.Source.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Kind != "upload" || got.Definition.Valid || got.Schedule.EveryMinutes.Valid || got.RowCount.Int64 != 2 {
+		t.Errorf("source %+v", got)
 	}
 }
 

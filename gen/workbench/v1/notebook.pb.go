@@ -1364,9 +1364,12 @@ type AddCellRequest struct {
 	NotebookId  int64                  `protobuf:"varint,2,opt,name=notebook_id,json=notebookId,proto3" json:"notebook_id,omitempty"`
 	Kind        CellKind               `protobuf:"varint,3,opt,name=kind,proto3,enum=workbench.v1.CellKind" json:"kind,omitempty"`
 	// 0-based; unset appends.
-	Position      *int32           `protobuf:"varint,4,opt,name=position,proto3,oneof" json:"position,omitempty"`
-	Content       *string          `protobuf:"bytes,5,opt,name=content,proto3,oneof" json:"content,omitempty"`
-	Config        *structpb.Struct `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
+	Position *int32           `protobuf:"varint,4,opt,name=position,proto3,oneof" json:"position,omitempty"`
+	Content  *string          `protobuf:"bytes,5,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	Config   *structpb.Struct `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
+	Name     *string          `protobuf:"bytes,7,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Unique in the notebook: 1–100 letters, digits, _, . or -.
+	Key           *string `protobuf:"bytes,8,opt,name=key,proto3,oneof" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1443,6 +1446,20 @@ func (x *AddCellRequest) GetConfig() *structpb.Struct {
 	return nil
 }
 
+func (x *AddCellRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *AddCellRequest) GetKey() string {
+	if x != nil && x.Key != nil {
+		return *x.Key
+	}
+	return ""
+}
+
 type AddCellResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cell          *Cell                  `protobuf:"bytes,1,opt,name=cell,proto3" json:"cell,omitempty"`
@@ -1488,13 +1505,15 @@ func (x *AddCellResponse) GetCell() *Cell {
 }
 
 type UpdateCellRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	NotebookId    int64                  `protobuf:"varint,2,opt,name=notebook_id,json=notebookId,proto3" json:"notebook_id,omitempty"`
-	CellId        int64                  `protobuf:"varint,3,opt,name=cell_id,json=cellId,proto3" json:"cell_id,omitempty"`
-	Content       *string                `protobuf:"bytes,4,opt,name=content,proto3,oneof" json:"content,omitempty"`
-	Config        *structpb.Struct       `protobuf:"bytes,5,opt,name=config,proto3" json:"config,omitempty"`
-	Name          *string                `protobuf:"bytes,6,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	NotebookId  int64                  `protobuf:"varint,2,opt,name=notebook_id,json=notebookId,proto3" json:"notebook_id,omitempty"`
+	CellId      int64                  `protobuf:"varint,3,opt,name=cell_id,json=cellId,proto3" json:"cell_id,omitempty"`
+	Content     *string                `protobuf:"bytes,4,opt,name=content,proto3,oneof" json:"content,omitempty"`
+	Config      *structpb.Struct       `protobuf:"bytes,5,opt,name=config,proto3" json:"config,omitempty"`
+	Name        *string                `protobuf:"bytes,6,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Set to change; empty clears it.
+	Key           *string `protobuf:"bytes,7,opt,name=key,proto3,oneof" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1567,6 +1586,13 @@ func (x *UpdateCellRequest) GetConfig() *structpb.Struct {
 func (x *UpdateCellRequest) GetName() string {
 	if x != nil && x.Name != nil {
 		return *x.Name
+	}
+	return ""
+}
+
+func (x *UpdateCellRequest) GetKey() string {
+	if x != nil && x.Key != nil {
+		return *x.Key
 	}
 	return ""
 }
@@ -1945,7 +1971,11 @@ type CreateChartRequest struct {
 	XLabel *string `protobuf:"bytes,8,opt,name=x_label,json=xLabel,proto3,oneof" json:"x_label,omitempty"`
 	YLabel *string `protobuf:"bytes,9,opt,name=y_label,json=yLabel,proto3,oneof" json:"y_label,omitempty"`
 	// Names shown for value columns (legend, tooltip, KPI caption), by column; each must be a plotted y.
-	Labels        map[string]string `protobuf:"bytes,10,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Labels map[string]string `protobuf:"bytes,10,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The chart's title (the cell's name).
+	Name *string `protobuf:"bytes,11,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// Unique in the notebook: 1–100 letters, digits, _, . or -.
+	Key           *string `protobuf:"bytes,12,opt,name=key,proto3,oneof" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2048,6 +2078,20 @@ func (x *CreateChartRequest) GetLabels() map[string]string {
 		return x.Labels
 	}
 	return nil
+}
+
+func (x *CreateChartRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *CreateChartRequest) GetKey() string {
+	if x != nil && x.Key != nil {
+		return *x.Key
+	}
+	return ""
 }
 
 type CreateChartResponse struct {
@@ -2704,7 +2748,7 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\x13DeleteFolderRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x1b\n" +
 	"\tfolder_id\x18\x02 \x01(\x03R\bfolderId\"\x16\n" +
-	"\x14DeleteFolderResponse\"\x8a\x02\n" +
+	"\x14DeleteFolderResponse\"\xcb\x02\n" +
 	"\x0eAddCellRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x1f\n" +
 	"\vnotebook_id\x18\x02 \x01(\x03R\n" +
@@ -2712,12 +2756,16 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\x04kind\x18\x03 \x01(\x0e2\x16.workbench.v1.CellKindR\x04kind\x12\x1f\n" +
 	"\bposition\x18\x04 \x01(\x05H\x00R\bposition\x88\x01\x01\x12\x1d\n" +
 	"\acontent\x18\x05 \x01(\tH\x01R\acontent\x88\x01\x01\x12/\n" +
-	"\x06config\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x06configB\v\n" +
+	"\x06config\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x06config\x12\x17\n" +
+	"\x04name\x18\a \x01(\tH\x02R\x04name\x88\x01\x01\x12\x15\n" +
+	"\x03key\x18\b \x01(\tH\x03R\x03key\x88\x01\x01B\v\n" +
 	"\t_positionB\n" +
 	"\n" +
-	"\b_content\"9\n" +
+	"\b_contentB\a\n" +
+	"\x05_nameB\x06\n" +
+	"\x04_key\"9\n" +
 	"\x0fAddCellResponse\x12&\n" +
-	"\x04cell\x18\x01 \x01(\v2\x12.workbench.v1.CellR\x04cell\"\xee\x01\n" +
+	"\x04cell\x18\x01 \x01(\v2\x12.workbench.v1.CellR\x04cell\"\x8d\x02\n" +
 	"\x11UpdateCellRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x1f\n" +
 	"\vnotebook_id\x18\x02 \x01(\x03R\n" +
@@ -2725,10 +2773,12 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\acell_id\x18\x03 \x01(\x03R\x06cellId\x12\x1d\n" +
 	"\acontent\x18\x04 \x01(\tH\x00R\acontent\x88\x01\x01\x12/\n" +
 	"\x06config\x18\x05 \x01(\v2\x17.google.protobuf.StructR\x06config\x12\x17\n" +
-	"\x04name\x18\x06 \x01(\tH\x01R\x04name\x88\x01\x01B\n" +
+	"\x04name\x18\x06 \x01(\tH\x01R\x04name\x88\x01\x01\x12\x15\n" +
+	"\x03key\x18\a \x01(\tH\x02R\x03key\x88\x01\x01B\n" +
 	"\n" +
 	"\b_contentB\a\n" +
-	"\x05_name\"<\n" +
+	"\x05_nameB\x06\n" +
+	"\x04_key\"<\n" +
 	"\x12UpdateCellResponse\x12&\n" +
 	"\x04cell\x18\x01 \x01(\v2\x12.workbench.v1.CellR\x04cell\"p\n" +
 	"\x11DeleteCellRequest\x12!\n" +
@@ -2752,7 +2802,7 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\acell_id\x18\x03 \x01(\x03R\x06cellId\x12\x1a\n" +
 	"\bposition\x18\x04 \x01(\x05R\bposition\"<\n" +
 	"\x10MoveCellResponse\x12(\n" +
-	"\x05cells\x18\x01 \x03(\v2\x12.workbench.v1.CellR\x05cells\"\xca\x03\n" +
+	"\x05cells\x18\x01 \x03(\v2\x12.workbench.v1.CellR\x05cells\"\x8b\x04\n" +
 	"\x12CreateChartRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x1f\n" +
 	"\vnotebook_id\x18\x02 \x01(\x03R\n" +
@@ -2765,7 +2815,9 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\ax_label\x18\b \x01(\tH\x03R\x06xLabel\x88\x01\x01\x12\x1c\n" +
 	"\ay_label\x18\t \x01(\tH\x04R\x06yLabel\x88\x01\x01\x12D\n" +
 	"\x06labels\x18\n" +
-	" \x03(\v2,.workbench.v1.CreateChartRequest.LabelsEntryR\x06labels\x1a9\n" +
+	" \x03(\v2,.workbench.v1.CreateChartRequest.LabelsEntryR\x06labels\x12\x17\n" +
+	"\x04name\x18\v \x01(\tH\x05R\x04name\x88\x01\x01\x12\x15\n" +
+	"\x03key\x18\f \x01(\tH\x06R\x03key\x88\x01\x01\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\a\n" +
@@ -2775,7 +2827,9 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\n" +
 	"\b_x_labelB\n" +
 	"\n" +
-	"\b_y_label\"=\n" +
+	"\b_y_labelB\a\n" +
+	"\x05_nameB\x06\n" +
+	"\x04_key\"=\n" +
 	"\x13CreateChartResponse\x12&\n" +
 	"\x04cell\x18\x01 \x01(\v2\x12.workbench.v1.CellR\x04cell\"\xcd\x03\n" +
 	"\x12UpdateChartRequest\x12!\n" +

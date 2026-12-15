@@ -26,11 +26,13 @@ export WORKBENCH_WORKSPACE=sales                      # -w/--workspace, an id or
 1. Find the data. Read the schema before you write SQL.
    ```sh
    workbench tables list
-   workbench tables describe orders     # columns, kind, rows, dependencies, schedule
+   workbench tables describe orders     # columns, notes, kind, rows, dependencies, schedule
    workbench tables profile orders      # nulls, distinct values, min/max, quartiles, top values
    workbench lineage                    # what feeds what
    workbench cubes list                 # agreed metrics, if the workspace defines any
    ```
+   Notes on a table or column (`note:` lines and the NOTE column of `describe`) are caveats from the people who know the data: units, series breaks, what must not be summed. Follow them, and mention one when it affects the answer.
+
    If a cube defines the metric you're asked about, query it with `workbench cubes query` (see Cubes) instead of writing the SQL yourself: its measures are the workspace's agreed definitions.
 2. Estimate a query before running it on a big table, then run it with a limit.
    ```sh
@@ -107,6 +109,19 @@ Charts show column names unless you label them. `--x-label` and `--y-label` set 
 ```sh
 workbench charts update 12 43 --x-label Month --y-label USD --label 'revenue=Net revenue'
 ```
+
+## Notebooks as files
+
+A notebook can live in git as a folder of cell files. `notebooks push` makes the notebook match the folder; `notebooks pull` writes the folder from the notebook. Prefer this to adding cells one by one when a notebook has more than a few cells or is kept in a repository.
+
+```sh
+workbench notebooks pull 12 ./notebooks/churn          # writes the files; gives cells without a key one
+workbench notebooks push ./notebooks/churn --dry-run   # what would change
+workbench notebooks push ./notebooks/churn --create    # the notebook named by notebook.yaml's title
+workbench notebooks push ./notebooks/churn --notebook 12 --prune   # also delete keyed cells with no file
+```
+
+Files are cells in file-name order: `NN_key.sql` (a first line `-- name: Title` names the cell), `NN_key.md` (`<!-- name: Title -->`), `NN_key.chart.yaml` (`title`, `source` as a cell key, `type`, `x`, `y`, `x_label`, `y_label`, `labels`) and `NN_key.cube.json`. `notebook.yaml` holds `title:` and `params:`. A cell's key is the file name without its extension and leading number, so renumbering files reorders cells. Push updates only what changed, so pushing the same folder twice changes nothing. Cells without a key, such as ones the person added in the UI, are never touched. A `README.md` in the folder is not a cell. Pull refuses to overwrite a folder holding cell files the notebook has no cell for; ask the person before adding `--force`, which deletes them.
 
 ## History and undo
 
@@ -197,11 +212,15 @@ workbench connections list
 workbench sources list
 workbench tables refresh events                           # re-read a snapshot now
 workbench tables schedule events --every 60               # minutes; --clear removes it
+workbench imports file ./orders.csv --table orders --replace   # new rows for an existing import
+workbench tables drop orders_old --yes                    # only when the person asked for it
+workbench tables note orders "Amounts are in EUR, net of refunds."
+workbench tables note orders --column region "Renamed EMEA → Europe in 2025."   # --clear removes it
 ```
 
 Column types of CSV, TSV, JSON-lines and Excel imports are detected from the first rows. `--types` (or `--types-file`) declares some or all of them by column name: `'id int, name string, notes'`, a `CREATE TABLE`, `{"id": "integer"}`, a BigQuery/Frictionless field list or a JSON Schema. Type names from SQL, BigQuery, Spark and pandas work; a column without a type, typed `auto`, or left out is detected. A value that doesn't fit a declared type fails the import, with the column and value in the message. `--type-detection full` scans the whole file instead of a sample, `none` makes undeclared columns text. `--exclude a,b` leaves columns out; they're read as text, so their values never fail the import. Check with `--dry-run` first.
 
-If you leave out `--table`, the table gets the preview's suggested name. Remote imports are snapshots: the data is copied once. Refresh it, or schedule a refresh, to pick up changes.
+If you leave out `--table`, the table gets the preview's suggested name. `--replace` (on `file`, `remote` and `paste`) swaps in new rows for an existing import in one step: the table keeps its name, so views that read it keep working. Table analyses built on it keep their old rows until they are refreshed; the import warns which ones. Remote imports are snapshots: the data is copied once. Refresh it, or schedule a refresh, to pick up changes.
 
 ## Export
 
@@ -226,10 +245,14 @@ Errors go to stderr with a non-zero exit code:
 
 Ctrl-C stops a running query on the server.
 
+## Dropping tables
+
+`workbench tables drop NAME --yes` deletes a table, or a saved analysis of that name, for good. Data loss is the person's decision: run it only when they have asked for that table or analysis to be dropped. While saved analyses read it, the drop is refused and names them; tell the person those names and ask before adding `--cascade`, which drops them too. Tables that cubes read can't be dropped here.
+
 ## Not available here
 
 The CLI leaves these out on purpose. If one is needed, ask the person to do it in the web UI:
 
 - **Creating connections.** Their passwords and secret keys would pass through your context. You can list connections and use them by name.
-- **Dropping tables, analyses or cubes.** Data loss should be a person's decision.
+- **Dropping cubes.**
 - **Accounts, tokens, members and administration.**

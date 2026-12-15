@@ -101,7 +101,7 @@ func TestToolsReadOnly(t *testing.T) {
 	}
 	queries := query.NewService(engine, cfg)
 	sources := store.NewDataSourceRepo(db)
-	tools := NewTools(queries, analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db), store.NewCubeRepo(db)), nil)
+	tools := NewTools(queries, analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db), store.NewCubeRepo(db), store.NewTableNoteRepo(db)), nil)
 	owner := entities.WorkspaceAccess{Workspace: entities.Workspace{ID: id}, Role: entities.RoleOwner}
 	if _, err := queries.RunSmall(ctx, owner, "CREATE TABLE ai_orders AS SELECT * FROM (VALUES ('North', 10), ('South', 5)) v(region, amount)", nil); err != nil {
 		t.Fatal(err)
@@ -149,6 +149,19 @@ func TestToolsReadOnly(t *testing.T) {
 	if out, _ := run("describe_table", map[string]any{"table": "ai_orders"}); !strings.Contains(out.Content, "  amount INTEGER") ||
 		!strings.Contains(out.Content, "Imported from: pasted") {
 		t.Errorf("describe_table: %q", out.Content)
+	}
+	if _, err := tools.catalog.SetNote(ctx, owner, "ai_orders", "", "Pasted from\nthe Q1 sheet."); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tools.catalog.SetNote(ctx, owner, "ai_orders", "amount", "In EUR."); err != nil {
+		t.Fatal(err)
+	}
+	if out, _ := run("list_tables", map[string]any{}); !strings.Contains(out.Content, "\n  note: Pasted from the Q1 sheet.\n  1 column notes") {
+		t.Errorf("list_tables with notes: %q", out.Content)
+	}
+	if out, _ := run("describe_table", map[string]any{"table": "ai_orders"}); !strings.Contains(out.Content, "Note: Pasted from the Q1 sheet.\n") ||
+		!strings.Contains(out.Content, "  amount INTEGER  -- note: In EUR.\n") {
+		t.Errorf("describe_table with notes: %q", out.Content)
 	}
 	if out, _ := run("sample_rows", map[string]any{"table": "nope"}); out.Content != "No table named 'nope'. Call list_tables." {
 		t.Errorf("unknown table: %q", out.Content)

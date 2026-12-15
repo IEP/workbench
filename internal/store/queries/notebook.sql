@@ -52,12 +52,12 @@ SELECT * FROM cell WHERE notebook_id = ? AND id = ?;
 SELECT * FROM cell WHERE notebook_id = ? ORDER BY position, id;
 
 -- name: CreateCell :one
-INSERT INTO cell (notebook_id, position, kind, name, content, config, analysis_id, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO cell (notebook_id, position, kind, name, key, content, config, analysis_id, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: UpdateCell :exec
-UPDATE cell SET position = ?, kind = ?, name = ?, content = ?, config = ?, analysis_id = ?, updated_at = ?
+UPDATE cell SET position = ?, kind = ?, name = ?, key = ?, content = ?, config = ?, analysis_id = ?, updated_at = ?
 WHERE id = ?;
 
 -- name: SetCellPosition :exec
@@ -80,8 +80,8 @@ SELECT * FROM cell c WHERE c.id = sqlc.arg(id)
 UPDATE cell SET analysis_id = ? WHERE id = ?;
 
 -- name: CreateRevision :one
-INSERT INTO cell_revision (notebook_id, cell_id, action, kind, position, name, content, config, via, created_by, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO cell_revision (notebook_id, cell_id, action, kind, position, name, key, content, config, via, created_by, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: GetRevision :one

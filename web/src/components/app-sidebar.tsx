@@ -242,7 +242,7 @@ function TableItem({ wsId, table }: { wsId: number; table: TableInfo }) {
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <SidebarMenuItem>
-        <SidebarMenuButton asChild isActive={params.table === table.name} title={table.cube ? `${table.name} (pre-aggregation of cube ${table.cube})` : `${table.name} (${table.kind})`}>
+        <SidebarMenuButton asChild isActive={params.table === table.name} title={tableTitle(table)}>
           <Link to="/w/$ws/t/$table" params={{ ws: String(wsId), table: table.name }}>
             {table.cube
               ? <BoxIcon className="text-sidebar-foreground/70" aria-label="cube pre-aggregation" />
@@ -259,8 +259,8 @@ function TableItem({ wsId, table }: { wsId: number; table: TableInfo }) {
         <CollapsibleContent>
           <SidebarMenuSub className="mr-0">
             {table.columns.map((c) => (
-              <li key={c.name} className="flex justify-between gap-2 px-2 py-0.5 font-mono text-[11.5px]">
-                <span className="truncate">{c.name}</span>
+              <li key={c.name} className="flex justify-between gap-2 px-2 py-0.5 font-mono text-[11.5px]" title={c.description || undefined}>
+                <span className={cn('truncate', c.description && 'underline decoration-dotted underline-offset-2')}>{c.name}</span>
                 <span className="truncate text-sidebar-foreground/60">{c.type}</span>
               </li>
             ))}
@@ -269,6 +269,12 @@ function TableItem({ wsId, table }: { wsId: number; table: TableInfo }) {
       </SidebarMenuItem>
     </Collapsible>
   )
+}
+
+/** The table's tooltip: its name and kind, then its note. */
+function tableTitle(table: TableInfo) {
+  const head = table.cube ? `${table.name} (pre-aggregation of cube ${table.cube})` : `${table.name} (${table.kind})`
+  return table.description ? `${head}\n\n${table.description}` : head
 }
 
 function WorkspaceSwitcher({ current, workspaces }: { current: Workspace; workspaces: Workspace[] }) {

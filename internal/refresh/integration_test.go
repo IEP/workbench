@@ -86,7 +86,7 @@ func setup(t *testing.T) env {
 	}
 
 	sources, analyses := store.NewDataSourceRepo(db), store.NewAnalysisRepo(db)
-	catalog := analysis.NewCatalog(engine, sources, analyses, store.NewCubeRepo(db))
+	catalog := analysis.NewCatalog(engine, sources, analyses, store.NewCubeRepo(db), store.NewTableNoteRepo(db))
 	locks := workspace.NewTableLocks()
 	svc := analysis.NewService(engine, cfg, analysis.NewDependencies(engine), catalog, db.Tx(), analyses, sources,
 		store.NewCellRepo(db), locks)

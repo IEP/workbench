@@ -152,3 +152,14 @@ type AIThread struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+// TableNote is a note on a workspace table or one of its columns: a caveat, a unit, how it may be
+// summed. Column "" is the table's own note.
+type TableNote struct {
+	WorkspaceID int64
+	Table       string
+	Column      string
+	Description string
+	UpdatedBy   null.Int
+	UpdatedAt   time.Time
+}

@@ -171,12 +171,12 @@ func (h *WorkspaceHandler) ListTables(ctx context.Context, req *connect.Request[
 	}
 	res := &v1.ListTablesResponse{}
 	for _, tb := range tables {
-		t := &v1.TableInfo{Name: tb.Name, Engine: tb.Engine, Kind: tableKindToProto(tb.Kind), Rows: tb.Rows.Ptr()}
+		t := &v1.TableInfo{
+			Name: tb.Name, Engine: tb.Engine, Kind: tableKindToProto(tb.Kind), Rows: tb.Rows.Ptr(),
+			Columns: columnsToProto(tb.Columns), Description: tb.Description,
+		}
 		if tb.Cube != "" {
 			t.Cube = &tb.Cube
-		}
-		for _, c := range tb.Columns {
-			t.Columns = append(t.Columns, &v1.Column{Name: c.Name, Type: c.Type})
 		}
 		res.Tables = append(res.Tables, t)
 	}

@@ -51,6 +51,14 @@ func (c *Catalog) List(ctx context.Context, access entities.WorkspaceAccess) ([]
 	if err != nil {
 		return nil, err
 	}
+	allNotes, err := c.notes.List(ctx, access.WorkspaceID())
+	if err != nil {
+		return nil, err
+	}
+	notes := map[string][]entities.TableNote{}
+	for _, n := range allNotes {
+		notes[strings.ToLower(n.Table)] = append(notes[strings.ToLower(n.Table)], n)
+	}
 	out := make([]Table, 0, len(objs))
 	for _, o := range objs {
 		// A macro may share a table's or view's name (objects come sorted by name): the table or view
@@ -69,10 +77,12 @@ func (c *Catalog) List(ctx context.Context, access entities.WorkspaceAccess) ([]
 		if c == nil {
 			c = []Column{}
 		}
-		out = append(out, Table{
+		t := Table{
 			Name: o.Name, Kind: k, Engine: o.Engine, Rows: o.Rows, Columns: c, Cube: owners[strings.ToLower(o.Name)],
 			DependsOn: []string{}, UsedBy: []string{},
-		})
+		}
+		annotate(&t, notes[strings.ToLower(o.Name)])
+		out = append(out, t)
 	}
 	return out, nil
 }

@@ -23,6 +23,18 @@ type DataSourceRepo interface {
 	Scheduled(ctx context.Context) ([]entities.DataSource, error)
 }
 
+// TableNoteRepo stores notes on workspace tables and columns, by table name (case-insensitive).
+type TableNoteRepo interface {
+	List(ctx context.Context, workspaceID int64) ([]entities.TableNote, error)
+	Of(ctx context.Context, workspaceID int64, table string) ([]entities.TableNote, error)
+	// Put adds or replaces the note on n.Table and n.Column.
+	Put(ctx context.Context, n entities.TableNote) error
+	Delete(ctx context.Context, workspaceID int64, table, column string) error
+	// DeleteTable deletes every note on table and its columns.
+	DeleteTable(ctx context.Context, workspaceID int64, table string) error
+	Rename(ctx context.Context, workspaceID int64, from, to string) error
+}
+
 // ImportDraftRepo stores imports in progress, between preview and commit.
 type ImportDraftRepo interface {
 	Get(ctx context.Context, workspaceID int64, id string) (entities.ImportDraft, error)

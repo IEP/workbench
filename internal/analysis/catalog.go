@@ -45,6 +45,8 @@ const (
 type Column struct {
 	Name string
 	Type string
+	// The column's note; "" when it has none.
+	Description string
 }
 
 // Table is a workspace table with what the workbench knows about it.
@@ -52,6 +54,8 @@ type Table struct {
 	Name   string
 	Kind   Kind
 	Engine string
+	// The table's note; "" when it has none.
+	Description string
 	// Estimated, for tables; unknown for views and macros.
 	Rows null.Int
 	// Unknown: DuckDB doesn't report a table's size.
@@ -86,12 +90,15 @@ type Catalog struct {
 	sources  domain.DataSourceRepo
 	analyses domain.AnalysisRepo
 	cubes    domain.CubeRepo
+	notes    domain.TableNoteRepo
 }
 
 // NewCatalog reads and drops the objects of workspace databases. Cubes count as users of the tables
-// they read.
-func NewCatalog(engine *duck.Engine, sources domain.DataSourceRepo, analyses domain.AnalysisRepo, cubes domain.CubeRepo) *Catalog {
-	return &Catalog{engine: engine, sources: sources, analyses: analyses, cubes: cubes}
+// they read. Notes on tables and columns go with the tables they describe.
+func NewCatalog(engine *duck.Engine, sources domain.DataSourceRepo, analyses domain.AnalysisRepo, cubes domain.CubeRepo,
+	notes domain.TableNoteRepo,
+) *Catalog {
+	return &Catalog{engine: engine, sources: sources, analyses: analyses, cubes: cubes, notes: notes}
 }
 
 // RequireNewName validates a new table or analysis name and checks nothing in the workspace uses it:
@@ -125,6 +132,11 @@ func (c *Catalog) RequireNewName(ctx context.Context, access entities.WorkspaceA
 	}
 	if engine != "" {
 		return "", taken
+	}
+	// Nothing has the name, so notes left on it (by a table dropped with raw SQL, which skips forget)
+	// are stale: they must not attach to what takes the name now.
+	if err := c.notes.DeleteTable(ctx, access.WorkspaceID(), name); err != nil {
+		return "", err
 	}
 	return name, nil
 }
@@ -262,7 +274,28 @@ func (c *Catalog) Describe(ctx context.Context, access entities.WorkspaceAccess,
 			return Table{}, fmt.Errorf("describe %s: %w", obj.Name, duckError(err))
 		}
 	}
+	notes, err := c.notes.Of(ctx, access.WorkspaceID(), obj.Name)
+	if err != nil {
+		return Table{}, err
+	}
+	annotate(&t, notes)
 	return t, nil
+}
+
+// annotate puts a table's notes on it and its columns. A note on a column the table no longer has is
+// kept but not shown: a replaced import may bring the column back.
+func annotate(t *Table, notes []entities.TableNote) {
+	for _, n := range notes {
+		if n.Column == "" {
+			t.Description = n.Description
+			continue
+		}
+		for i := range t.Columns {
+			if strings.EqualFold(t.Columns[i].Name, n.Column) {
+				t.Columns[i].Description = n.Description
+			}
+		}
+	}
 }
 
 // macroCall reads a table macro with NULL arguments.
@@ -447,6 +480,10 @@ func dropSQL(engine, name string) string {
 
 // forget deletes the metadata of a dropped table.
 func (c *Catalog) forget(ctx context.Context, access entities.WorkspaceAccess, name string) error {
+	// A later table of the same name must not inherit the notes.
+	if err := c.notes.DeleteTable(ctx, access.WorkspaceID(), name); err != nil {
+		return err
+	}
 	if a, err := c.analyses.ByName(ctx, access.WorkspaceID(), name); err == nil {
 		if err := c.analyses.Delete(ctx, a.ID); err != nil {
 			return err
@@ -460,6 +497,24 @@ func (c *Catalog) forget(ctx context.Context, access entities.WorkspaceAccess, n
 		return err
 	}
 	return nil
+}
+
+// Copies are the table analyses built on name, directly or not, deepest first: snapshots that keep
+// their old rows when name's rows change, until they are refreshed. Views read name afresh and aren't
+// included. Cube pre-aggregations are table analyses, so they are.
+func (c *Catalog) Copies(ctx context.Context, access entities.WorkspaceAccess, name string) ([]string, error) {
+	all, err := c.analyses.List(ctx, access.WorkspaceID())
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, n := range downstream(name, all) {
+		if i := slices.IndexFunc(all, func(a entities.Analysis) bool { return strings.EqualFold(a.Name, n) }); i >= 0 &&
+			all[i].Materialization == entities.MaterializeTable {
+			out = append(out, all[i].Name)
+		}
+	}
+	return out, nil
 }
 
 // downstream is every analysis built on name, directly or not, deepest first (dependents of

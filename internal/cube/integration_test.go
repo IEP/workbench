@@ -62,7 +62,7 @@ func setup(t *testing.T) env {
 		t.Fatal(err)
 	}
 	sources, analyses, cubes := store.NewDataSourceRepo(db), store.NewAnalysisRepo(db), store.NewCubeRepo(db)
-	catalog := analysis.NewCatalog(engine, sources, analyses, cubes)
+	catalog := analysis.NewCatalog(engine, sources, analyses, cubes, store.NewTableNoteRepo(db))
 	deps := analysis.NewDependencies(engine)
 	an := analysis.NewService(engine, cfg, deps, catalog, db.Tx(), analyses, sources, store.NewCellRepo(db), workspace.NewTableLocks())
 	r := refresh.NewRefresher(an, analyses, sources, users, wss, noImports{}, db.Tx(), log)

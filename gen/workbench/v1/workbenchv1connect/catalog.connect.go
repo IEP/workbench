@@ -53,6 +53,9 @@ const (
 	// CatalogServiceDeleteTableProcedure is the fully-qualified name of the CatalogService's
 	// DeleteTable RPC.
 	CatalogServiceDeleteTableProcedure = "/workbench.v1.CatalogService/DeleteTable"
+	// CatalogServiceSetTableNoteProcedure is the fully-qualified name of the CatalogService's
+	// SetTableNote RPC.
+	CatalogServiceSetTableNoteProcedure = "/workbench.v1.CatalogService/SetTableNote"
 	// CatalogServiceGetLineageProcedure is the fully-qualified name of the CatalogService's GetLineage
 	// RPC.
 	CatalogServiceGetLineageProcedure = "/workbench.v1.CatalogService/GetLineage"
@@ -76,6 +79,9 @@ type CatalogServiceClient interface {
 	// Drops a table (editors). Refused while analyses use it, naming them, unless cascade drops them
 	// too (deepest first).
 	DeleteTable(context.Context, *connect.Request[v1.DeleteTableRequest]) (*connect.Response[v1.DeleteTableResponse], error)
+	// Sets the note on a table or one of its columns, or clears it with an empty description (editors).
+	// Notes carry caveats, units and summing rules wherever the table is shown, the assistant included.
+	SetTableNote(context.Context, *connect.Request[v1.SetTableNoteRequest]) (*connect.Response[v1.SetTableNoteResponse], error)
 	// Imports, their remote origins, analyses and other tables, with their dependencies.
 	GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error)
 }
@@ -136,6 +142,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("DeleteTable")),
 			connect.WithClientOptions(opts...),
 		),
+		setTableNote: connect.NewClient[v1.SetTableNoteRequest, v1.SetTableNoteResponse](
+			httpClient,
+			baseURL+CatalogServiceSetTableNoteProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("SetTableNote")),
+			connect.WithClientOptions(opts...),
+		),
 		getLineage: connect.NewClient[v1.GetLineageRequest, v1.GetLineageResponse](
 			httpClient,
 			baseURL+CatalogServiceGetLineageProcedure,
@@ -155,6 +167,7 @@ type catalogServiceClient struct {
 	refreshTable  *connect.Client[v1.RefreshTableRequest, v1.RefreshTableResponse]
 	scheduleTable *connect.Client[v1.ScheduleTableRequest, v1.ScheduleTableResponse]
 	deleteTable   *connect.Client[v1.DeleteTableRequest, v1.DeleteTableResponse]
+	setTableNote  *connect.Client[v1.SetTableNoteRequest, v1.SetTableNoteResponse]
 	getLineage    *connect.Client[v1.GetLineageRequest, v1.GetLineageResponse]
 }
 
@@ -193,6 +206,11 @@ func (c *catalogServiceClient) DeleteTable(ctx context.Context, req *connect.Req
 	return c.deleteTable.CallUnary(ctx, req)
 }
 
+// SetTableNote calls workbench.v1.CatalogService.SetTableNote.
+func (c *catalogServiceClient) SetTableNote(ctx context.Context, req *connect.Request[v1.SetTableNoteRequest]) (*connect.Response[v1.SetTableNoteResponse], error) {
+	return c.setTableNote.CallUnary(ctx, req)
+}
+
 // GetLineage calls workbench.v1.CatalogService.GetLineage.
 func (c *catalogServiceClient) GetLineage(ctx context.Context, req *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error) {
 	return c.getLineage.CallUnary(ctx, req)
@@ -216,6 +234,9 @@ type CatalogServiceHandler interface {
 	// Drops a table (editors). Refused while analyses use it, naming them, unless cascade drops them
 	// too (deepest first).
 	DeleteTable(context.Context, *connect.Request[v1.DeleteTableRequest]) (*connect.Response[v1.DeleteTableResponse], error)
+	// Sets the note on a table or one of its columns, or clears it with an empty description (editors).
+	// Notes carry caveats, units and summing rules wherever the table is shown, the assistant included.
+	SetTableNote(context.Context, *connect.Request[v1.SetTableNoteRequest]) (*connect.Response[v1.SetTableNoteResponse], error)
 	// Imports, their remote origins, analyses and other tables, with their dependencies.
 	GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error)
 }
@@ -272,6 +293,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("DeleteTable")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceSetTableNoteHandler := connect.NewUnaryHandler(
+		CatalogServiceSetTableNoteProcedure,
+		svc.SetTableNote,
+		connect.WithSchema(catalogServiceMethods.ByName("SetTableNote")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceGetLineageHandler := connect.NewUnaryHandler(
 		CatalogServiceGetLineageProcedure,
 		svc.GetLineage,
@@ -295,6 +322,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceScheduleTableHandler.ServeHTTP(w, r)
 		case CatalogServiceDeleteTableProcedure:
 			catalogServiceDeleteTableHandler.ServeHTTP(w, r)
+		case CatalogServiceSetTableNoteProcedure:
+			catalogServiceSetTableNoteHandler.ServeHTTP(w, r)
 		case CatalogServiceGetLineageProcedure:
 			catalogServiceGetLineageHandler.ServeHTTP(w, r)
 		default:
@@ -332,6 +361,10 @@ func (UnimplementedCatalogServiceHandler) ScheduleTable(context.Context, *connec
 
 func (UnimplementedCatalogServiceHandler) DeleteTable(context.Context, *connect.Request[v1.DeleteTableRequest]) (*connect.Response[v1.DeleteTableResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.DeleteTable is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) SetTableNote(context.Context, *connect.Request[v1.SetTableNoteRequest]) (*connect.Response[v1.SetTableNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.SetTableNote is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error) {

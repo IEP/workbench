@@ -361,7 +361,9 @@ type TableDetail struct {
 	// Set for refreshable tables (snapshot imports, table analyses).
 	Schedule *RefreshSchedule `protobuf:"bytes,11,opt,name=schedule,proto3" json:"schedule,omitempty"`
 	// Set when it's a cube's pre-aggregation: that cube's name (it changes only through the cube's YAML).
-	Cube          *string `protobuf:"bytes,12,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
+	Cube *string `protobuf:"bytes,12,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
+	// The table's note; empty when it has none.
+	Description   string `protobuf:"bytes,13,opt,name=description,proto3" json:"description,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -476,6 +478,13 @@ func (x *TableDetail) GetSchedule() *RefreshSchedule {
 func (x *TableDetail) GetCube() string {
 	if x != nil && x.Cube != nil {
 		return *x.Cube
+	}
+	return ""
+}
+
+func (x *TableDetail) GetDescription() string {
+	if x != nil {
+		return x.Description
 	}
 	return ""
 }
@@ -1396,6 +1405,120 @@ func (x *GetLineageResponse) GetEdges() []*LineageEdge {
 	return nil
 }
 
+type SetTableNoteRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Table       string                 `protobuf:"bytes,2,opt,name=table,proto3" json:"table,omitempty"`
+	// Unset: the table's own note.
+	Column *string `protobuf:"bytes,3,opt,name=column,proto3,oneof" json:"column,omitempty"`
+	// At most 2000 characters; empty deletes the note.
+	Description   string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTableNoteRequest) Reset() {
+	*x = SetTableNoteRequest{}
+	mi := &file_workbench_v1_catalog_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTableNoteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTableNoteRequest) ProtoMessage() {}
+
+func (x *SetTableNoteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_catalog_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTableNoteRequest.ProtoReflect.Descriptor instead.
+func (*SetTableNoteRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_catalog_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *SetTableNoteRequest) GetWorkspaceId() int64 {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return 0
+}
+
+func (x *SetTableNoteRequest) GetTable() string {
+	if x != nil {
+		return x.Table
+	}
+	return ""
+}
+
+func (x *SetTableNoteRequest) GetColumn() string {
+	if x != nil && x.Column != nil {
+		return *x.Column
+	}
+	return ""
+}
+
+func (x *SetTableNoteRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+type SetTableNoteResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Table         *TableDetail           `protobuf:"bytes,1,opt,name=table,proto3" json:"table,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTableNoteResponse) Reset() {
+	*x = SetTableNoteResponse{}
+	mi := &file_workbench_v1_catalog_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTableNoteResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTableNoteResponse) ProtoMessage() {}
+
+func (x *SetTableNoteResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_catalog_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTableNoteResponse.ProtoReflect.Descriptor instead.
+func (*SetTableNoteResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_catalog_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SetTableNoteResponse) GetTable() *TableDetail {
+	if x != nil {
+		return x.Table
+	}
+	return nil
+}
+
 var File_workbench_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_catalog_proto_rawDesc = "" +
@@ -1425,7 +1548,7 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\x06params\x18\x05 \x03(\v2%.workbench.v1.AnalysisRef.ParamsEntryR\x06params\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd7\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf9\x03\n" +
 	"\vTableDetail\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.workbench.v1.TableKindR\x04kind\x12\x16\n" +
@@ -1440,7 +1563,8 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\aused_by\x18\n" +
 	" \x03(\tR\x06usedBy\x129\n" +
 	"\bschedule\x18\v \x01(\v2\x1d.workbench.v1.RefreshScheduleR\bschedule\x12\x17\n" +
-	"\x04cube\x18\f \x01(\tH\x02R\x04cube\x88\x01\x01B\a\n" +
+	"\x04cube\x18\f \x01(\tH\x02R\x04cube\x88\x01\x01\x12 \n" +
+	"\vdescription\x18\r \x01(\tR\vdescriptionB\a\n" +
 	"\x05_rowsB\b\n" +
 	"\x06_bytesB\a\n" +
 	"\x05_cube\"H\n" +
@@ -1508,7 +1632,15 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\"v\n" +
 	"\x12GetLineageResponse\x12/\n" +
 	"\x05nodes\x18\x01 \x03(\v2\x19.workbench.v1.LineageNodeR\x05nodes\x12/\n" +
-	"\x05edges\x18\x02 \x03(\v2\x19.workbench.v1.LineageEdgeR\x05edges2\xca\x05\n" +
+	"\x05edges\x18\x02 \x03(\v2\x19.workbench.v1.LineageEdgeR\x05edges\"\x98\x01\n" +
+	"\x13SetTableNoteRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x14\n" +
+	"\x05table\x18\x02 \x01(\tR\x05table\x12\x1b\n" +
+	"\x06column\x18\x03 \x01(\tH\x00R\x06column\x88\x01\x01\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescriptionB\t\n" +
+	"\a_column\"G\n" +
+	"\x14SetTableNoteResponse\x12/\n" +
+	"\x05table\x18\x01 \x01(\v2\x19.workbench.v1.TableDetailR\x05table2\xa1\x06\n" +
 	"\x0eCatalogService\x12W\n" +
 	"\vListSources\x12 .workbench.v1.ListSourcesRequest\x1a!.workbench.v1.ListSourcesResponse\"\x03\x90\x02\x01\x12X\n" +
 	"\rRefreshSource\x12\".workbench.v1.RefreshSourceRequest\x1a#.workbench.v1.RefreshSourceResponse\x12N\n" +
@@ -1516,7 +1648,8 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\fProfileTable\x12!.workbench.v1.ProfileTableRequest\x1a\".workbench.v1.ProfileTableResponse\"\x03\x90\x02\x01\x12U\n" +
 	"\fRefreshTable\x12!.workbench.v1.RefreshTableRequest\x1a\".workbench.v1.RefreshTableResponse\x12X\n" +
 	"\rScheduleTable\x12\".workbench.v1.ScheduleTableRequest\x1a#.workbench.v1.ScheduleTableResponse\x12R\n" +
-	"\vDeleteTable\x12 .workbench.v1.DeleteTableRequest\x1a!.workbench.v1.DeleteTableResponse\x12T\n" +
+	"\vDeleteTable\x12 .workbench.v1.DeleteTableRequest\x1a!.workbench.v1.DeleteTableResponse\x12U\n" +
+	"\fSetTableNote\x12!.workbench.v1.SetTableNoteRequest\x1a\".workbench.v1.SetTableNoteResponse\x12T\n" +
 	"\n" +
 	"GetLineage\x12\x1f.workbench.v1.GetLineageRequest\x1a .workbench.v1.GetLineageResponse\"\x03\x90\x02\x01B7Z5github.com/IEP/workbench/gen/workbench/v1;workbenchv1b\x06proto3"
 
@@ -1532,7 +1665,7 @@ func file_workbench_v1_catalog_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_catalog_proto_rawDescData
 }
 
-var file_workbench_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_workbench_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_workbench_v1_catalog_proto_goTypes = []any{
 	(*ListSourcesRequest)(nil),    // 0: workbench.v1.ListSourcesRequest
 	(*ListSourcesResponse)(nil),   // 1: workbench.v1.ListSourcesResponse
@@ -1557,23 +1690,25 @@ var file_workbench_v1_catalog_proto_goTypes = []any{
 	(*LineageEdge)(nil),           // 20: workbench.v1.LineageEdge
 	(*GetLineageRequest)(nil),     // 21: workbench.v1.GetLineageRequest
 	(*GetLineageResponse)(nil),    // 22: workbench.v1.GetLineageResponse
-	nil,                           // 23: workbench.v1.AnalysisRef.ParamsEntry
-	(*Source)(nil),                // 24: workbench.v1.Source
-	(*timestamppb.Timestamp)(nil), // 25: google.protobuf.Timestamp
-	(Materialization)(0),          // 26: workbench.v1.Materialization
-	(TableKind)(0),                // 27: workbench.v1.TableKind
-	(*Column)(nil),                // 28: workbench.v1.Column
+	(*SetTableNoteRequest)(nil),   // 23: workbench.v1.SetTableNoteRequest
+	(*SetTableNoteResponse)(nil),  // 24: workbench.v1.SetTableNoteResponse
+	nil,                           // 25: workbench.v1.AnalysisRef.ParamsEntry
+	(*Source)(nil),                // 26: workbench.v1.Source
+	(*timestamppb.Timestamp)(nil), // 27: google.protobuf.Timestamp
+	(Materialization)(0),          // 28: workbench.v1.Materialization
+	(TableKind)(0),                // 29: workbench.v1.TableKind
+	(*Column)(nil),                // 30: workbench.v1.Column
 }
 var file_workbench_v1_catalog_proto_depIdxs = []int32{
-	24, // 0: workbench.v1.ListSourcesResponse.sources:type_name -> workbench.v1.Source
-	24, // 1: workbench.v1.RefreshSourceResponse.source:type_name -> workbench.v1.Source
-	25, // 2: workbench.v1.RefreshSchedule.last_attempt_at:type_name -> google.protobuf.Timestamp
-	26, // 3: workbench.v1.AnalysisRef.materialization:type_name -> workbench.v1.Materialization
-	25, // 4: workbench.v1.AnalysisRef.refreshed_at:type_name -> google.protobuf.Timestamp
-	23, // 5: workbench.v1.AnalysisRef.params:type_name -> workbench.v1.AnalysisRef.ParamsEntry
-	27, // 6: workbench.v1.TableDetail.kind:type_name -> workbench.v1.TableKind
-	28, // 7: workbench.v1.TableDetail.columns:type_name -> workbench.v1.Column
-	24, // 8: workbench.v1.TableDetail.source:type_name -> workbench.v1.Source
+	26, // 0: workbench.v1.ListSourcesResponse.sources:type_name -> workbench.v1.Source
+	26, // 1: workbench.v1.RefreshSourceResponse.source:type_name -> workbench.v1.Source
+	27, // 2: workbench.v1.RefreshSchedule.last_attempt_at:type_name -> google.protobuf.Timestamp
+	28, // 3: workbench.v1.AnalysisRef.materialization:type_name -> workbench.v1.Materialization
+	27, // 4: workbench.v1.AnalysisRef.refreshed_at:type_name -> google.protobuf.Timestamp
+	25, // 5: workbench.v1.AnalysisRef.params:type_name -> workbench.v1.AnalysisRef.ParamsEntry
+	29, // 6: workbench.v1.TableDetail.kind:type_name -> workbench.v1.TableKind
+	30, // 7: workbench.v1.TableDetail.columns:type_name -> workbench.v1.Column
+	26, // 8: workbench.v1.TableDetail.source:type_name -> workbench.v1.Source
 	5,  // 9: workbench.v1.TableDetail.analysis:type_name -> workbench.v1.AnalysisRef
 	4,  // 10: workbench.v1.TableDetail.schedule:type_name -> workbench.v1.RefreshSchedule
 	6,  // 11: workbench.v1.GetTableResponse.table:type_name -> workbench.v1.TableDetail
@@ -1582,27 +1717,30 @@ var file_workbench_v1_catalog_proto_depIdxs = []int32{
 	4,  // 14: workbench.v1.ScheduleTableResponse.schedule:type_name -> workbench.v1.RefreshSchedule
 	19, // 15: workbench.v1.GetLineageResponse.nodes:type_name -> workbench.v1.LineageNode
 	20, // 16: workbench.v1.GetLineageResponse.edges:type_name -> workbench.v1.LineageEdge
-	0,  // 17: workbench.v1.CatalogService.ListSources:input_type -> workbench.v1.ListSourcesRequest
-	2,  // 18: workbench.v1.CatalogService.RefreshSource:input_type -> workbench.v1.RefreshSourceRequest
-	7,  // 19: workbench.v1.CatalogService.GetTable:input_type -> workbench.v1.GetTableRequest
-	11, // 20: workbench.v1.CatalogService.ProfileTable:input_type -> workbench.v1.ProfileTableRequest
-	13, // 21: workbench.v1.CatalogService.RefreshTable:input_type -> workbench.v1.RefreshTableRequest
-	15, // 22: workbench.v1.CatalogService.ScheduleTable:input_type -> workbench.v1.ScheduleTableRequest
-	17, // 23: workbench.v1.CatalogService.DeleteTable:input_type -> workbench.v1.DeleteTableRequest
-	21, // 24: workbench.v1.CatalogService.GetLineage:input_type -> workbench.v1.GetLineageRequest
-	1,  // 25: workbench.v1.CatalogService.ListSources:output_type -> workbench.v1.ListSourcesResponse
-	3,  // 26: workbench.v1.CatalogService.RefreshSource:output_type -> workbench.v1.RefreshSourceResponse
-	8,  // 27: workbench.v1.CatalogService.GetTable:output_type -> workbench.v1.GetTableResponse
-	12, // 28: workbench.v1.CatalogService.ProfileTable:output_type -> workbench.v1.ProfileTableResponse
-	14, // 29: workbench.v1.CatalogService.RefreshTable:output_type -> workbench.v1.RefreshTableResponse
-	16, // 30: workbench.v1.CatalogService.ScheduleTable:output_type -> workbench.v1.ScheduleTableResponse
-	18, // 31: workbench.v1.CatalogService.DeleteTable:output_type -> workbench.v1.DeleteTableResponse
-	22, // 32: workbench.v1.CatalogService.GetLineage:output_type -> workbench.v1.GetLineageResponse
-	25, // [25:33] is the sub-list for method output_type
-	17, // [17:25] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	6,  // 17: workbench.v1.SetTableNoteResponse.table:type_name -> workbench.v1.TableDetail
+	0,  // 18: workbench.v1.CatalogService.ListSources:input_type -> workbench.v1.ListSourcesRequest
+	2,  // 19: workbench.v1.CatalogService.RefreshSource:input_type -> workbench.v1.RefreshSourceRequest
+	7,  // 20: workbench.v1.CatalogService.GetTable:input_type -> workbench.v1.GetTableRequest
+	11, // 21: workbench.v1.CatalogService.ProfileTable:input_type -> workbench.v1.ProfileTableRequest
+	13, // 22: workbench.v1.CatalogService.RefreshTable:input_type -> workbench.v1.RefreshTableRequest
+	15, // 23: workbench.v1.CatalogService.ScheduleTable:input_type -> workbench.v1.ScheduleTableRequest
+	17, // 24: workbench.v1.CatalogService.DeleteTable:input_type -> workbench.v1.DeleteTableRequest
+	23, // 25: workbench.v1.CatalogService.SetTableNote:input_type -> workbench.v1.SetTableNoteRequest
+	21, // 26: workbench.v1.CatalogService.GetLineage:input_type -> workbench.v1.GetLineageRequest
+	1,  // 27: workbench.v1.CatalogService.ListSources:output_type -> workbench.v1.ListSourcesResponse
+	3,  // 28: workbench.v1.CatalogService.RefreshSource:output_type -> workbench.v1.RefreshSourceResponse
+	8,  // 29: workbench.v1.CatalogService.GetTable:output_type -> workbench.v1.GetTableResponse
+	12, // 30: workbench.v1.CatalogService.ProfileTable:output_type -> workbench.v1.ProfileTableResponse
+	14, // 31: workbench.v1.CatalogService.RefreshTable:output_type -> workbench.v1.RefreshTableResponse
+	16, // 32: workbench.v1.CatalogService.ScheduleTable:output_type -> workbench.v1.ScheduleTableResponse
+	18, // 33: workbench.v1.CatalogService.DeleteTable:output_type -> workbench.v1.DeleteTableResponse
+	24, // 34: workbench.v1.CatalogService.SetTableNote:output_type -> workbench.v1.SetTableNoteResponse
+	22, // 35: workbench.v1.CatalogService.GetLineage:output_type -> workbench.v1.GetLineageResponse
+	27, // [27:36] is the sub-list for method output_type
+	18, // [18:27] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_catalog_proto_init() }
@@ -1616,13 +1754,14 @@ func file_workbench_v1_catalog_proto_init() {
 	file_workbench_v1_catalog_proto_msgTypes[10].OneofWrappers = []any{}
 	file_workbench_v1_catalog_proto_msgTypes[15].OneofWrappers = []any{}
 	file_workbench_v1_catalog_proto_msgTypes[19].OneofWrappers = []any{}
+	file_workbench_v1_catalog_proto_msgTypes[23].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_catalog_proto_rawDesc), len(file_workbench_v1_catalog_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

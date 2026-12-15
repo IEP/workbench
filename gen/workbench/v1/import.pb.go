@@ -1089,12 +1089,15 @@ func (x *ColumnChoice) GetInclude() bool {
 }
 
 type CommitImportRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	DraftId       string                 `protobuf:"bytes,2,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
-	Table         string                 `protobuf:"bytes,3,opt,name=table,proto3" json:"table,omitempty"`
-	Options       *ImportOptions         `protobuf:"bytes,4,opt,name=options,proto3" json:"options,omitempty"`
-	Columns       []*ColumnChoice        `protobuf:"bytes,5,rep,name=columns,proto3" json:"columns,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	DraftId     string                 `protobuf:"bytes,2,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
+	Table       string                 `protobuf:"bytes,3,opt,name=table,proto3" json:"table,omitempty"`
+	Options     *ImportOptions         `protobuf:"bytes,4,opt,name=options,proto3" json:"options,omitempty"`
+	Columns     []*ColumnChoice        `protobuf:"bytes,5,rep,name=columns,proto3" json:"columns,omitempty"`
+	// Replace the rows of the existing import named table instead of creating a table. The table keeps
+	// its name, so views reading it keep working; table analyses built on it are not rebuilt.
+	Replace       bool `protobuf:"varint,7,opt,name=replace,proto3" json:"replace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1162,6 +1165,13 @@ func (x *CommitImportRequest) GetColumns() []*ColumnChoice {
 		return x.Columns
 	}
 	return nil
+}
+
+func (x *CommitImportRequest) GetReplace() bool {
+	if x != nil {
+		return x.Replace
+	}
+	return false
 }
 
 type CommitImportResponse struct {
@@ -1323,7 +1333,9 @@ type PasteImportRequest struct {
 	// Unset: detected.
 	Options *ImportOptions `protobuf:"bytes,5,opt,name=options,proto3" json:"options,omitempty"`
 	// Keys are the source column names.
-	Columns       []*ColumnChoice `protobuf:"bytes,6,rep,name=columns,proto3" json:"columns,omitempty"`
+	Columns []*ColumnChoice `protobuf:"bytes,6,rep,name=columns,proto3" json:"columns,omitempty"`
+	// Replace the rows of the existing import named table instead of creating a table.
+	Replace       bool `protobuf:"varint,7,opt,name=replace,proto3" json:"replace,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1398,6 +1410,13 @@ func (x *PasteImportRequest) GetColumns() []*ColumnChoice {
 		return x.Columns
 	}
 	return nil
+}
+
+func (x *PasteImportRequest) GetReplace() bool {
+	if x != nil {
+		return x.Replace
+	}
+	return false
 }
 
 type PasteImportResponse struct {
@@ -2193,13 +2212,14 @@ const file_workbench_v1_import_proto_rawDesc = "" +
 	"\x05_nameB\a\n" +
 	"\x05_typeB\n" +
 	"\n" +
-	"\b_include\"\xe2\x01\n" +
+	"\b_include\"\xfc\x01\n" +
 	"\x13CommitImportRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x19\n" +
 	"\bdraft_id\x18\x02 \x01(\tR\adraftId\x12\x14\n" +
 	"\x05table\x18\x03 \x01(\tR\x05table\x125\n" +
 	"\aoptions\x18\x04 \x01(\v2\x1b.workbench.v1.ImportOptionsR\aoptions\x124\n" +
-	"\acolumns\x18\x05 \x03(\v2\x1a.workbench.v1.ColumnChoiceR\acolumnsJ\x04\b\x06\x10\aR\x04live\"t\n" +
+	"\acolumns\x18\x05 \x03(\v2\x1a.workbench.v1.ColumnChoiceR\acolumns\x12\x18\n" +
+	"\areplace\x18\a \x01(\bR\areplaceJ\x04\b\x06\x10\aR\x04live\"t\n" +
 	"\x14CommitImportResponse\x12,\n" +
 	"\x06source\x18\x01 \x01(\v2\x14.workbench.v1.SourceR\x06source\x12\x12\n" +
 	"\x04rows\x18\x02 \x01(\x03R\x04rows\x12\x1a\n" +
@@ -2207,14 +2227,15 @@ const file_workbench_v1_import_proto_rawDesc = "" +
 	"\x14DiscardImportRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x19\n" +
 	"\bdraft_id\x18\x02 \x01(\tR\adraftId\"\x17\n" +
-	"\x15DiscardImportResponse\"\xe6\x01\n" +
+	"\x15DiscardImportResponse\"\x80\x02\n" +
 	"\x12PasteImportRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x14\n" +
 	"\x05table\x18\x02 \x01(\tR\x05table\x12\x16\n" +
 	"\x06format\x18\x03 \x01(\tR\x06format\x12\x12\n" +
 	"\x04data\x18\x04 \x01(\tR\x04data\x125\n" +
 	"\aoptions\x18\x05 \x01(\v2\x1b.workbench.v1.ImportOptionsR\aoptions\x124\n" +
-	"\acolumns\x18\x06 \x03(\v2\x1a.workbench.v1.ColumnChoiceR\acolumns\"s\n" +
+	"\acolumns\x18\x06 \x03(\v2\x1a.workbench.v1.ColumnChoiceR\acolumns\x12\x18\n" +
+	"\areplace\x18\a \x01(\bR\areplace\"s\n" +
 	"\x13PasteImportResponse\x12,\n" +
 	"\x06source\x18\x01 \x01(\v2\x14.workbench.v1.SourceR\x06source\x12\x12\n" +
 	"\x04rows\x18\x02 \x01(\x03R\x04rows\x12\x1a\n" +

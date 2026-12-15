@@ -75,15 +75,37 @@ func (h *CatalogHandler) GetTable(ctx context.Context, req *connect.Request[v1.G
 	if err != nil {
 		return nil, err
 	}
+	return connect.NewResponse(&v1.GetTableResponse{Table: tableDetailToProto(t)}), nil
+}
+
+func (h *CatalogHandler) SetTableNote(ctx context.Context, req *connect.Request[v1.SetTableNoteRequest]) (*connect.Response[v1.SetTableNoteResponse], error) {
+	m := req.Msg
+	a, err := h.access.Editor(ctx, m.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	t, err := h.catalog.SetNote(ctx, a, m.Table, m.GetColumn(), m.Description)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.SetTableNoteResponse{Table: tableDetailToProto(t)}), nil
+}
+
+func columnsToProto(cols []analysis.Column) []*v1.Column {
+	out := make([]*v1.Column, 0, len(cols))
+	for _, c := range cols {
+		out = append(out, &v1.Column{Name: c.Name, Type: c.Type, Description: c.Description})
+	}
+	return out
+}
+
+func tableDetailToProto(t analysis.Table) *v1.TableDetail {
 	d := &v1.TableDetail{
 		Name: t.Name, Kind: tableKindToProto(t.Kind), Engine: t.Engine, Rows: t.Rows.Ptr(), Bytes: t.Bytes.Ptr(),
-		DependsOn: t.DependsOn, UsedBy: t.UsedBy,
+		DependsOn: t.DependsOn, UsedBy: t.UsedBy, Description: t.Description, Columns: columnsToProto(t.Columns),
 	}
 	if t.Cube != "" {
 		d.Cube = &t.Cube
-	}
-	for _, c := range t.Columns {
-		d.Columns = append(d.Columns, &v1.Column{Name: c.Name, Type: c.Type})
 	}
 	if t.IsSource {
 		d.Source = SourceToProto(t.Source)
@@ -101,7 +123,7 @@ func (h *CatalogHandler) GetTable(ctx context.Context, req *connect.Request[v1.G
 	case t.IsSource && t.Source.Definition.Valid:
 		d.Schedule = scheduleToProto(t.Source.Schedule)
 	}
-	return connect.NewResponse(&v1.GetTableResponse{Table: d}), nil
+	return d
 }
 
 func (h *CatalogHandler) ProfileTable(ctx context.Context, req *connect.Request[v1.ProfileTableRequest]) (*connect.Response[v1.ProfileTableResponse], error) {

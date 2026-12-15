@@ -22,13 +22,15 @@ func (a *app) importsCmd() *cobra.Command {
 
 // commitFlags are shared by the draft-based imports.
 type commitFlags struct {
-	table  string
-	dryRun bool
-	types  typeFlags
+	table   string
+	dryRun  bool
+	replace bool
+	types   typeFlags
 }
 
 func (f *commitFlags) add(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&f.table, "table", "", "table to create (default: the suggested name)")
+	cmd.Flags().BoolVar(&f.replace, "replace", false, "replace the rows of the existing import named --table, keeping its name")
 	cmd.Flags().BoolVar(&f.dryRun, "dry-run", false, "show the preview and discard the draft instead of importing")
 	f.types.add(cmd)
 }
@@ -250,6 +252,10 @@ func (a *app) finishImport(ctx context.Context, cmd *cobra.Command, ws int64, p 
 		_ = writePreview(cmd.ErrOrStderr(), p)
 	}
 	table := cf.table
+	if table == "" && cf.replace {
+		discard()
+		return usageError("--replace needs --table: the import whose rows to replace")
+	}
 	if table == "" {
 		table = p.SuggestedTable
 	}
@@ -259,7 +265,7 @@ func (a *app) finishImport(ctx context.Context, cmd *cobra.Command, ws int64, p 
 		return err
 	}
 	res, err := a.clients().imports.CommitImport(ctx, connect.NewRequest(&v1.CommitImportRequest{
-		WorkspaceId: ws, DraftId: p.DraftId, Table: table, Options: opts, Columns: columns,
+		WorkspaceId: ws, DraftId: p.DraftId, Table: table, Options: opts, Columns: columns, Replace: cf.replace,
 	}))
 	if err != nil {
 		discard()
@@ -268,7 +274,7 @@ func (a *app) finishImport(ctx context.Context, cmd *cobra.Command, ws int64, p 
 	if a.json {
 		return printJSON(cmd.OutOrStdout(), res.Msg)
 	}
-	return writeImported(cmd.OutOrStdout(), res.Msg.Source, res.Msg.Rows, res.Msg.Warnings)
+	return writeImported(cmd.OutOrStdout(), res.Msg.Source, res.Msg.Rows, res.Msg.Warnings, cf.replace)
 }
 
 func writePreview(w io.Writer, p *v1.ImportPreview) error {
@@ -290,12 +296,16 @@ func writePreview(w io.Writer, p *v1.ImportPreview) error {
 	return t.flush()
 }
 
-func writeImported(w io.Writer, s *v1.Source, rows int64, warnings []string) error {
+func writeImported(w io.Writer, s *v1.Source, rows int64, warnings []string, replaced bool) error {
 	name := "?"
 	if s != nil {
 		name = s.Table
 	}
-	fmt.Fprintf(w, "imported %d rows into %s\n", rows, name)
+	if replaced {
+		fmt.Fprintf(w, "replaced the rows of %s: now %d rows\n", name, rows)
+	} else {
+		fmt.Fprintf(w, "imported %d rows into %s\n", rows, name)
+	}
 	for _, warn := range warnings {
 		fmt.Fprintf(w, "warning: %s\n", warn)
 	}
@@ -304,6 +314,7 @@ func writeImported(w io.Writer, s *v1.Source, rows int64, warnings []string) err
 
 func (a *app) importPasteCmd() *cobra.Command {
 	var table, format, file string
+	var replace bool
 	var tf typeFlags
 	cmd := &cobra.Command{
 		Use:   "paste --table NAME [--format csv|tsv|jsonl] [PATH | --file PATH | -]",
@@ -354,7 +365,7 @@ func (a *app) importPasteCmd() *cobra.Command {
 				return err
 			}
 			res, err := a.clients().imports.PasteImport(ctx, connect.NewRequest(&v1.PasteImportRequest{
-				WorkspaceId: ws, Table: table, Format: format, Data: data, Options: opts, Columns: columns,
+				WorkspaceId: ws, Table: table, Format: format, Data: data, Options: opts, Columns: columns, Replace: replace,
 			}))
 			if err != nil {
 				return err
@@ -362,10 +373,11 @@ func (a *app) importPasteCmd() *cobra.Command {
 			if a.json {
 				return printJSON(cmd.OutOrStdout(), res.Msg)
 			}
-			return writeImported(cmd.OutOrStdout(), res.Msg.Source, res.Msg.Rows, res.Msg.Warnings)
+			return writeImported(cmd.OutOrStdout(), res.Msg.Source, res.Msg.Rows, res.Msg.Warnings, replace)
 		}),
 	}
 	cmd.Flags().StringVar(&table, "table", "", "table to create")
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace the rows of the existing import named --table, keeping its name")
 	cmd.Flags().StringVar(&format, "format", "csv", "csv, tsv or jsonl (default: from the file's extension, else csv)")
 	cmd.Flags().StringVarP(&file, "file", "f", "", "read the data from a file (- for stdin)")
 	tf.add(cmd)

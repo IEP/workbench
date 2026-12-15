@@ -143,8 +143,14 @@ workbench --help
 - `workbench skill install` writes the agent skill to `~/.claude/skills/workbench/SKILL.md` (`skill show` prints it).
 - Edits made through the CLI are each kept in a notebook's history (an agent's change between two of a person's edits
   never hides the state in between), so they're undoable.
-- Not offered on purpose: creating connections (their secrets would pass through an agent), dropping tables or analyses,
-  and account, token and member management. Use the UI for those.
+- `tables drop NAME --yes` deletes a table or analysis (`--cascade` also drops the saved analyses that read it), and
+  `imports file|remote|paste --replace --table NAME` swaps new rows into an existing import, keeping its name.
+- `tables note NAME [--column COL] TEXT` stores a note (a caveat, a unit, a summing rule) on a table or column. Notes show
+  in `tables describe`, on the table page and in the sidebar, and in what the assistant sees of the table.
+- `notebooks push DIR` and `notebooks pull NOTEBOOK DIR` keep a notebook as a folder of `.sql`, `.md`, `.chart.yaml` and
+  `.cube.json` files (plus `notebook.yaml`), matched to cells by a per-notebook key, so notebooks can live in git.
+- Not offered on purpose: creating connections (their secrets would pass through an agent), dropping cubes, and
+  account, token and member management. Use the UI for those.
 
 ## Multi-user mode
 
@@ -200,6 +206,8 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
   carry `Content-Security-Policy: img-src 'self' data: blob:`.
 
 ## Architecture notes
+
+Design proposals for work not built yet live in `docs/design/` (for now: [the panel model and entity registry](docs/design/panel-model.md)).
 
 - **Embedded DuckDB** (`internal/duck`, driver `github.com/duckdb/duckdb-go/v2`, DuckDB v2.0.1): each workspace's
   database is opened on first use and closed after `duckdb.idle_close` unused. Results are read row by row and

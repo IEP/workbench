@@ -144,12 +144,108 @@ func (a *app) tablesCmd() *cobra.Command {
 	schedule.Flags().Int32Var(&every, "every", 0, "refresh every N minutes (5–10080)")
 	schedule.Flags().BoolVar(&clearSchedule, "clear", false, "remove the schedule")
 
-	return group("tables", "Browse, profile and refresh the workspace's tables", []string{"table"},
-		list, describe, profile, refresh, schedule)
+	var cascade, yes bool
+	drop := &cobra.Command{
+		Use:   "drop TABLE --yes [--cascade]",
+		Short: "Delete a table or analysis, and with --cascade the saved analyses built on it",
+		Long: "Delete a table or analysis. The data is gone for good, so --yes is required.\n" +
+			"While saved analyses read it the drop is refused and names them; --cascade drops them too.",
+		Example: "  workbench tables drop heesi_long --yes",
+		Args:    cobra.ExactArgs(1),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			if !yes {
+				return usageError("dropping %s deletes its data for good; add --yes to confirm", args[0])
+			}
+			ws, err := a.workspaceID(ctx)
+			if err != nil {
+				return err
+			}
+			res, err := a.clients().catalog.DeleteTable(ctx, connect.NewRequest(&v1.DeleteTableRequest{
+				WorkspaceId: ws, Name: args[0], Cascade: cascade,
+			}))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			for _, name := range res.Msg.Dropped {
+				if _, err := fmt.Fprintln(cmd.OutOrStdout(), "dropped "+name); err != nil {
+					return err
+				}
+			}
+			return nil
+		}),
+	}
+	drop.Flags().BoolVar(&yes, "yes", false, "confirm that the data should be deleted")
+	drop.Flags().BoolVar(&cascade, "cascade", false, "also drop the saved analyses that read it, deepest first")
+
+	var noteColumn, noteFile string
+	var clearNote bool
+	note := &cobra.Command{
+		Use:   "note TABLE [--column COLUMN] (TEXT | --file PATH | - | --clear)",
+		Short: "Set or clear the note on a table or column: a caveat, a unit, how it may be summed",
+		Long: "Set or clear the note on a table or one of its columns. Notes show in tables describe, the\n" +
+			"web UI and the assistant's view of the table, so caveats travel with the data. At most 2000 characters.",
+		Example: "  workbench tables note ei_series \"Never sum across entity_type: regions already include their countries.\"\n" +
+			"  workbench tables note heesi_values --column coal \"Series break in 2022: the method changed.\"\n" +
+			"  workbench tables note heesi_values --column coal --clear",
+		Args: cobra.MinimumNArgs(1),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			text := ""
+			if clearNote {
+				if len(args) > 1 || noteFile != "" {
+					return usageError("--clear takes no text")
+				}
+			} else {
+				var err error
+				if text, err = readText(cmd, args[1:], noteFile); err != nil {
+					return err
+				}
+				if strings.TrimSpace(text) == "" {
+					return usageError("the note is empty; use --clear to remove a note")
+				}
+			}
+			ws, err := a.workspaceID(ctx)
+			if err != nil {
+				return err
+			}
+			req := &v1.SetTableNoteRequest{WorkspaceId: ws, Table: args[0], Description: text}
+			if noteColumn != "" {
+				req.Column = &noteColumn
+			}
+			res, err := a.clients().catalog.SetTableNote(ctx, connect.NewRequest(req))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			what := res.Msg.Table.GetName()
+			if noteColumn != "" {
+				what += "." + noteColumn
+			}
+			verb := "noted "
+			if clearNote {
+				verb = "cleared the note on "
+			}
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), verb+what)
+			return err
+		}),
+	}
+	note.Flags().StringVar(&noteColumn, "column", "", "the column to note (default: the table itself)")
+	note.Flags().StringVarP(&noteFile, "file", "f", "", "read the note from a file (- for stdin)")
+	note.Flags().BoolVar(&clearNote, "clear", false, "remove the note")
+
+	return group("tables", "Browse, profile, refresh, annotate and drop the workspace's tables", []string{"table"},
+		list, describe, profile, refresh, schedule, note, drop)
 }
 
 func writeTableDetail(w io.Writer, t *v1.TableDetail) error {
 	fmt.Fprintf(w, "%s  (%s, %s)\n", t.Name, enumName(t.Kind), orDash(t.Engine))
+	if t.Description != "" {
+		fmt.Fprintf(w, "note: %s\n", indentRest(t.Description, "  "))
+	}
 	fmt.Fprintf(w, "rows: %s", fmtOptInt(t.Rows))
 	if t.Bytes != nil {
 		fmt.Fprintf(w, "  bytes: %d", *t.Bytes)
@@ -189,11 +285,24 @@ func writeTableDetail(w io.Writer, t *v1.TableDetail) error {
 		fmt.Fprintf(w, "sql:\n%s\n", indent(an.Sql, "  "))
 	}
 	fmt.Fprintln(w)
-	tb := newTable(w, "COLUMN", "TYPE")
+	noted := slices.ContainsFunc(t.Columns, func(c *v1.Column) bool { return c.Description != "" })
+	if !noted {
+		tb := newTable(w, "COLUMN", "TYPE")
+		for _, c := range t.Columns {
+			tb.row(c.Name, c.Type)
+		}
+		return tb.flush()
+	}
+	tb := newTable(w, "COLUMN", "TYPE", "NOTE")
 	for _, c := range t.Columns {
-		tb.row(c.Name, c.Type)
+		tb.row(c.Name, c.Type, orDash(strings.Join(strings.Fields(c.Description), " ")))
 	}
 	return tb.flush()
+}
+
+// indentRest indents every line of s after the first.
+func indentRest(s, prefix string) string {
+	return strings.ReplaceAll(strings.TrimSpace(s), "\n", "\n"+prefix)
 }
 
 // fmtParamTypes lists placeholder name:type pairs in name order.

@@ -163,3 +163,39 @@ func TestS3ImportAndRefresh(t *testing.T) {
 		t.Fatalf("staged files kept: %v", left)
 	}
 }
+
+func TestS3ReplacesAnImport(t *testing.T) {
+	e := setup(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "sales.csv", time.Time{}, strings.NewReader("id,amount\n1,1.5\n2,2.5\n3,3.5\n"))
+	}))
+	t.Cleanup(srv.Close)
+	if _, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "sales", Data: "id,amount\n1,9\n"}); err != nil {
+		t.Fatal(err)
+	}
+	e.exec(t, "CREATE VIEW sales_total AS SELECT sum(amount) AS total FROM sales")
+	c, err := e.imports.connections.Create(e.ctx, e.access, remote.NewConnection{
+		Name: "lake", Kind: "s3", Endpoint: null.StringFrom(srv.URL), AccessKeyID: null.StringFrom("key"),
+		SecretAccessKey: null.StringFrom("s3cret"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := e.imports.CreateRemote(e.ctx, e.access, remote.Spec{Kind: "s3", URL: null.StringFrom("s3://lake/sales.csv"), ConnectionID: null.IntFrom(c.ID)})
+	if apperr.KindOf(err) == apperr.KindUnavailable {
+		t.Skip(err)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := e.imports.Commit(e.ctx, e.access, p.DraftID, CommitRequest{Table: "sales", Replace: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Rows != 3 || r.Source.Kind != "s3" || !r.Source.Definition.Valid || r.Source.ConnectionID.Int64 != c.ID {
+		t.Fatalf("%+v", r)
+	}
+	if got := e.rows(t, "SELECT total FROM sales_total"); got != "7.5" {
+		t.Errorf("view reads %q", got)
+	}
+}

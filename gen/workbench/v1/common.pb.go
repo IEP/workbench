@@ -372,9 +372,11 @@ func (x *User) GetAdmin() bool {
 }
 
 type Column struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Type          string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Type  string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	// The column's note (a caveat, a unit, how it may be summed); empty when it has none.
+	Description   string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -423,6 +425,13 @@ func (x *Column) GetType() string {
 	return ""
 }
 
+func (x *Column) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
 type TableInfo struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -431,7 +440,9 @@ type TableInfo struct {
 	Rows    *int64                 `protobuf:"varint,4,opt,name=rows,proto3,oneof" json:"rows,omitempty"`
 	Columns []*Column              `protobuf:"bytes,5,rep,name=columns,proto3" json:"columns,omitempty"`
 	// Set when it's a cube's pre-aggregation: that cube's name.
-	Cube          *string `protobuf:"bytes,6,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
+	Cube *string `protobuf:"bytes,6,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
+	// The table's note; empty when it has none.
+	Description   string `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -504,6 +515,13 @@ func (x *TableInfo) GetColumns() []*Column {
 func (x *TableInfo) GetCube() string {
 	if x != nil && x.Cube != nil {
 		return *x.Cube
+	}
+	return ""
+}
+
+func (x *TableInfo) GetDescription() string {
+	if x != nil {
+		return x.Description
 	}
 	return ""
 }
@@ -626,9 +644,11 @@ type Cell struct {
 	Name     *string                `protobuf:"bytes,4,opt,name=name,proto3,oneof" json:"name,omitempty"`
 	Content  string                 `protobuf:"bytes,5,opt,name=content,proto3" json:"content,omitempty"`
 	// Chart cells: {sourceCellId, type, x, y} (the source is a SQL or cube cell). Free-form for other kinds.
-	Config        *structpb.Struct       `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
-	AnalysisId    *int64                 `protobuf:"varint,7,opt,name=analysis_id,json=analysisId,proto3,oneof" json:"analysis_id,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Config     *structpb.Struct       `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"`
+	AnalysisId *int64                 `protobuf:"varint,7,opt,name=analysis_id,json=analysisId,proto3,oneof" json:"analysis_id,omitempty"`
+	UpdatedAt  *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// A stable name, unique in the notebook, that notebooks kept as files (notebooks push/pull) match by.
+	Key           *string `protobuf:"bytes,9,opt,name=key,proto3,oneof" json:"key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -719,6 +739,13 @@ func (x *Cell) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Cell) GetKey() string {
+	if x != nil && x.Key != nil {
+		return *x.Key
+	}
+	return ""
+}
+
 // A query failure or rejected request, reported inside a stream after it started.
 type StreamError struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
@@ -787,17 +814,19 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x14\n" +
-	"\x05admin\x18\x03 \x01(\bR\x05admin\"0\n" +
+	"\x05admin\x18\x03 \x01(\bR\x05admin\"R\n" +
 	"\x06Column\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
-	"\x04type\x18\x02 \x01(\tR\x04type\"\xd8\x01\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xfa\x01\n" +
 	"\tTableInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.workbench.v1.TableKindR\x04kind\x12\x16\n" +
 	"\x06engine\x18\x03 \x01(\tR\x06engine\x12\x17\n" +
 	"\x04rows\x18\x04 \x01(\x03H\x00R\x04rows\x88\x01\x01\x12.\n" +
 	"\acolumns\x18\x05 \x03(\v2\x14.workbench.v1.ColumnR\acolumns\x12\x17\n" +
-	"\x04cube\x18\x06 \x01(\tH\x01R\x04cube\x88\x01\x01B\a\n" +
+	"\x04cube\x18\x06 \x01(\tH\x01R\x04cube\x88\x01\x01\x12 \n" +
+	"\vdescription\x18\a \x01(\tR\vdescriptionB\a\n" +
 	"\x05_rowsB\a\n" +
 	"\x05_cube\"\xea\x02\n" +
 	"\x06Source\x12\x0e\n" +
@@ -815,7 +844,7 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\a_originB\t\n" +
 	"\a_formatB\f\n" +
 	"\n" +
-	"_row_countJ\x04\b\x06\x10\aR\x04live\"\xbc\x02\n" +
+	"_row_countJ\x04\b\x06\x10\aR\x04live\"\xdb\x02\n" +
 	"\x04Cell\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x1a\n" +
 	"\bposition\x18\x02 \x01(\x05R\bposition\x12*\n" +
@@ -826,9 +855,11 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\vanalysis_id\x18\a \x01(\x03H\x01R\n" +
 	"analysisId\x88\x01\x01\x129\n" +
 	"\n" +
-	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAtB\a\n" +
+	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x15\n" +
+	"\x03key\x18\t \x01(\tH\x02R\x03key\x88\x01\x01B\a\n" +
 	"\x05_nameB\x0e\n" +
-	"\f_analysis_id\";\n" +
+	"\f_analysis_idB\x06\n" +
+	"\x04_key\";\n" +
 	"\vStreamError\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code*N\n" +
