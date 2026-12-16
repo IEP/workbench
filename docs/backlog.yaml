@@ -1,0 +1,211 @@
+# Backlog of user-level feature ideas.
+# category: one or more of sharing, data-quality, modeling, authoring, ingest, self-service, collaboration, governance, output, operations (first is the main one)
+# priority: high | medium | low
+# done: true once built
+- name: Published reports
+  description: >-
+    Publish a notebook's report view as a read-only link, signed-in or (if an admin allows it) public, outside
+    workspace membership. Each cell's result is snapshotted to Parquet with its chart spec, so the link runs no SQL;
+    optionally republished on a schedule.
+  category: [sharing, output]
+  priority: high
+  done: false
+
+- name: Data checks and alerts
+  description: >-
+    Assertions on tables and analyses (not null, unique, accepted values, row-count range, freshness, custom
+    "returns zero rows" SELECT), run after each scheduled refresh. Failures show through the live hub and notify by
+    email or webhook; lineage holds back downstream refreshes while a check fails.
+  category: [data-quality, operations]
+  priority: high
+  done: false
+
+- name: Panel model and entity registry
+  description: >-
+    Build the proposal in docs/design/panel-model.md: panels as cubes with a panel block (time operations such as
+    YoY, CAGR, index and rank as modifiers), plus a workspace-wide entity registry with codes, aliases and
+    time-bounded group memberships.
+  category: [modeling, authoring]
+  priority: high
+  done: false
+
+- name: Editable reference tables
+  description: >-
+    Spreadsheet-like editing of small hand-maintained tables (mappings, overrides, targets, alias lists) with cell
+    edits and change history, instead of replacing the whole table by paste-import. Natural home for entity aliases.
+  category: [modeling, ingest, collaboration]
+  priority: medium
+  done: false
+
+- name: Workspace search
+  description: >-
+    Search notebooks, cell SQL, analyses, tables, columns and notes (e.g. where a sheet name or column is used).
+    Metadata lives in SQLite, so SQLite FTS5 can back it.
+  category: [authoring, governance]
+  priority: medium
+  done: false
+
+- name: Refresh history and diffs
+  description: >-
+    Keep a few previous versions of a table on refresh (as Parquet) and show what changed: rows added, removed and
+    changed by key, and schema changes.
+  category: [data-quality, governance]
+  priority: medium
+  done: false
+
+- name: Scheduled notebook runs with delivery
+  description: >-
+    Run a notebook on a schedule and send a report snapshot by email or webhook, optionally only when a check or
+    threshold triggers. Builds on published reports and data checks.
+  category: [sharing, output, operations]
+  priority: medium
+  done: false
+
+- name: Cross-workspace table sharing
+  description: >-
+    Publish a table read-only into another workspace as a refreshing copy (workspaces are separate DuckDB
+    instances, so it must be a copy), so a curated source isn't imported again by every team.
+  category: [sharing, governance]
+  priority: low
+  done: false
+
+- name: More import sources
+  description: >-
+    Google Sheets, BigQuery, Snowflake and REST/JSON sources, read in Go and handed to DuckDB through Arrow
+    instead of DuckDB extensions.
+  category: [ingest]
+  priority: low
+  done: false
+
+- name: Map charts
+  description: >-
+    Choropleth and point maps for regional data. Needs the spatial extension; audit GDAL's file access against the
+    workspace lockdown first.
+  category: [output]
+  priority: low
+  done: false
+
+- name: Cells that build on each other
+  description: >-
+    A cell can select from an earlier named cell (FROM revenue_by_region). The server compiles the chain into one
+    statement with CTEs, so it stays single-statement and ReadOnly-safe, with no temporary tables.
+  category: [authoring]
+  priority: high
+  done: false
+
+- name: Typed parameters and input widgets
+  description: >-
+    Notebook parameters gain a type and an input: dropdown filled by a query, date range, multi-select. Shown in the
+    report view, turning reports into interactive dashboards. Builds on the {name:Type} placeholders.
+  category: [authoring, self-service, sharing]
+  priority: high
+  done: false
+
+- name: SQL editor error checking and autocomplete
+  description: >-
+    Prepare the query as the user types (nothing runs) to underline errors before running, and autocomplete
+    tables, columns, macros and cube members from the catalog.
+  category: [authoring]
+  priority: medium
+  done: false
+
+- name: Reshape wizard for wide spreadsheets
+  description: >-
+    In the import preview, unpivot selected columns (e.g. one column per year) into key and value columns,
+    generating DuckDB UNPIVOT. Feeds the panel model directly.
+  category: [ingest, modeling]
+  priority: medium
+  done: false
+
+- name: Transforms from the result grid
+  description: >-
+    Filter, sort, group, rename or split columns by clicking in the result grid; each action appends SQL as a new
+    cell, so the result stays readable code.
+  category: [authoring, self-service]
+  priority: medium
+  done: false
+
+- name: Macro library
+  description: >-
+    Show workspace macros (CREATE MACRO) in the catalog with notes, autocomplete and lineage usage, as a reviewed
+    set of shared functions such as yoy() or cagr().
+  category: [authoring, modeling, governance]
+  priority: low
+  done: false
+
+- name: Plain-language questions over cubes for viewers
+  description: >-
+    Viewers ask questions in the report view; the assistant answers only through query_cube, staying inside the
+    semantic layer's measures and joins instead of free SQL.
+  category: [self-service, modeling]
+  priority: medium
+  done: false
+
+- name: Chart annotations and series breaks
+  description: >-
+    Mark events on time charts (methodology change, COVID) and series breaks. First visible use of "events and
+    series breaks" (2.4) from the panel-model design.
+  category: [output, collaboration]
+  priority: low
+  done: false
+
+- name: Comments on cells and charts
+  description: >-
+    Threaded, resolvable comments with @mentions notified through the live hub.
+  category: [collaboration]
+  priority: medium
+  done: false
+
+- name: Activity feed and audit log
+  description: >-
+    A stored per-workspace feed of changes (live keeps nothing today): who changed an analysis, when a refresh
+    started failing.
+  category: [governance, collaboration]
+  priority: medium
+  done: false
+
+- name: Certified analyses
+  description: >-
+    Mark analyses as trusted or deprecated; lineage warns when someone builds on a deprecated one.
+  category: [governance, data-quality]
+  priority: low
+  done: false
+
+- name: Column masking and row filters for viewers
+  description: >-
+    Masked columns and per-member row filters via views and a per-session workbench_user() function, so sensitive
+    data can live in a multi-user server.
+  category: [governance, sharing]
+  priority: medium
+  done: false
+
+- name: Workspace bundles
+  description: >-
+    Export and import a whole workspace (data, notebooks, cubes, schedules) for backup, moving between servers, or
+    starting from a template. Push/pull covers notebooks only today.
+  category: [operations, sharing]
+  priority: low
+  done: false
+
+- name: Better exports
+  description: >-
+    Excel workbook with one sheet per cell, and reports as PDF or slide decks with charts, reusing the print
+    layout.
+  category: [output, sharing]
+  priority: medium
+  done: false
+
+- name: Query progress and resource use
+  description: >-
+    Progress bar for running queries, memory used, and a per-workspace list of slow queries, using DuckDB's query
+    progress and profiling through the native bindings.
+  category: [operations]
+  priority: medium
+  done: false
+
+- name: Storage quotas and usage
+  description: >-
+    Show each workspace's disk and memory use, with configurable limits.
+  category: [operations]
+  priority: low
+  done: false
