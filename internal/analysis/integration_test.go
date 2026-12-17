@@ -194,10 +194,11 @@ func TestNotebookCellPublishesAnalysisAndRenameWorksWhenUnused(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No SQL: the cell's is used.
-	a, err := e.analyses.Create(e.ctx, e.access, NewAnalysis{Name: "busy_pages", CellID: null.IntFrom(cell)})
+	saved, err := e.analyses.Create(e.ctx, e.access, NewAnalysis{Name: "busy_pages", CellID: null.IntFrom(cell)})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a := saved.Analysis
 	c, ok, err := e.analyses.LinkedCell(e.ctx, a.ID)
 	if err != nil || !ok || c.ID != cell || c.NotebookID != nb || a.SQL != "SELECT page FROM visits WHERE n > 1" {
 		t.Fatalf("linked cell %+v %v %v; sql %q", c, ok, err, a.SQL)

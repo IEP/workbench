@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Graph, layout } from '@dagrejs/dagre'
-import { AlertTriangleIcon, BoxIcon, CloudIcon, DatabaseIcon, EyeIcon, TableIcon, WorkflowIcon } from 'lucide-react'
+import { AlertTriangleIcon, ArchiveIcon, BadgeCheckIcon, BoxIcon, CloudIcon, DatabaseIcon, EyeIcon, TableIcon, WorkflowIcon } from 'lucide-react'
 import type { LineageNode } from '@/lib/api'
 import { lineageQuery } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
@@ -51,6 +51,13 @@ function LineageCard({ data }: NodeProps<Node<Data>>) {
       <div className="flex items-center gap-1.5">
         <k.icon className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="truncate font-mono text-[12.5px] font-medium">{data.label}</span>
+        {data.status && (
+          <span className="ml-auto shrink-0" title={data.status === 'certified' ? 'Certified' : 'Deprecated'}>
+            {data.status === 'certified'
+              ? <BadgeCheckIcon className="size-3.5 text-run" aria-label="certified" />
+              : <ArchiveIcon className="size-3.5 text-destructive" aria-label="deprecated" />}
+          </span>
+        )}
       </div>
       <div className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted-foreground">
         <span>{k.label}</span>

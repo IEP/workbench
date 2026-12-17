@@ -110,6 +110,28 @@ type Analysis struct {
 	Schedule    RefreshSchedule
 	// Set when the analysis is a cube's pre-aggregation: it then changes only through the cube's YAML.
 	CubeID null.Int
+	Trust  Trust
+}
+
+// AnalysisStatus is whether an analysis is vouched for: certified, deprecated, or neither ("").
+type AnalysisStatus string
+
+// The statuses an owner may give an analysis.
+const (
+	StatusNone AnalysisStatus = ""
+	// StatusCertified is reviewed and safe to build on.
+	StatusCertified AnalysisStatus = "certified"
+	// StatusDeprecated is kept for what still reads it, but new work shouldn't build on it.
+	StatusDeprecated AnalysisStatus = "deprecated"
+)
+
+// Trust is an analysis's status, who gave it and when.
+type Trust struct {
+	Status AnalysisStatus
+	// Why, or what to use instead.
+	Note null.String
+	By   null.Int
+	At   null.Time
 }
 
 // Cube is a semantic model over the workspace's tables, defined in YAML: dimensions, measures, segments,

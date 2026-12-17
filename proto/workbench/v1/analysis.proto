@@ -21,6 +21,8 @@ service AnalysisService {
   rpc CreateAnalysis(CreateAnalysisRequest) returns (CreateAnalysisResponse);
   // Publishes new SQL or materialization; analyses using it are re-checked (see warnings).
   rpc UpdateAnalysis(UpdateAnalysisRequest) returns (UpdateAnalysisResponse);
+  // Certifies or deprecates an analysis, or clears its status (owners). Not for cube pre-aggregations.
+  rpc SetAnalysisStatus(SetAnalysisStatusRequest) returns (SetAnalysisStatusResponse);
   // Rebuilds a table analysis now.
   rpc RefreshAnalysis(RefreshAnalysisRequest) returns (RefreshAnalysisResponse);
   // Refused while other analyses use it (SQL is never rewritten).
@@ -42,13 +44,20 @@ message Analysis {
   google.protobuf.Timestamp created_at = 10;
   google.protobuf.Timestamp updated_at = 11;
   google.protobuf.Timestamp refreshed_at = 12;
-  // After an update: analyses using this one that stopped working.
+  // After a create or update: each deprecated analysis it reads, then (update) each analysis using
+  // this one that stopped working.
   repeated string warnings = 13;
   // Placeholder name → type: a parameterized analysis (a table macro), read as name(…) with one
   // argument per parameter, in order of first use in its SQL.
   map<string, string> params = 14;
   // Set when it is a cube's pre-aggregation: it then changes only through the cube's YAML.
   optional string cube = 15;
+  AnalysisStatus status = 16;
+  // Why it has its status, or what to use instead.
+  optional string status_note = 17;
+  // Who gave the status (unset when that account is gone), and when.
+  optional int64 status_by = 18;
+  google.protobuf.Timestamp status_at = 19;
 }
 
 message ListAnalysesRequest {
@@ -91,6 +100,19 @@ message UpdateAnalysisRequest {
 }
 
 message UpdateAnalysisResponse {
+  Analysis analysis = 1;
+}
+
+message SetAnalysisStatusRequest {
+  int64 workspace_id = 1;
+  int64 analysis_id = 2;
+  // Unspecified clears the status.
+  AnalysisStatus status = 3;
+  // At most 500 characters; only with a status.
+  string note = 4;
+}
+
+message SetAnalysisStatusResponse {
   Analysis analysis = 1;
 }
 

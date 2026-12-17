@@ -146,9 +146,13 @@ workbench analyses save active_users --materialization table --sql 'SELECT ...'
 workbench analyses update monthly_revenue --file monthly_revenue.sql # prints analyses it broke
 workbench analyses refresh active_users
 workbench analyses rename active_users weekly_active_users           # refused while others use it
+workbench analyses status monthly_revenue certified                  # owners only
+workbench analyses status old_revenue deprecated --note "Use monthly_revenue"
 ```
 
 When `update` prints warnings, other analyses that use this one have stopped working. Fix them, or put the old SQL back.
+
+An analysis can be `certified` (reviewed, safe to build on) or `deprecated` (kept for what still reads it). `list` and `show` print the status. Prefer certified analyses, and don't build new SQL on deprecated ones: `save` and `update` warn when the SQL reads one, with the owner's note on what to use instead. Changing a certified analysis's SQL clears its certification.
 
 ## Cubes
 

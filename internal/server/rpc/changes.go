@@ -49,10 +49,11 @@ var changeTopics = map[string][]live.Topic{
 	workbenchv1connect.NotebookServiceRestoreRevisionProcedure:  {live.Notebooks},
 
 	// An analysis made from a cell links the cell to it.
-	workbenchv1connect.AnalysisServiceCreateAnalysisProcedure:  {live.Catalog, live.Notebooks},
-	workbenchv1connect.AnalysisServiceUpdateAnalysisProcedure:  {live.Catalog, live.Notebooks},
-	workbenchv1connect.AnalysisServiceRefreshAnalysisProcedure: {live.Catalog},
-	workbenchv1connect.AnalysisServiceRenameAnalysisProcedure:  {live.Catalog, live.Notebooks},
+	workbenchv1connect.AnalysisServiceCreateAnalysisProcedure:    {live.Catalog, live.Notebooks},
+	workbenchv1connect.AnalysisServiceUpdateAnalysisProcedure:    {live.Catalog, live.Notebooks},
+	workbenchv1connect.AnalysisServiceRefreshAnalysisProcedure:   {live.Catalog},
+	workbenchv1connect.AnalysisServiceSetAnalysisStatusProcedure: {live.Catalog},
+	workbenchv1connect.AnalysisServiceRenameAnalysisProcedure:    {live.Catalog, live.Notebooks},
 
 	workbenchv1connect.CatalogServiceRefreshSourceProcedure: {live.Catalog},
 	workbenchv1connect.CatalogServiceRefreshTableProcedure:  {live.Catalog},

@@ -25,6 +25,7 @@ import { ago, formatBytes, formatCount } from '@/lib/utils'
 import { openInConsole } from '@/lib/console-store'
 import { EditAnalysisDialog } from '@/components/edit-analysis-dialog'
 import { TableNotesDialog } from '@/components/table-notes-dialog'
+import { AnalysisStatusBadge, AnalysisStatusMenu } from '@/components/analysis-status'
 
 export const Route = createFileRoute('/w/$ws/t/$table')({ component: TablePage })
 
@@ -58,10 +59,10 @@ function TablePage() {
       </div>
     )
   // Remount per table so filters, sort and paging don't leak between tables.
-  return <TableView key={table} wsId={wsId} detail={detail} canEdit={workspace.role !== 'viewer'} />
+  return <TableView key={table} wsId={wsId} detail={detail} canEdit={workspace.role !== 'viewer'} isOwner={workspace.role === 'owner'} />
 }
 
-function TableView({ wsId, detail, canEdit }: { wsId: number; detail: TableDetail; canEdit: boolean }) {
+function TableView({ wsId, detail, canEdit, isOwner }: { wsId: number; detail: TableDetail; canEdit: boolean; isOwner: boolean }) {
   const navigate = useNavigate()
   const [filters, setFilters] = useState<Filter[]>([])
   const [sort, setSort] = useState<Sort>(null)
@@ -108,7 +109,7 @@ function TableView({ wsId, detail, canEdit }: { wsId: number; detail: TableDetai
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Header wsId={wsId} detail={detail} canEdit={canEdit} onOpenSql={() => { openInConsole(wsId, tableSql(detail.name, where, sort, tableFrom(detail.name, viewParams, values))); void navigate({ to: '/w/$ws/sql', params: { ws: String(wsId) } }) }} />
+      <Header wsId={wsId} detail={detail} canEdit={canEdit} isOwner={isOwner} onOpenSql={() => { openInConsole(wsId, tableSql(detail.name, where, sort, tableFrom(detail.name, viewParams, values))); void navigate({ to: '/w/$ws/sql', params: { ws: String(wsId) } }) }} />
       <div className="flex flex-wrap items-center gap-2 border-b px-6 py-2">
         <FilterIcon className="size-3.5 text-muted-foreground" />
         {filters.map((f, i) => (
@@ -170,7 +171,13 @@ function TableView({ wsId, detail, canEdit }: { wsId: number; detail: TableDetai
   )
 }
 
-function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: TableDetail; canEdit: boolean; onOpenSql: () => void }) {
+function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
+  wsId: number
+  detail: TableDetail
+  canEdit: boolean
+  isOwner: boolean
+  onOpenSql: () => void
+}) {
   const qc = useQueryClient()
   const navigate = useNavigate()
   const [deleting, setDeleting] = useState(false)
@@ -202,6 +209,7 @@ function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: Ta
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="font-mono text-xl font-semibold tracking-tight">{detail.name}</h1>
         <Badge variant="outline">{detail.kind}{an ? ` · ${an.materialization}` : ''}</Badge>
+        {an && <AnalysisStatusBadge status={an.status} note={an.statusNote} />}
         {cube && (
           <Badge variant="run" asChild>
             <Link to="/w/$ws/cubes/$cube" params={{ ws: String(wsId), cube }}>pre-aggregation of {cube}</Link>
@@ -214,6 +222,7 @@ function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: Ta
         </span>
         <div className="ml-auto flex items-center gap-1">
           {an && canEdit && !cube && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><PencilIcon /> Edit</Button>}
+          {an && isOwner && !cube && <AnalysisStatusMenu wsId={wsId} id={an.id} name={detail.name} status={an.status} note={an.statusNote} />}
           {canEdit && <Button size="sm" variant="outline" onClick={() => setNoting(true)}><StickyNoteIcon /> Notes</Button>}
           <Button size="sm" variant="outline" onClick={onOpenSql}><TerminalSquareIcon /> Open in SQL</Button>
           {canRefresh && (
@@ -252,7 +261,7 @@ function Header({ wsId, detail, canEdit, onOpenSql }: { wsId: number; detail: Ta
       {an && editing && (
         <EditAnalysisDialog
           wsId={wsId}
-          analysis={{ id: an.id, name: detail.name, sql: an.sql, materialization: an.materialization }}
+          analysis={{ id: an.id, name: detail.name, sql: an.sql, materialization: an.materialization, certified: an.status === 'certified' }}
           usedBy={detail.usedBy}
           open={editing}
           onOpenChange={setEditing}

@@ -169,7 +169,7 @@
     Mark analyses as trusted or deprecated; lineage warns when someone builds on a deprecated one.
   category: [governance, data-quality]
   priority: low
-  done: false
+  done: true
 
 - name: Column masking and row filters for viewers
   description: >-

@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 /** Rename, change the SQL or switch view/table for an analysis, wherever it was saved from. */
 export function EditAnalysisDialog({ wsId, analysis, usedBy, open, onOpenChange }: {
   wsId: number
-  analysis: { id: number; name: string; sql: string; materialization: Materialization }
+  analysis: { id: number; name: string; sql: string; materialization: Materialization; certified?: boolean }
   usedBy: string[]
   open: boolean
   onOpenChange: (o: boolean) => void
@@ -60,6 +60,7 @@ export function EditAnalysisDialog({ wsId, analysis, usedBy, open, onOpenChange 
             {usedBy.length > 0
               ? `Used by ${usedBy.join(', ')}: it can't be renamed until they stop using it, and you'll be warned if a change breaks them.`
               : 'Nothing else uses this analysis yet.'}
+            {analysis.certified && ' It is certified: saving new SQL clears the certification until an owner certifies it again.'}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">

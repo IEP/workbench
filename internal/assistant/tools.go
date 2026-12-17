@@ -296,6 +296,16 @@ func (t *Tools) describe(ctx context.Context, access entities.WorkspaceAccess, n
 		fmt.Fprintf(&sb, "Imported from: %s\n", info.Source.Origin.String)
 	}
 	if info.IsAnalysis {
+		switch tr := info.Analysis.Trust; tr.Status {
+		case entities.StatusCertified:
+			sb.WriteString("Certified by a workspace owner: prefer it over building the same numbers again.\n")
+		case entities.StatusDeprecated:
+			sb.WriteString("Deprecated: don't build new queries on it")
+			if tr.Note.Valid {
+				sb.WriteString(" (" + tr.Note.String + ")")
+			}
+			sb.WriteString(".\n")
+		}
 		fmt.Fprintf(&sb, "Analysis SQL: %s\n", info.Analysis.SQL)
 		if params := query.Placeholders(info.Analysis.SQL); len(params) > 0 {
 			args := make([]string, len(params))

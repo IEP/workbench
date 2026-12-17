@@ -6,7 +6,7 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { Materialization } from "./common_pb";
+import type { AnalysisStatus, Materialization } from "./common_pb";
 import { file_workbench_v1_common } from "./common_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/analysis.proto.
  */
 export const file_workbench_v1_analysis: GenFile = /*@__PURE__*/
-  fileDesc("Cht3b3JrYmVuY2gvdjEvYW5hbHlzaXMucHJvdG8SDHdvcmtiZW5jaC52MSKPBAoIQW5hbHlzaXMSCgoCaWQYASABKAMSDAoEbmFtZRgCIAEoCRILCgNzcWwYAyABKAkSNgoPbWF0ZXJpYWxpemF0aW9uGAQgASgOMh0ud29ya2JlbmNoLnYxLk1hdGVyaWFsaXphdGlvbhISCgpkZXBlbmRzX29uGAUgAygJEhAKCGV4dGVybmFsGAYgAygJEg8KB3VzZWRfYnkYByADKAkSFAoHY2VsbF9pZBgIIAEoA0gAiAEBEhgKC25vdGVib29rX2lkGAkgASgDSAGIAQESLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMcmVmcmVzaGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCgh3YXJuaW5ncxgNIAMoCRIyCgZwYXJhbXMYDiADKAsyIi53b3JrYmVuY2gudjEuQW5hbHlzaXMuUGFyYW1zRW50cnkSEQoEY3ViZRgPIAEoCUgCiAEBGi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCCgoIX2NlbGxfaWRCDgoMX25vdGVib29rX2lkQgcKBV9jdWJlIisKE0xpc3RBbmFseXNlc1JlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDIkAKFExpc3RBbmFseXNlc1Jlc3BvbnNlEigKCGFuYWx5c2VzGAEgAygLMhYud29ya2JlbmNoLnYxLkFuYWx5c2lzIk0KEkdldEFuYWx5c2lzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEwoLYW5hbHlzaXNfaWQYAiABKAMSDAoEbmFtZRgDIAEoCSI/ChNHZXRBbmFseXNpc1Jlc3BvbnNlEigKCGFuYWx5c2lzGAEgASgLMhYud29ya2JlbmNoLnYxLkFuYWx5c2lzIqIBChVDcmVhdGVBbmFseXNpc1JlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSCwoDc3FsGAMgASgJEjYKD21hdGVyaWFsaXphdGlvbhgEIAEoDjIdLndvcmtiZW5jaC52MS5NYXRlcmlhbGl6YXRpb24SFAoHY2VsbF9pZBgFIAEoA0gAiAEBQgoKCF9jZWxsX2lkIkIKFkNyZWF0ZUFuYWx5c2lzUmVzcG9uc2USKAoIYW5hbHlzaXMYASABKAsyFi53b3JrYmVuY2gudjEuQW5hbHlzaXMilAEKFVVwZGF0ZUFuYWx5c2lzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEwoLYW5hbHlzaXNfaWQYAiABKAMSEAoDc3FsGAMgASgJSACIAQESNgoPbWF0ZXJpYWxpemF0aW9uGAQgASgOMh0ud29ya2JlbmNoLnYxLk1hdGVyaWFsaXphdGlvbkIGCgRfc3FsIkIKFlVwZGF0ZUFuYWx5c2lzUmVzcG9uc2USKAoIYW5hbHlzaXMYASABKAsyFi53b3JrYmVuY2gudjEuQW5hbHlzaXMiQwoWUmVmcmVzaEFuYWx5c2lzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEwoLYW5hbHlzaXNfaWQYAiABKAMiQwoXUmVmcmVzaEFuYWx5c2lzUmVzcG9uc2USKAoIYW5hbHlzaXMYASABKAsyFi53b3JrYmVuY2gudjEuQW5hbHlzaXMiUAoVUmVuYW1lQW5hbHlzaXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxITCgthbmFseXNpc19pZBgCIAEoAxIMCgRuYW1lGAMgASgJIkIKFlJlbmFtZUFuYWx5c2lzUmVzcG9uc2USKAoIYW5hbHlzaXMYASABKAsyFi53b3JrYmVuY2gudjEuQW5hbHlzaXMyvQQKD0FuYWx5c2lzU2VydmljZRJaCgxMaXN0QW5hbHlzZXMSIS53b3JrYmVuY2gudjEuTGlzdEFuYWx5c2VzUmVxdWVzdBoiLndvcmtiZW5jaC52MS5MaXN0QW5hbHlzZXNSZXNwb25zZSIDkAIBElcKC0dldEFuYWx5c2lzEiAud29ya2JlbmNoLnYxLkdldEFuYWx5c2lzUmVxdWVzdBohLndvcmtiZW5jaC52MS5HZXRBbmFseXNpc1Jlc3BvbnNlIgOQAgESWwoOQ3JlYXRlQW5hbHlzaXMSIy53b3JrYmVuY2gudjEuQ3JlYXRlQW5hbHlzaXNSZXF1ZXN0GiQud29ya2JlbmNoLnYxLkNyZWF0ZUFuYWx5c2lzUmVzcG9uc2USWwoOVXBkYXRlQW5hbHlzaXMSIy53b3JrYmVuY2gudjEuVXBkYXRlQW5hbHlzaXNSZXF1ZXN0GiQud29ya2JlbmNoLnYxLlVwZGF0ZUFuYWx5c2lzUmVzcG9uc2USXgoPUmVmcmVzaEFuYWx5c2lzEiQud29ya2JlbmNoLnYxLlJlZnJlc2hBbmFseXNpc1JlcXVlc3QaJS53b3JrYmVuY2gudjEuUmVmcmVzaEFuYWx5c2lzUmVzcG9uc2USWwoOUmVuYW1lQW5hbHlzaXMSIy53b3JrYmVuY2gudjEuUmVuYW1lQW5hbHlzaXNSZXF1ZXN0GiQud29ya2JlbmNoLnYxLlJlbmFtZUFuYWx5c2lzUmVzcG9uc2VCN1o1Z2l0aHViLmNvbS9JRVAvd29ya2JlbmNoL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Cht3b3JrYmVuY2gvdjEvYW5hbHlzaXMucHJvdG8SDHdvcmtiZW5jaC52MSK8BQoIQW5hbHlzaXMSCgoCaWQYASABKAMSDAoEbmFtZRgCIAEoCRILCgNzcWwYAyABKAkSNgoPbWF0ZXJpYWxpemF0aW9uGAQgASgOMh0ud29ya2JlbmNoLnYxLk1hdGVyaWFsaXphdGlvbhISCgpkZXBlbmRzX29uGAUgAygJEhAKCGV4dGVybmFsGAYgAygJEg8KB3VzZWRfYnkYByADKAkSFAoHY2VsbF9pZBgIIAEoA0gAiAEBEhgKC25vdGVib29rX2lkGAkgASgDSAGIAQESLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMcmVmcmVzaGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCgh3YXJuaW5ncxgNIAMoCRIyCgZwYXJhbXMYDiADKAsyIi53b3JrYmVuY2gudjEuQW5hbHlzaXMuUGFyYW1zRW50cnkSEQoEY3ViZRgPIAEoCUgCiAEBEiwKBnN0YXR1cxgQIAEoDjIcLndvcmtiZW5jaC52MS5BbmFseXNpc1N0YXR1cxIYCgtzdGF0dXNfbm90ZRgRIAEoCUgDiAEBEhYKCXN0YXR1c19ieRgSIAEoA0gEiAEBEi0KCXN0YXR1c19hdBgTIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUIKCghfY2VsbF9pZEIOCgxfbm90ZWJvb2tfaWRCBwoFX2N1YmVCDgoMX3N0YXR1c19ub3RlQgwKCl9zdGF0dXNfYnkiKwoTTGlzdEFuYWx5c2VzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiQAoUTGlzdEFuYWx5c2VzUmVzcG9uc2USKAoIYW5hbHlzZXMYASADKAsyFi53b3JrYmVuY2gudjEuQW5hbHlzaXMiTQoSR2V0QW5hbHlzaXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxITCgthbmFseXNpc19pZBgCIAEoAxIMCgRuYW1lGAMgASgJIj8KE0dldEFuYWx5c2lzUmVzcG9uc2USKAoIYW5hbHlzaXMYASABKAsyFi53b3JrYmVuY2gudjEuQW5hbHlzaXMiogEKFUNyZWF0ZUFuYWx5c2lzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCRILCgNzcWwYAyABKAkSNgoPbWF0ZXJpYWxpemF0aW9uGAQgASgOMh0ud29ya2JlbmNoLnYxLk1hdGVyaWFsaXphdGlvbhIUCgdjZWxsX2lkGAUgASgDSACIAQFCCgoIX2NlbGxfaWQiQgoWQ3JlYXRlQW5hbHlzaXNSZXNwb25zZRIoCghhbmFseXNpcxgBIAEoCzIWLndvcmtiZW5jaC52MS5BbmFseXNpcyKUAQoVVXBkYXRlQW5hbHlzaXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxITCgthbmFseXNpc19pZBgCIAEoAxIQCgNzcWwYAyABKAlIAIgBARI2Cg9tYXRlcmlhbGl6YXRpb24YBCABKA4yHS53b3JrYmVuY2gudjEuTWF0ZXJpYWxpemF0aW9uQgYKBF9zcWwiQgoWVXBkYXRlQW5hbHlzaXNSZXNwb25zZRIoCghhbmFseXNpcxgBIAEoCzIWLndvcmtiZW5jaC52MS5BbmFseXNpcyKBAQoYU2V0QW5hbHlzaXNTdGF0dXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxITCgthbmFseXNpc19pZBgCIAEoAxIsCgZzdGF0dXMYAyABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXMSDAoEbm90ZRgEIAEoCSJFChlTZXRBbmFseXNpc1N0YXR1c1Jlc3BvbnNlEigKCGFuYWx5c2lzGAEgASgLMhYud29ya2JlbmNoLnYxLkFuYWx5c2lzIkMKFlJlZnJlc2hBbmFseXNpc1JlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEhMKC2FuYWx5c2lzX2lkGAIgASgDIkMKF1JlZnJlc2hBbmFseXNpc1Jlc3BvbnNlEigKCGFuYWx5c2lzGAEgASgLMhYud29ya2JlbmNoLnYxLkFuYWx5c2lzIlAKFVJlbmFtZUFuYWx5c2lzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEwoLYW5hbHlzaXNfaWQYAiABKAMSDAoEbmFtZRgDIAEoCSJCChZSZW5hbWVBbmFseXNpc1Jlc3BvbnNlEigKCGFuYWx5c2lzGAEgASgLMhYud29ya2JlbmNoLnYxLkFuYWx5c2lzMqMFCg9BbmFseXNpc1NlcnZpY2USWgoMTGlzdEFuYWx5c2VzEiEud29ya2JlbmNoLnYxLkxpc3RBbmFseXNlc1JlcXVlc3QaIi53b3JrYmVuY2gudjEuTGlzdEFuYWx5c2VzUmVzcG9uc2UiA5ACARJXCgtHZXRBbmFseXNpcxIgLndvcmtiZW5jaC52MS5HZXRBbmFseXNpc1JlcXVlc3QaIS53b3JrYmVuY2gudjEuR2V0QW5hbHlzaXNSZXNwb25zZSIDkAIBElsKDkNyZWF0ZUFuYWx5c2lzEiMud29ya2JlbmNoLnYxLkNyZWF0ZUFuYWx5c2lzUmVxdWVzdBokLndvcmtiZW5jaC52MS5DcmVhdGVBbmFseXNpc1Jlc3BvbnNlElsKDlVwZGF0ZUFuYWx5c2lzEiMud29ya2JlbmNoLnYxLlVwZGF0ZUFuYWx5c2lzUmVxdWVzdBokLndvcmtiZW5jaC52MS5VcGRhdGVBbmFseXNpc1Jlc3BvbnNlEmQKEVNldEFuYWx5c2lzU3RhdHVzEiYud29ya2JlbmNoLnYxLlNldEFuYWx5c2lzU3RhdHVzUmVxdWVzdBonLndvcmtiZW5jaC52MS5TZXRBbmFseXNpc1N0YXR1c1Jlc3BvbnNlEl4KD1JlZnJlc2hBbmFseXNpcxIkLndvcmtiZW5jaC52MS5SZWZyZXNoQW5hbHlzaXNSZXF1ZXN0GiUud29ya2JlbmNoLnYxLlJlZnJlc2hBbmFseXNpc1Jlc3BvbnNlElsKDlJlbmFtZUFuYWx5c2lzEiMud29ya2JlbmNoLnYxLlJlbmFtZUFuYWx5c2lzUmVxdWVzdBokLndvcmtiZW5jaC52MS5SZW5hbWVBbmFseXNpc1Jlc3BvbnNlQjdaNWdpdGh1Yi5jb20vSUVQL3dvcmtiZW5jaC9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.Analysis
@@ -85,7 +85,8 @@ export type Analysis = Message<"workbench.v1.Analysis"> & {
   refreshedAt?: Timestamp | undefined;
 
   /**
-   * After an update: analyses using this one that stopped working.
+   * After a create or update: each deprecated analysis it reads, then (update) each analysis using
+   * this one that stopped working.
    *
    * @generated from field: repeated string warnings = 13;
    */
@@ -105,6 +106,30 @@ export type Analysis = Message<"workbench.v1.Analysis"> & {
    * @generated from field: optional string cube = 15;
    */
   cube?: string | undefined;
+
+  /**
+   * @generated from field: workbench.v1.AnalysisStatus status = 16;
+   */
+  status: AnalysisStatus;
+
+  /**
+   * Why it has its status, or what to use instead.
+   *
+   * @generated from field: optional string status_note = 17;
+   */
+  statusNote?: string | undefined;
+
+  /**
+   * Who gave the status (unset when that account is gone), and when.
+   *
+   * @generated from field: optional int64 status_by = 18;
+   */
+  statusBy?: bigint | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp status_at = 19;
+   */
+  statusAt?: Timestamp | undefined;
 };
 
 /**
@@ -300,6 +325,59 @@ export const UpdateAnalysisResponseSchema: GenMessage<UpdateAnalysisResponse> = 
   messageDesc(file_workbench_v1_analysis, 8);
 
 /**
+ * @generated from message workbench.v1.SetAnalysisStatusRequest
+ */
+export type SetAnalysisStatusRequest = Message<"workbench.v1.SetAnalysisStatusRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * @generated from field: int64 analysis_id = 2;
+   */
+  analysisId: bigint;
+
+  /**
+   * Unspecified clears the status.
+   *
+   * @generated from field: workbench.v1.AnalysisStatus status = 3;
+   */
+  status: AnalysisStatus;
+
+  /**
+   * At most 500 characters; only with a status.
+   *
+   * @generated from field: string note = 4;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message workbench.v1.SetAnalysisStatusRequest.
+ * Use `create(SetAnalysisStatusRequestSchema)` to create a new message.
+ */
+export const SetAnalysisStatusRequestSchema: GenMessage<SetAnalysisStatusRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_analysis, 9);
+
+/**
+ * @generated from message workbench.v1.SetAnalysisStatusResponse
+ */
+export type SetAnalysisStatusResponse = Message<"workbench.v1.SetAnalysisStatusResponse"> & {
+  /**
+   * @generated from field: workbench.v1.Analysis analysis = 1;
+   */
+  analysis?: Analysis | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.SetAnalysisStatusResponse.
+ * Use `create(SetAnalysisStatusResponseSchema)` to create a new message.
+ */
+export const SetAnalysisStatusResponseSchema: GenMessage<SetAnalysisStatusResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_analysis, 10);
+
+/**
  * @generated from message workbench.v1.RefreshAnalysisRequest
  */
 export type RefreshAnalysisRequest = Message<"workbench.v1.RefreshAnalysisRequest"> & {
@@ -319,7 +397,7 @@ export type RefreshAnalysisRequest = Message<"workbench.v1.RefreshAnalysisReques
  * Use `create(RefreshAnalysisRequestSchema)` to create a new message.
  */
 export const RefreshAnalysisRequestSchema: GenMessage<RefreshAnalysisRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_analysis, 9);
+  messageDesc(file_workbench_v1_analysis, 11);
 
 /**
  * @generated from message workbench.v1.RefreshAnalysisResponse
@@ -336,7 +414,7 @@ export type RefreshAnalysisResponse = Message<"workbench.v1.RefreshAnalysisRespo
  * Use `create(RefreshAnalysisResponseSchema)` to create a new message.
  */
 export const RefreshAnalysisResponseSchema: GenMessage<RefreshAnalysisResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_analysis, 10);
+  messageDesc(file_workbench_v1_analysis, 12);
 
 /**
  * @generated from message workbench.v1.RenameAnalysisRequest
@@ -363,7 +441,7 @@ export type RenameAnalysisRequest = Message<"workbench.v1.RenameAnalysisRequest"
  * Use `create(RenameAnalysisRequestSchema)` to create a new message.
  */
 export const RenameAnalysisRequestSchema: GenMessage<RenameAnalysisRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_analysis, 11);
+  messageDesc(file_workbench_v1_analysis, 13);
 
 /**
  * @generated from message workbench.v1.RenameAnalysisResponse
@@ -380,7 +458,7 @@ export type RenameAnalysisResponse = Message<"workbench.v1.RenameAnalysisRespons
  * Use `create(RenameAnalysisResponseSchema)` to create a new message.
  */
 export const RenameAnalysisResponseSchema: GenMessage<RenameAnalysisResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_analysis, 12);
+  messageDesc(file_workbench_v1_analysis, 14);
 
 /**
  * Named analyses: a SELECT saved as a view or table in the workspace database, so other SQL uses it by
@@ -426,6 +504,16 @@ export const AnalysisService: GenService<{
     methodKind: "unary";
     input: typeof UpdateAnalysisRequestSchema;
     output: typeof UpdateAnalysisResponseSchema;
+  },
+  /**
+   * Certifies or deprecates an analysis, or clears its status (owners). Not for cube pre-aggregations.
+   *
+   * @generated from rpc workbench.v1.AnalysisService.SetAnalysisStatus
+   */
+  setAnalysisStatus: {
+    methodKind: "unary";
+    input: typeof SetAnalysisStatusRequestSchema;
+    output: typeof SetAnalysisStatusResponseSchema;
   },
   /**
    * Rebuilds a table analysis now.

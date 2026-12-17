@@ -58,7 +58,8 @@ type NewAnalysis struct {
 	CubeID null.Int
 }
 
-// Saved is an updated analysis with a warning for each dependent analysis that stopped working.
+// Saved is a created or updated analysis with warnings: each deprecated analysis it reads and, after
+// an update, each dependent analysis that stopped working.
 type Saved struct {
 	Analysis entities.Analysis
 	Warnings []string
@@ -107,7 +108,17 @@ func (s *Service) LinkedCell(ctx context.Context, analysisID int64) (c entities.
 
 // Create saves SQL (or the SQL of in.CellID's cell) as a view or table under a new name, after
 // checking it reads only this workspace and makes no dependency loop. The cell, if any, is linked to it.
-func (s *Service) Create(ctx context.Context, access entities.WorkspaceAccess, in NewAnalysis) (entities.Analysis, error) {
+// Reading a deprecated analysis is allowed, with a warning.
+func (s *Service) Create(ctx context.Context, access entities.WorkspaceAccess, in NewAnalysis) (Saved, error) {
+	a, err := s.create(ctx, access, in)
+	if err != nil {
+		return Saved{}, err
+	}
+	warnings, err := s.deprecatedReads(ctx, access, a.DependsOn)
+	return Saved{Analysis: a, Warnings: warnings}, err
+}
+
+func (s *Service) create(ctx context.Context, access entities.WorkspaceAccess, in NewAnalysis) (entities.Analysis, error) {
 	if err := requireEditor(access); err != nil {
 		return entities.Analysis{}, err
 	}
@@ -273,6 +284,10 @@ func (s *Service) update(ctx context.Context, access entities.WorkspaceAccess, a
 		if err != nil {
 			return err
 		}
+		// Certification vouches for the SQL that was reviewed; a refresh re-runs that same SQL.
+		if sql != x.SQL && x.Trust.Status == entities.StatusCertified {
+			x.Trust = entities.Trust{}
+		}
 		x.SQL, x.Materialization, x.DependsOn, x.External = sql, mat, found.Tables, found.Functions
 		x.UpdatedAt = entities.Now()
 		if mat == entities.MaterializeTable {
@@ -284,11 +299,88 @@ func (s *Service) update(ctx context.Context, access entities.WorkspaceAccess, a
 	if err != nil {
 		return Saved{}, err
 	}
-	warnings, err := s.checkDependents(ctx, access, a.Name)
+	warnings, err := s.deprecatedReads(ctx, access, saved.DependsOn)
 	if err != nil {
 		return Saved{}, err
 	}
-	return Saved{Analysis: saved, Warnings: warnings}, nil
+	broken, err := s.checkDependents(ctx, access, a.Name)
+	if err != nil {
+		return Saved{}, err
+	}
+	return Saved{Analysis: saved, Warnings: append(warnings, broken...)}, nil
+}
+
+// SetStatus certifies or deprecates an analysis, or clears its status (StatusNone). Owners only: a
+// certification anyone could give would vouch for nothing. A cube's pre-aggregation follows its cube
+// and takes no status of its own.
+func (s *Service) SetStatus(ctx context.Context, access entities.WorkspaceAccess, id int64, status entities.AnalysisStatus, note string) (entities.Analysis, error) {
+	if !access.Role.AtLeast(entities.RoleOwner) {
+		return entities.Analysis{}, apperr.Forbidden("Only owners can certify or deprecate analyses")
+	}
+	switch status {
+	case entities.StatusNone, entities.StatusCertified, entities.StatusDeprecated:
+	default:
+		return entities.Analysis{}, apperr.Invalid("status must be certified, deprecated or none")
+	}
+	note = strings.TrimSpace(note)
+	if len([]rune(note)) > maxStatusNote {
+		return entities.Analysis{}, apperr.Invalid("Keep the note under %d characters", maxStatusNote)
+	}
+	if status == entities.StatusNone && note != "" {
+		return entities.Analysis{}, apperr.Invalid("A note goes with a status; give certified or deprecated")
+	}
+	var saved entities.Analysis
+	err := s.tx.Execute(ctx, func(ctx context.Context) error {
+		a, err := s.analyses.Get(ctx, access.WorkspaceID(), id)
+		if errors.Is(err, entities.ErrNotFound) {
+			return apperr.NotFound("Analysis not found")
+		} else if err != nil {
+			return err
+		}
+		if a.CubeID.Valid {
+			return errOwned(a.Name)
+		}
+		a.Trust = entities.Trust{}
+		if status != entities.StatusNone {
+			a.Trust = entities.Trust{
+				Status: status, Note: null.NewString(note, note != ""), By: null.IntFrom(access.UserID),
+				At: null.TimeFrom(entities.Now()),
+			}
+		}
+		saved = a
+		return s.analyses.Update(ctx, a)
+	})
+	return saved, err
+}
+
+// maxStatusNote bounds a status note, in characters.
+const maxStatusNote = 500
+
+// deprecatedReads warns about each deprecated analysis that dependsOn names, with its note.
+func (s *Service) deprecatedReads(ctx context.Context, access entities.WorkspaceAccess, dependsOn []string) ([]string, error) {
+	all, err := s.List(ctx, access)
+	if err != nil {
+		return nil, err
+	}
+	return DeprecatedReads(all, dependsOn), nil
+}
+
+// DeprecatedReads warns about each analysis of all that is deprecated and that dependsOn names
+// (any case), in dependsOn's order.
+func DeprecatedReads(all []entities.Analysis, dependsOn []string) []string {
+	warnings := []string{}
+	for _, d := range dependsOn {
+		a, ok := findAnalysis(all, d)
+		if !ok || a.Trust.Status != entities.StatusDeprecated {
+			continue
+		}
+		w := "'" + a.Name + "' is deprecated"
+		if a.Trust.Note.Valid {
+			w += ": " + a.Trust.Note.String
+		}
+		warnings = append(warnings, w)
+	}
+	return warnings
 }
 
 // Refresh re-runs a table analysis and swaps the result in atomically. Views are always current.

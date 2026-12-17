@@ -144,5 +144,5 @@ func (e env) create(t *testing.T, name, sql string, mat entities.Materialization
 	if err != nil {
 		t.Fatalf("create %s: %v", name, err)
 	}
-	return a
+	return a.Analysis
 }

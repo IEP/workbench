@@ -197,6 +197,28 @@ func materializationToProto(m entities.Materialization) v1.Materialization {
 	return v1.Materialization_MATERIALIZATION_UNSPECIFIED
 }
 
+func analysisStatusToProto(s entities.AnalysisStatus) v1.AnalysisStatus {
+	switch s {
+	case entities.StatusCertified:
+		return v1.AnalysisStatus_ANALYSIS_STATUS_CERTIFIED
+	case entities.StatusDeprecated:
+		return v1.AnalysisStatus_ANALYSIS_STATUS_DEPRECATED
+	}
+	return v1.AnalysisStatus_ANALYSIS_STATUS_UNSPECIFIED
+}
+
+func analysisStatusFromProto(s v1.AnalysisStatus) (entities.AnalysisStatus, error) {
+	switch s {
+	case v1.AnalysisStatus_ANALYSIS_STATUS_UNSPECIFIED:
+		return entities.StatusNone, nil
+	case v1.AnalysisStatus_ANALYSIS_STATUS_CERTIFIED:
+		return entities.StatusCertified, nil
+	case v1.AnalysisStatus_ANALYSIS_STATUS_DEPRECATED:
+		return entities.StatusDeprecated, nil
+	}
+	return "", apperr.Invalid("unknown analysis status %d", s)
+}
+
 // MaterializationFromProto reads a materialization; unspecified is "" (the caller picks a default).
 func MaterializationFromProto(m v1.Materialization) entities.Materialization {
 	switch m {

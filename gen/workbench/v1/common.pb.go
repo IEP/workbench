@@ -183,6 +183,58 @@ func (Materialization) EnumDescriptor() ([]byte, []int) {
 	return file_workbench_v1_common_proto_rawDescGZIP(), []int{2}
 }
 
+// Whether an analysis is vouched for. Unspecified: neither certified nor deprecated.
+type AnalysisStatus int32
+
+const (
+	AnalysisStatus_ANALYSIS_STATUS_UNSPECIFIED AnalysisStatus = 0
+	// Reviewed by an owner: safe to build on. Changing its SQL clears it.
+	AnalysisStatus_ANALYSIS_STATUS_CERTIFIED AnalysisStatus = 1
+	// Kept for what still reads it; building on it warns.
+	AnalysisStatus_ANALYSIS_STATUS_DEPRECATED AnalysisStatus = 2
+)
+
+// Enum value maps for AnalysisStatus.
+var (
+	AnalysisStatus_name = map[int32]string{
+		0: "ANALYSIS_STATUS_UNSPECIFIED",
+		1: "ANALYSIS_STATUS_CERTIFIED",
+		2: "ANALYSIS_STATUS_DEPRECATED",
+	}
+	AnalysisStatus_value = map[string]int32{
+		"ANALYSIS_STATUS_UNSPECIFIED": 0,
+		"ANALYSIS_STATUS_CERTIFIED":   1,
+		"ANALYSIS_STATUS_DEPRECATED":  2,
+	}
+)
+
+func (x AnalysisStatus) Enum() *AnalysisStatus {
+	p := new(AnalysisStatus)
+	*p = x
+	return p
+}
+
+func (x AnalysisStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AnalysisStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_common_proto_enumTypes[3].Descriptor()
+}
+
+func (AnalysisStatus) Type() protoreflect.EnumType {
+	return &file_workbench_v1_common_proto_enumTypes[3]
+}
+
+func (x AnalysisStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AnalysisStatus.Descriptor instead.
+func (AnalysisStatus) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_common_proto_rawDescGZIP(), []int{3}
+}
+
 type CellKind int32
 
 const (
@@ -226,11 +278,11 @@ func (x CellKind) String() string {
 }
 
 func (CellKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_workbench_v1_common_proto_enumTypes[3].Descriptor()
+	return file_workbench_v1_common_proto_enumTypes[4].Descriptor()
 }
 
 func (CellKind) Type() protoreflect.EnumType {
-	return &file_workbench_v1_common_proto_enumTypes[3]
+	return &file_workbench_v1_common_proto_enumTypes[4]
 }
 
 func (x CellKind) Number() protoreflect.EnumNumber {
@@ -239,7 +291,7 @@ func (x CellKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CellKind.Descriptor instead.
 func (CellKind) EnumDescriptor() ([]byte, []int) {
-	return file_workbench_v1_common_proto_rawDescGZIP(), []int{3}
+	return file_workbench_v1_common_proto_rawDescGZIP(), []int{4}
 }
 
 type Workspace struct {
@@ -878,7 +930,11 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\x0fMaterialization\x12\x1f\n" +
 	"\x1bMATERIALIZATION_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14MATERIALIZATION_VIEW\x10\x01\x12\x19\n" +
-	"\x15MATERIALIZATION_TABLE\x10\x02*\x8b\x01\n" +
+	"\x15MATERIALIZATION_TABLE\x10\x02*p\n" +
+	"\x0eAnalysisStatus\x12\x1f\n" +
+	"\x1bANALYSIS_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19ANALYSIS_STATUS_CERTIFIED\x10\x01\x12\x1e\n" +
+	"\x1aANALYSIS_STATUS_DEPRECATED\x10\x02*\x8b\x01\n" +
 	"\bCellKind\x12\x19\n" +
 	"\x15CELL_KIND_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rCELL_KIND_SQL\x10\x01\x12\x13\n" +
@@ -899,32 +955,33 @@ func file_workbench_v1_common_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_common_proto_rawDescData
 }
 
-var file_workbench_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_workbench_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_workbench_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_workbench_v1_common_proto_goTypes = []any{
 	(Role)(0),                     // 0: workbench.v1.Role
 	(TableKind)(0),                // 1: workbench.v1.TableKind
 	(Materialization)(0),          // 2: workbench.v1.Materialization
-	(CellKind)(0),                 // 3: workbench.v1.CellKind
-	(*Workspace)(nil),             // 4: workbench.v1.Workspace
-	(*User)(nil),                  // 5: workbench.v1.User
-	(*Column)(nil),                // 6: workbench.v1.Column
-	(*TableInfo)(nil),             // 7: workbench.v1.TableInfo
-	(*Source)(nil),                // 8: workbench.v1.Source
-	(*Cell)(nil),                  // 9: workbench.v1.Cell
-	(*StreamError)(nil),           // 10: workbench.v1.StreamError
-	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),       // 12: google.protobuf.Struct
+	(AnalysisStatus)(0),           // 3: workbench.v1.AnalysisStatus
+	(CellKind)(0),                 // 4: workbench.v1.CellKind
+	(*Workspace)(nil),             // 5: workbench.v1.Workspace
+	(*User)(nil),                  // 6: workbench.v1.User
+	(*Column)(nil),                // 7: workbench.v1.Column
+	(*TableInfo)(nil),             // 8: workbench.v1.TableInfo
+	(*Source)(nil),                // 9: workbench.v1.Source
+	(*Cell)(nil),                  // 10: workbench.v1.Cell
+	(*StreamError)(nil),           // 11: workbench.v1.StreamError
+	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),       // 13: google.protobuf.Struct
 }
 var file_workbench_v1_common_proto_depIdxs = []int32{
 	0,  // 0: workbench.v1.Workspace.role:type_name -> workbench.v1.Role
 	1,  // 1: workbench.v1.TableInfo.kind:type_name -> workbench.v1.TableKind
-	6,  // 2: workbench.v1.TableInfo.columns:type_name -> workbench.v1.Column
-	11, // 3: workbench.v1.Source.created_at:type_name -> google.protobuf.Timestamp
-	11, // 4: workbench.v1.Source.refreshed_at:type_name -> google.protobuf.Timestamp
-	3,  // 5: workbench.v1.Cell.kind:type_name -> workbench.v1.CellKind
-	12, // 6: workbench.v1.Cell.config:type_name -> google.protobuf.Struct
-	11, // 7: workbench.v1.Cell.updated_at:type_name -> google.protobuf.Timestamp
+	7,  // 2: workbench.v1.TableInfo.columns:type_name -> workbench.v1.Column
+	12, // 3: workbench.v1.Source.created_at:type_name -> google.protobuf.Timestamp
+	12, // 4: workbench.v1.Source.refreshed_at:type_name -> google.protobuf.Timestamp
+	4,  // 5: workbench.v1.Cell.kind:type_name -> workbench.v1.CellKind
+	13, // 6: workbench.v1.Cell.config:type_name -> google.protobuf.Struct
+	12, // 7: workbench.v1.Cell.updated_at:type_name -> google.protobuf.Timestamp
 	8,  // [8:8] is the sub-list for method output_type
 	8,  // [8:8] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
@@ -945,7 +1002,7 @@ func file_workbench_v1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_common_proto_rawDesc), len(file_workbench_v1_common_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,

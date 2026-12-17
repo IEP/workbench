@@ -39,6 +39,8 @@ export type TableInfo = {
   description: string
 }
 export type Materialization = 'view' | 'table'
+/** Certified: reviewed by an owner, safe to build on. Deprecated: kept for what reads it; building on it warns. */
+export type AnalysisStatus = 'certified' | 'deprecated' | null
 export type Analysis = {
   id: number
   name: string
@@ -57,6 +59,12 @@ export type Analysis = {
   params: Record<string, string>
   /** Set when it is a cube's pre-aggregation: it then changes only through the cube's YAML. */
   cube: string | null
+  status: AnalysisStatus
+  /** Why it has its status, or what to use instead. */
+  statusNote: string | null
+  /** The user who gave the status, when that account still exists. */
+  statusBy: number | null
+  statusAt: string | null
 }
 export type TableDetail = {
   name: string
@@ -66,7 +74,15 @@ export type TableDetail = {
   bytes: number | null
   columns: Column[]
   source: Source | null
-  analysis: { id: number; materialization: Materialization; sql: string; refreshedAt: string | null; params: Record<string, string> } | null
+  analysis: {
+    id: number
+    materialization: Materialization
+    sql: string
+    refreshedAt: string | null
+    params: Record<string, string>
+    status: AnalysisStatus
+    statusNote: string | null
+  } | null
   dependsOn: string[]
   usedBy: string[]
   /** Set for refreshable tables (snapshot imports, table analyses). */
@@ -84,6 +100,8 @@ export type LineageNode = {
   detail: string | null
   broken: boolean
   rows: number | null
+  /** Analyses only. */
+  status: AnalysisStatus
 }
 export type Lineage = { nodes: LineageNode[]; edges: { from: string; to: string }[] }
 export type Source = {
@@ -563,6 +581,12 @@ const MATERIALIZATIONS: Record<commonPb.Materialization, Materialization> = {
   [commonPb.Materialization.TABLE]: 'table',
 }
 const toMaterialization = (m: commonPb.Materialization): Materialization => MATERIALIZATIONS[m] ?? 'view'
+const toAnalysisStatus = (s: commonPb.AnalysisStatus): AnalysisStatus =>
+  s === commonPb.AnalysisStatus.CERTIFIED ? 'certified' : s === commonPb.AnalysisStatus.DEPRECATED ? 'deprecated' : null
+const ANALYSIS_STATUS = {
+  certified: commonPb.AnalysisStatus.CERTIFIED,
+  deprecated: commonPb.AnalysisStatus.DEPRECATED,
+} as const
 const MATERIALIZATION: Record<Materialization, commonPb.Materialization> = {
   view: commonPb.Materialization.VIEW,
   table: commonPb.Materialization.TABLE,
@@ -648,6 +672,10 @@ const toAnalysis = (a: analysisPb.Analysis): Analysis => ({
   warnings: a.warnings,
   params: { ...a.params },
   cube: opt(a.cube),
+  status: toAnalysisStatus(a.status),
+  statusNote: opt(a.statusNote),
+  statusBy: optNum(a.statusBy),
+  statusAt: iso(a.statusAt),
 })
 
 const toSchedule = (s: catalogPb.RefreshSchedule): RefreshSchedule => ({
@@ -673,6 +701,8 @@ const toTableDetail = (t: catalogPb.TableDetail): TableDetail => ({
         sql: t.analysis.sql,
         refreshedAt: iso(t.analysis.refreshedAt),
         params: { ...t.analysis.params },
+        status: toAnalysisStatus(t.analysis.status),
+        statusNote: opt(t.analysis.statusNote),
       }
     : null,
   dependsOn: t.dependsOn,
@@ -699,6 +729,7 @@ const toLineage = (l: catalogPb.GetLineageResponse): Lineage => ({
     detail: opt(n.detail),
     broken: n.broken,
     rows: optNum(n.rows),
+    status: toAnalysisStatus(n.status),
   })),
   edges: l.edges.map((e) => ({ from: e.from, to: e.to })),
 })
@@ -1227,6 +1258,17 @@ export const api = {
     }),
   refreshAnalysis: (wsId: number, id: number) =>
     call(async () => toAnalysis(must((await rpc.analysis.refreshAnalysis({ ...W(wsId), analysisId: big(id) })).analysis, 'analysis'))),
+  /** Owners only; null clears the status. The note goes with a status. */
+  setAnalysisStatus: (wsId: number, id: number, status: AnalysisStatus, note = '') =>
+    call(async () => {
+      const r = await rpc.analysis.setAnalysisStatus({
+        ...W(wsId),
+        analysisId: big(id),
+        status: status ? ANALYSIS_STATUS[status] : commonPb.AnalysisStatus.UNSPECIFIED,
+        note,
+      })
+      return toAnalysis(must(r.analysis, 'analysis'))
+    }),
   renameAnalysis: (wsId: number, id: number, name: string) =>
     call(async () => toAnalysis(must((await rpc.analysis.renameAnalysis({ ...W(wsId), analysisId: big(id), name })).analysis, 'analysis'))),
   table: (wsId: number, name: string) => call(async () => toTableDetail(must((await rpc.catalog.getTable({ ...W(wsId), name })).table, 'table'))),

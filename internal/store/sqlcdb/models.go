@@ -39,6 +39,10 @@ type Analysis struct {
 	RefreshError        null.String
 	RefreshScheduledBy  null.Int
 	CubeID              null.Int
+	Status              null.String
+	StatusNote          null.String
+	StatusBy            null.Int
+	StatusAt            null.Time
 }
 
 type ApiToken struct {

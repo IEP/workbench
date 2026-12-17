@@ -275,6 +275,8 @@ type AnalysisRef struct {
 	// Placeholder name → type: a parameterized analysis (a table macro), read as name(…) with one
 	// argument per parameter, in order of first use in its SQL.
 	Params        map[string]string `protobuf:"bytes,5,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Status        AnalysisStatus    `protobuf:"varint,6,opt,name=status,proto3,enum=workbench.v1.AnalysisStatus" json:"status,omitempty"`
+	StatusNote    *string           `protobuf:"bytes,7,opt,name=status_note,json=statusNote,proto3,oneof" json:"status_note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -342,6 +344,20 @@ func (x *AnalysisRef) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *AnalysisRef) GetStatus() AnalysisStatus {
+	if x != nil {
+		return x.Status
+	}
+	return AnalysisStatus_ANALYSIS_STATUS_UNSPECIFIED
+}
+
+func (x *AnalysisRef) GetStatusNote() string {
+	if x != nil && x.StatusNote != nil {
+		return *x.StatusNote
+	}
+	return ""
 }
 
 type TableDetail struct {
@@ -1176,11 +1192,13 @@ type LineageNode struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// source | analysis | table | view | cube | external | missing
-	Kind          string  `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
-	Label         string  `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
-	Detail        *string `protobuf:"bytes,4,opt,name=detail,proto3,oneof" json:"detail,omitempty"`
-	Broken        bool    `protobuf:"varint,6,opt,name=broken,proto3" json:"broken,omitempty"`
-	Rows          *int64  `protobuf:"varint,7,opt,name=rows,proto3,oneof" json:"rows,omitempty"`
+	Kind   string  `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Label  string  `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	Detail *string `protobuf:"bytes,4,opt,name=detail,proto3,oneof" json:"detail,omitempty"`
+	Broken bool    `protobuf:"varint,6,opt,name=broken,proto3" json:"broken,omitempty"`
+	Rows   *int64  `protobuf:"varint,7,opt,name=rows,proto3,oneof" json:"rows,omitempty"`
+	// Analyses only.
+	Status        AnalysisStatus `protobuf:"varint,8,opt,name=status,proto3,enum=workbench.v1.AnalysisStatus" json:"status,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1255,6 +1273,13 @@ func (x *LineageNode) GetRows() int64 {
 		return *x.Rows
 	}
 	return 0
+}
+
+func (x *LineageNode) GetStatus() AnalysisStatus {
+	if x != nil {
+		return x.Status
+	}
+	return AnalysisStatus_ANALYSIS_STATUS_UNSPECIFIED
 }
 
 type LineageEdge struct {
@@ -1539,16 +1564,20 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\n" +
 	"last_error\x18\x03 \x01(\tH\x01R\tlastError\x88\x01\x01B\x10\n" +
 	"\x0e_every_minutesB\r\n" +
-	"\v_last_error\"\xb1\x02\n" +
+	"\v_last_error\"\x9d\x03\n" +
 	"\vAnalysisRef\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12G\n" +
 	"\x0fmaterialization\x18\x02 \x01(\x0e2\x1d.workbench.v1.MaterializationR\x0fmaterialization\x12\x10\n" +
 	"\x03sql\x18\x03 \x01(\tR\x03sql\x12=\n" +
 	"\frefreshed_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\vrefreshedAt\x12=\n" +
-	"\x06params\x18\x05 \x03(\v2%.workbench.v1.AnalysisRef.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\x05 \x03(\v2%.workbench.v1.AnalysisRef.ParamsEntryR\x06params\x124\n" +
+	"\x06status\x18\x06 \x01(\x0e2\x1c.workbench.v1.AnalysisStatusR\x06status\x12$\n" +
+	"\vstatus_note\x18\a \x01(\tH\x00R\n" +
+	"statusNote\x88\x01\x01\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf9\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0e\n" +
+	"\f_status_note\"\xf9\x03\n" +
 	"\vTableDetail\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.workbench.v1.TableKindR\x04kind\x12\x16\n" +
@@ -1615,14 +1644,15 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\acascade\x18\x03 \x01(\bR\acascade\"/\n" +
 	"\x13DeleteTableResponse\x12\x18\n" +
-	"\adropped\x18\x01 \x03(\tR\adropped\"\xb5\x01\n" +
+	"\adropped\x18\x01 \x03(\tR\adropped\"\xeb\x01\n" +
 	"\vLineageNode\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05label\x18\x03 \x01(\tR\x05label\x12\x1b\n" +
 	"\x06detail\x18\x04 \x01(\tH\x00R\x06detail\x88\x01\x01\x12\x16\n" +
 	"\x06broken\x18\x06 \x01(\bR\x06broken\x12\x17\n" +
-	"\x04rows\x18\a \x01(\x03H\x01R\x04rows\x88\x01\x01B\t\n" +
+	"\x04rows\x18\a \x01(\x03H\x01R\x04rows\x88\x01\x01\x124\n" +
+	"\x06status\x18\b \x01(\x0e2\x1c.workbench.v1.AnalysisStatusR\x06statusB\t\n" +
 	"\a_detailB\a\n" +
 	"\x05_rowsJ\x04\b\x05\x10\x06R\x04live\"1\n" +
 	"\vLineageEdge\x12\x12\n" +
@@ -1696,8 +1726,9 @@ var file_workbench_v1_catalog_proto_goTypes = []any{
 	(*Source)(nil),                // 26: workbench.v1.Source
 	(*timestamppb.Timestamp)(nil), // 27: google.protobuf.Timestamp
 	(Materialization)(0),          // 28: workbench.v1.Materialization
-	(TableKind)(0),                // 29: workbench.v1.TableKind
-	(*Column)(nil),                // 30: workbench.v1.Column
+	(AnalysisStatus)(0),           // 29: workbench.v1.AnalysisStatus
+	(TableKind)(0),                // 30: workbench.v1.TableKind
+	(*Column)(nil),                // 31: workbench.v1.Column
 }
 var file_workbench_v1_catalog_proto_depIdxs = []int32{
 	26, // 0: workbench.v1.ListSourcesResponse.sources:type_name -> workbench.v1.Source
@@ -1706,41 +1737,43 @@ var file_workbench_v1_catalog_proto_depIdxs = []int32{
 	28, // 3: workbench.v1.AnalysisRef.materialization:type_name -> workbench.v1.Materialization
 	27, // 4: workbench.v1.AnalysisRef.refreshed_at:type_name -> google.protobuf.Timestamp
 	25, // 5: workbench.v1.AnalysisRef.params:type_name -> workbench.v1.AnalysisRef.ParamsEntry
-	29, // 6: workbench.v1.TableDetail.kind:type_name -> workbench.v1.TableKind
-	30, // 7: workbench.v1.TableDetail.columns:type_name -> workbench.v1.Column
-	26, // 8: workbench.v1.TableDetail.source:type_name -> workbench.v1.Source
-	5,  // 9: workbench.v1.TableDetail.analysis:type_name -> workbench.v1.AnalysisRef
-	4,  // 10: workbench.v1.TableDetail.schedule:type_name -> workbench.v1.RefreshSchedule
-	6,  // 11: workbench.v1.GetTableResponse.table:type_name -> workbench.v1.TableDetail
-	9,  // 12: workbench.v1.ColumnProfile.top:type_name -> workbench.v1.ValueCount
-	10, // 13: workbench.v1.ProfileTableResponse.columns:type_name -> workbench.v1.ColumnProfile
-	4,  // 14: workbench.v1.ScheduleTableResponse.schedule:type_name -> workbench.v1.RefreshSchedule
-	19, // 15: workbench.v1.GetLineageResponse.nodes:type_name -> workbench.v1.LineageNode
-	20, // 16: workbench.v1.GetLineageResponse.edges:type_name -> workbench.v1.LineageEdge
-	6,  // 17: workbench.v1.SetTableNoteResponse.table:type_name -> workbench.v1.TableDetail
-	0,  // 18: workbench.v1.CatalogService.ListSources:input_type -> workbench.v1.ListSourcesRequest
-	2,  // 19: workbench.v1.CatalogService.RefreshSource:input_type -> workbench.v1.RefreshSourceRequest
-	7,  // 20: workbench.v1.CatalogService.GetTable:input_type -> workbench.v1.GetTableRequest
-	11, // 21: workbench.v1.CatalogService.ProfileTable:input_type -> workbench.v1.ProfileTableRequest
-	13, // 22: workbench.v1.CatalogService.RefreshTable:input_type -> workbench.v1.RefreshTableRequest
-	15, // 23: workbench.v1.CatalogService.ScheduleTable:input_type -> workbench.v1.ScheduleTableRequest
-	17, // 24: workbench.v1.CatalogService.DeleteTable:input_type -> workbench.v1.DeleteTableRequest
-	23, // 25: workbench.v1.CatalogService.SetTableNote:input_type -> workbench.v1.SetTableNoteRequest
-	21, // 26: workbench.v1.CatalogService.GetLineage:input_type -> workbench.v1.GetLineageRequest
-	1,  // 27: workbench.v1.CatalogService.ListSources:output_type -> workbench.v1.ListSourcesResponse
-	3,  // 28: workbench.v1.CatalogService.RefreshSource:output_type -> workbench.v1.RefreshSourceResponse
-	8,  // 29: workbench.v1.CatalogService.GetTable:output_type -> workbench.v1.GetTableResponse
-	12, // 30: workbench.v1.CatalogService.ProfileTable:output_type -> workbench.v1.ProfileTableResponse
-	14, // 31: workbench.v1.CatalogService.RefreshTable:output_type -> workbench.v1.RefreshTableResponse
-	16, // 32: workbench.v1.CatalogService.ScheduleTable:output_type -> workbench.v1.ScheduleTableResponse
-	18, // 33: workbench.v1.CatalogService.DeleteTable:output_type -> workbench.v1.DeleteTableResponse
-	24, // 34: workbench.v1.CatalogService.SetTableNote:output_type -> workbench.v1.SetTableNoteResponse
-	22, // 35: workbench.v1.CatalogService.GetLineage:output_type -> workbench.v1.GetLineageResponse
-	27, // [27:36] is the sub-list for method output_type
-	18, // [18:27] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	29, // 6: workbench.v1.AnalysisRef.status:type_name -> workbench.v1.AnalysisStatus
+	30, // 7: workbench.v1.TableDetail.kind:type_name -> workbench.v1.TableKind
+	31, // 8: workbench.v1.TableDetail.columns:type_name -> workbench.v1.Column
+	26, // 9: workbench.v1.TableDetail.source:type_name -> workbench.v1.Source
+	5,  // 10: workbench.v1.TableDetail.analysis:type_name -> workbench.v1.AnalysisRef
+	4,  // 11: workbench.v1.TableDetail.schedule:type_name -> workbench.v1.RefreshSchedule
+	6,  // 12: workbench.v1.GetTableResponse.table:type_name -> workbench.v1.TableDetail
+	9,  // 13: workbench.v1.ColumnProfile.top:type_name -> workbench.v1.ValueCount
+	10, // 14: workbench.v1.ProfileTableResponse.columns:type_name -> workbench.v1.ColumnProfile
+	4,  // 15: workbench.v1.ScheduleTableResponse.schedule:type_name -> workbench.v1.RefreshSchedule
+	29, // 16: workbench.v1.LineageNode.status:type_name -> workbench.v1.AnalysisStatus
+	19, // 17: workbench.v1.GetLineageResponse.nodes:type_name -> workbench.v1.LineageNode
+	20, // 18: workbench.v1.GetLineageResponse.edges:type_name -> workbench.v1.LineageEdge
+	6,  // 19: workbench.v1.SetTableNoteResponse.table:type_name -> workbench.v1.TableDetail
+	0,  // 20: workbench.v1.CatalogService.ListSources:input_type -> workbench.v1.ListSourcesRequest
+	2,  // 21: workbench.v1.CatalogService.RefreshSource:input_type -> workbench.v1.RefreshSourceRequest
+	7,  // 22: workbench.v1.CatalogService.GetTable:input_type -> workbench.v1.GetTableRequest
+	11, // 23: workbench.v1.CatalogService.ProfileTable:input_type -> workbench.v1.ProfileTableRequest
+	13, // 24: workbench.v1.CatalogService.RefreshTable:input_type -> workbench.v1.RefreshTableRequest
+	15, // 25: workbench.v1.CatalogService.ScheduleTable:input_type -> workbench.v1.ScheduleTableRequest
+	17, // 26: workbench.v1.CatalogService.DeleteTable:input_type -> workbench.v1.DeleteTableRequest
+	23, // 27: workbench.v1.CatalogService.SetTableNote:input_type -> workbench.v1.SetTableNoteRequest
+	21, // 28: workbench.v1.CatalogService.GetLineage:input_type -> workbench.v1.GetLineageRequest
+	1,  // 29: workbench.v1.CatalogService.ListSources:output_type -> workbench.v1.ListSourcesResponse
+	3,  // 30: workbench.v1.CatalogService.RefreshSource:output_type -> workbench.v1.RefreshSourceResponse
+	8,  // 31: workbench.v1.CatalogService.GetTable:output_type -> workbench.v1.GetTableResponse
+	12, // 32: workbench.v1.CatalogService.ProfileTable:output_type -> workbench.v1.ProfileTableResponse
+	14, // 33: workbench.v1.CatalogService.RefreshTable:output_type -> workbench.v1.RefreshTableResponse
+	16, // 34: workbench.v1.CatalogService.ScheduleTable:output_type -> workbench.v1.ScheduleTableResponse
+	18, // 35: workbench.v1.CatalogService.DeleteTable:output_type -> workbench.v1.DeleteTableResponse
+	24, // 36: workbench.v1.CatalogService.SetTableNote:output_type -> workbench.v1.SetTableNoteResponse
+	22, // 37: workbench.v1.CatalogService.GetLineage:output_type -> workbench.v1.GetLineageResponse
+	29, // [29:38] is the sub-list for method output_type
+	20, // [20:29] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_catalog_proto_init() }
@@ -1750,6 +1783,7 @@ func file_workbench_v1_catalog_proto_init() {
 	}
 	file_workbench_v1_common_proto_init()
 	file_workbench_v1_catalog_proto_msgTypes[4].OneofWrappers = []any{}
+	file_workbench_v1_catalog_proto_msgTypes[5].OneofWrappers = []any{}
 	file_workbench_v1_catalog_proto_msgTypes[6].OneofWrappers = []any{}
 	file_workbench_v1_catalog_proto_msgTypes[10].OneofWrappers = []any{}
 	file_workbench_v1_catalog_proto_msgTypes[15].OneofWrappers = []any{}

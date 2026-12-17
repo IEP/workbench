@@ -114,6 +114,7 @@ func tableDetailToProto(t analysis.Table) *v1.TableDetail {
 		d.Analysis = &v1.AnalysisRef{
 			Id: an.ID, Materialization: materializationToProto(an.Materialization), Sql: an.SQL,
 			RefreshedAt: tsNull(an.RefreshedAt), Params: analysis.Params(an.SQL),
+			Status: analysisStatusToProto(an.Trust.Status), StatusNote: an.Trust.Note.Ptr(),
 		}
 	}
 	// Only refreshable tables have a schedule: table analyses and remote imports.
@@ -201,7 +202,10 @@ func (h *CatalogHandler) GetLineage(ctx context.Context, req *connect.Request[v1
 	}
 	out := &v1.GetLineageResponse{Nodes: make([]*v1.LineageNode, len(l.Nodes)), Edges: make([]*v1.LineageEdge, len(l.Edges))}
 	for i, n := range l.Nodes {
-		p := &v1.LineageNode{Id: n.ID, Kind: n.Kind, Label: n.Label, Broken: n.Broken, Rows: n.Rows.Ptr()}
+		p := &v1.LineageNode{
+			Id: n.ID, Kind: n.Kind, Label: n.Label, Broken: n.Broken, Rows: n.Rows.Ptr(),
+			Status: analysisStatusToProto(n.Status),
+		}
 		if n.Detail != "" {
 			p.Detail = &n.Detail
 		}

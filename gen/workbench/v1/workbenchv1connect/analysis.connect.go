@@ -45,6 +45,9 @@ const (
 	// AnalysisServiceUpdateAnalysisProcedure is the fully-qualified name of the AnalysisService's
 	// UpdateAnalysis RPC.
 	AnalysisServiceUpdateAnalysisProcedure = "/workbench.v1.AnalysisService/UpdateAnalysis"
+	// AnalysisServiceSetAnalysisStatusProcedure is the fully-qualified name of the AnalysisService's
+	// SetAnalysisStatus RPC.
+	AnalysisServiceSetAnalysisStatusProcedure = "/workbench.v1.AnalysisService/SetAnalysisStatus"
 	// AnalysisServiceRefreshAnalysisProcedure is the fully-qualified name of the AnalysisService's
 	// RefreshAnalysis RPC.
 	AnalysisServiceRefreshAnalysisProcedure = "/workbench.v1.AnalysisService/RefreshAnalysis"
@@ -62,6 +65,8 @@ type AnalysisServiceClient interface {
 	CreateAnalysis(context.Context, *connect.Request[v1.CreateAnalysisRequest]) (*connect.Response[v1.CreateAnalysisResponse], error)
 	// Publishes new SQL or materialization; analyses using it are re-checked (see warnings).
 	UpdateAnalysis(context.Context, *connect.Request[v1.UpdateAnalysisRequest]) (*connect.Response[v1.UpdateAnalysisResponse], error)
+	// Certifies or deprecates an analysis, or clears its status (owners). Not for cube pre-aggregations.
+	SetAnalysisStatus(context.Context, *connect.Request[v1.SetAnalysisStatusRequest]) (*connect.Response[v1.SetAnalysisStatusResponse], error)
 	// Rebuilds a table analysis now.
 	RefreshAnalysis(context.Context, *connect.Request[v1.RefreshAnalysisRequest]) (*connect.Response[v1.RefreshAnalysisResponse], error)
 	// Refused while other analyses use it (SQL is never rewritten).
@@ -105,6 +110,12 @@ func NewAnalysisServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(analysisServiceMethods.ByName("UpdateAnalysis")),
 			connect.WithClientOptions(opts...),
 		),
+		setAnalysisStatus: connect.NewClient[v1.SetAnalysisStatusRequest, v1.SetAnalysisStatusResponse](
+			httpClient,
+			baseURL+AnalysisServiceSetAnalysisStatusProcedure,
+			connect.WithSchema(analysisServiceMethods.ByName("SetAnalysisStatus")),
+			connect.WithClientOptions(opts...),
+		),
 		refreshAnalysis: connect.NewClient[v1.RefreshAnalysisRequest, v1.RefreshAnalysisResponse](
 			httpClient,
 			baseURL+AnalysisServiceRefreshAnalysisProcedure,
@@ -122,12 +133,13 @@ func NewAnalysisServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // analysisServiceClient implements AnalysisServiceClient.
 type analysisServiceClient struct {
-	listAnalyses    *connect.Client[v1.ListAnalysesRequest, v1.ListAnalysesResponse]
-	getAnalysis     *connect.Client[v1.GetAnalysisRequest, v1.GetAnalysisResponse]
-	createAnalysis  *connect.Client[v1.CreateAnalysisRequest, v1.CreateAnalysisResponse]
-	updateAnalysis  *connect.Client[v1.UpdateAnalysisRequest, v1.UpdateAnalysisResponse]
-	refreshAnalysis *connect.Client[v1.RefreshAnalysisRequest, v1.RefreshAnalysisResponse]
-	renameAnalysis  *connect.Client[v1.RenameAnalysisRequest, v1.RenameAnalysisResponse]
+	listAnalyses      *connect.Client[v1.ListAnalysesRequest, v1.ListAnalysesResponse]
+	getAnalysis       *connect.Client[v1.GetAnalysisRequest, v1.GetAnalysisResponse]
+	createAnalysis    *connect.Client[v1.CreateAnalysisRequest, v1.CreateAnalysisResponse]
+	updateAnalysis    *connect.Client[v1.UpdateAnalysisRequest, v1.UpdateAnalysisResponse]
+	setAnalysisStatus *connect.Client[v1.SetAnalysisStatusRequest, v1.SetAnalysisStatusResponse]
+	refreshAnalysis   *connect.Client[v1.RefreshAnalysisRequest, v1.RefreshAnalysisResponse]
+	renameAnalysis    *connect.Client[v1.RenameAnalysisRequest, v1.RenameAnalysisResponse]
 }
 
 // ListAnalyses calls workbench.v1.AnalysisService.ListAnalyses.
@@ -150,6 +162,11 @@ func (c *analysisServiceClient) UpdateAnalysis(ctx context.Context, req *connect
 	return c.updateAnalysis.CallUnary(ctx, req)
 }
 
+// SetAnalysisStatus calls workbench.v1.AnalysisService.SetAnalysisStatus.
+func (c *analysisServiceClient) SetAnalysisStatus(ctx context.Context, req *connect.Request[v1.SetAnalysisStatusRequest]) (*connect.Response[v1.SetAnalysisStatusResponse], error) {
+	return c.setAnalysisStatus.CallUnary(ctx, req)
+}
+
 // RefreshAnalysis calls workbench.v1.AnalysisService.RefreshAnalysis.
 func (c *analysisServiceClient) RefreshAnalysis(ctx context.Context, req *connect.Request[v1.RefreshAnalysisRequest]) (*connect.Response[v1.RefreshAnalysisResponse], error) {
 	return c.refreshAnalysis.CallUnary(ctx, req)
@@ -169,6 +186,8 @@ type AnalysisServiceHandler interface {
 	CreateAnalysis(context.Context, *connect.Request[v1.CreateAnalysisRequest]) (*connect.Response[v1.CreateAnalysisResponse], error)
 	// Publishes new SQL or materialization; analyses using it are re-checked (see warnings).
 	UpdateAnalysis(context.Context, *connect.Request[v1.UpdateAnalysisRequest]) (*connect.Response[v1.UpdateAnalysisResponse], error)
+	// Certifies or deprecates an analysis, or clears its status (owners). Not for cube pre-aggregations.
+	SetAnalysisStatus(context.Context, *connect.Request[v1.SetAnalysisStatusRequest]) (*connect.Response[v1.SetAnalysisStatusResponse], error)
 	// Rebuilds a table analysis now.
 	RefreshAnalysis(context.Context, *connect.Request[v1.RefreshAnalysisRequest]) (*connect.Response[v1.RefreshAnalysisResponse], error)
 	// Refused while other analyses use it (SQL is never rewritten).
@@ -208,6 +227,12 @@ func NewAnalysisServiceHandler(svc AnalysisServiceHandler, opts ...connect.Handl
 		connect.WithSchema(analysisServiceMethods.ByName("UpdateAnalysis")),
 		connect.WithHandlerOptions(opts...),
 	)
+	analysisServiceSetAnalysisStatusHandler := connect.NewUnaryHandler(
+		AnalysisServiceSetAnalysisStatusProcedure,
+		svc.SetAnalysisStatus,
+		connect.WithSchema(analysisServiceMethods.ByName("SetAnalysisStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	analysisServiceRefreshAnalysisHandler := connect.NewUnaryHandler(
 		AnalysisServiceRefreshAnalysisProcedure,
 		svc.RefreshAnalysis,
@@ -230,6 +255,8 @@ func NewAnalysisServiceHandler(svc AnalysisServiceHandler, opts ...connect.Handl
 			analysisServiceCreateAnalysisHandler.ServeHTTP(w, r)
 		case AnalysisServiceUpdateAnalysisProcedure:
 			analysisServiceUpdateAnalysisHandler.ServeHTTP(w, r)
+		case AnalysisServiceSetAnalysisStatusProcedure:
+			analysisServiceSetAnalysisStatusHandler.ServeHTTP(w, r)
 		case AnalysisServiceRefreshAnalysisProcedure:
 			analysisServiceRefreshAnalysisHandler.ServeHTTP(w, r)
 		case AnalysisServiceRenameAnalysisProcedure:
@@ -257,6 +284,10 @@ func (UnimplementedAnalysisServiceHandler) CreateAnalysis(context.Context, *conn
 
 func (UnimplementedAnalysisServiceHandler) UpdateAnalysis(context.Context, *connect.Request[v1.UpdateAnalysisRequest]) (*connect.Response[v1.UpdateAnalysisResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.AnalysisService.UpdateAnalysis is not implemented"))
+}
+
+func (UnimplementedAnalysisServiceHandler) SetAnalysisStatus(context.Context, *connect.Request[v1.SetAnalysisStatusRequest]) (*connect.Response[v1.SetAnalysisStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.AnalysisService.SetAnalysisStatus is not implemented"))
 }
 
 func (UnimplementedAnalysisServiceHandler) RefreshAnalysis(context.Context, *connect.Request[v1.RefreshAnalysisRequest]) (*connect.Response[v1.RefreshAnalysisResponse], error) {

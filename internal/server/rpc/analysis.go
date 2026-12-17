@@ -84,7 +84,7 @@ func (h *AnalysisHandler) CreateAnalysis(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.describe(ctx, a, x, nil)
+	p, err := h.describe(ctx, a, x.Analysis, x.Warnings)
 	if err != nil {
 		return nil, err
 	}
@@ -105,6 +105,26 @@ func (h *AnalysisHandler) UpdateAnalysis(ctx context.Context, req *connect.Reque
 		return nil, err
 	}
 	return connect.NewResponse(&v1.UpdateAnalysisResponse{Analysis: p}), nil
+}
+
+func (h *AnalysisHandler) SetAnalysisStatus(ctx context.Context, req *connect.Request[v1.SetAnalysisStatusRequest]) (*connect.Response[v1.SetAnalysisStatusResponse], error) {
+	a, err := h.access.Owner(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	status, err := analysisStatusFromProto(req.Msg.Status)
+	if err != nil {
+		return nil, err
+	}
+	x, err := h.analyses.SetStatus(ctx, a, req.Msg.AnalysisId, status, req.Msg.Note)
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.describe(ctx, a, x, nil)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.SetAnalysisStatusResponse{Analysis: p}), nil
 }
 
 func (h *AnalysisHandler) RefreshAnalysis(ctx context.Context, req *connect.Request[v1.RefreshAnalysisRequest]) (*connect.Response[v1.RefreshAnalysisResponse], error) {
@@ -153,6 +173,8 @@ func (h *AnalysisHandler) toProto(ctx context.Context, x entities.Analysis, all 
 		Id: x.ID, Name: x.Name, Sql: x.SQL, Materialization: materializationToProto(x.Materialization), DependsOn: x.DependsOn,
 		External: x.External, UsedBy: analysis.UsedBy(all, x.Name), CreatedAt: ts(x.CreatedAt), UpdatedAt: ts(x.UpdatedAt),
 		RefreshedAt: tsNull(x.RefreshedAt), Warnings: warnings, Params: analysis.Params(x.SQL),
+		Status: analysisStatusToProto(x.Trust.Status), StatusNote: x.Trust.Note.Ptr(), StatusBy: x.Trust.By.Ptr(),
+		StatusAt: tsNull(x.Trust.At),
 	}
 	c, ok, err := h.analyses.LinkedCell(ctx, x.ID)
 	if err != nil {

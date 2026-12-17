@@ -190,6 +190,9 @@ func toAnalysis(r sqlcdb.Analysis) entities.Analysis {
 			ScheduledBy: r.RefreshScheduledBy,
 		},
 		CubeID: r.CubeID,
+		Trust: entities.Trust{
+			Status: entities.AnalysisStatus(r.Status.String), Note: r.StatusNote, By: r.StatusBy, At: r.StatusAt,
+		},
 	}
 }
 
@@ -223,7 +226,9 @@ func (r *AnalysisRepo) Update(ctx context.Context, a entities.Analysis) error {
 		Name: a.Name, Sql: a.SQL, Materialization: string(a.Materialization), DependsOn: encodeStrings(a.DependsOn),
 		External: encodeStrings(a.External), UpdatedAt: a.UpdatedAt, RefreshedAt: a.RefreshedAt,
 		RefreshEveryMinutes: a.Schedule.EveryMinutes, RefreshAttemptAt: a.Schedule.AttemptAt,
-		RefreshError: a.Schedule.Error, RefreshScheduledBy: a.Schedule.ScheduledBy, ID: a.ID,
+		RefreshError: a.Schedule.Error, RefreshScheduledBy: a.Schedule.ScheduledBy,
+		Status: null.NewString(string(a.Trust.Status), a.Trust.Status != entities.StatusNone), StatusNote: a.Trust.Note,
+		StatusBy: a.Trust.By, StatusAt: a.Trust.At, ID: a.ID,
 	})
 }
 
