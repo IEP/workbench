@@ -113,7 +113,7 @@ the `binary` workflow attaches both builds to a GitHub release, and the `image` 
 | `internal/tx` | Transactions carried in the context (`Runner.Execute`; nested calls join the outer one) |
 | `internal/store` | SQLite: schema in `migrations/`, queries in `queries/`, sqlc output in `sqlcdb/`, repositories that map rows to entities |
 | `internal/duck` | The DuckDB engine: one locked-down database per workspace, the statement gate, and the fetcher for remote sources |
-| `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `cube`, `assistant` |
+| `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `cube`, `search`, `assistant` |
 | `internal/server` | HTTP server, request guard, uploads and sign-in endpoints; `server/rpc` maps services to Connect |
 | `internal/cli` | Cobra commands; `cli/client` is the API client side |
 | `internal/buildinfo` | The build's version and the API revision the server and the CLI exchange |
@@ -177,8 +177,8 @@ workbench --help
   `imports file|remote|paste --replace --table NAME` swaps new rows into an existing import, keeping its name.
 - `tables note NAME [--column COL] TEXT` stores a note (a caveat, a unit, a summing rule) on a table or column. Notes show
   in `tables describe`, on the table page and in the sidebar, and in what the assistant sees of the table.
-- `search WORDS…` finds where text appears (case-insensitive substrings; every word must match, quoted text is one
-  phrase): `workbench search "'CO2 from Energy'"` lists the cells and analyses reading that sheet.
+- `search WORDS…` finds where text appears (case-insensitive substrings; every word must match, a quoted argument is
+  one phrase): `workbench search 'CO2 from Energy'` lists the cells and analyses reading that sheet.
 - `notebooks push DIR` and `notebooks pull NOTEBOOK DIR` keep a notebook as a folder of `.sql`, `.md`, `.chart.yaml` and
   `.cube.json` files (plus `notebook.yaml`), matched to cells by a per-notebook key, so notebooks can live in git.
 - Not offered on purpose: creating connections (their secrets would pass through an agent), dropping cubes, and

@@ -6,7 +6,8 @@
 --
 -- A document's rowid is its row's id * 8 + a code per kind (1 notebook, 2 cell, 3 analysis, 4 cube,
 -- 5 macro note), so the triggers replace and delete by rowid, without scanning the index. A migration
--- that rebuilds one of these tables drops its triggers with it and must create them again.
+-- that rebuilds one of these tables drops its triggers with it and must create them again. macro_note has
+-- no INTEGER PRIMARY KEY, so its implicit rowid is used: stable, as the server never runs VACUUM.
 CREATE VIRTUAL TABLE search_doc USING fts5(
     title,
     body,

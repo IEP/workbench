@@ -25,7 +25,7 @@ This server has **no MCP endpoint**. Agents use the `workbench` command-line cli
 - `workbench query estimate "<sql>"`, then `workbench query run "<sql>" -n 100` — query with a row limit
 - `workbench cubes list`, `workbench cubes query -m <cube.measure> -d <cube.dimension>` — the workspace's agreed metrics, if it defines any
 - `workbench notebooks list`, `workbench notebooks show <notebook> --markdown` — existing work
-- `workbench search <words or 'a phrase'>` — where text appears: notebooks, cell SQL, analyses, cubes, macros, tables, columns and notes (case-insensitive substrings; every word must match)
+- `workbench search <words or "a phrase">` — where text appears: notebooks, cell SQL, analyses, cubes, macros, tables, columns and notes (case-insensitive substrings; every word must match, a quoted argument is one phrase)
 - `workbench --help`, `workbench <command> --help` — everything else
 
 ## Rules

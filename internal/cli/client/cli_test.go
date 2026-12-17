@@ -839,11 +839,11 @@ func TestImportsFileUnreadable(t *testing.T) {
 
 func TestSearch(t *testing.T) {
 	f, srv := newFakeServer(t)
-	out, _, err := runCLI(t, srv, "", "-w", "sales", "search", "'CO2 from", "Energy'", "-n", "5")
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "search", "CO2 from Energy", "sheet", "-n", "5")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.request("SearchWorkspace").(*v1.SearchWorkspaceRequest); got.Query != "'CO2 from Energy'" || got.Limit != 5 {
+	if got := f.request("SearchWorkspace").(*v1.SearchWorkspaceRequest); got.Query != `"CO2 from Energy" sheet` || got.Limit != 5 {
 		t.Errorf("request %v", got)
 	}
 	want := "column    ei_series.sheet\n" +

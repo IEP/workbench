@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -19,9 +20,10 @@ func (a *app) searchCmd() *cobra.Command {
 		Short: "Find where text appears: notebooks, cells, analyses, cubes, macros, tables, columns and notes",
 		Long: "Find where text appears in the workspace: notebook titles, cell SQL, markdown and prompts, analyses,\n" +
 			"cube YAML, macro notes, and table and column names and notes. Matching ignores case and finds\n" +
-			"substrings; every word must appear, and quoted text is one phrase. Name matches come first.",
+			"substrings; every word must appear, and an argument with spaces (quoted in the shell) is one phrase.\n" +
+			"Name matches come first.",
 		Example: "  workbench search revenue region\n" +
-			"  workbench search \"'CO2 from Energy'\"\n" +
+			"  workbench search 'CO2 from Energy'\n" +
 			"  workbench search ei_series --json",
 		Args: cobra.MinimumNArgs(1),
 		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
@@ -33,7 +35,7 @@ func (a *app) searchCmd() *cobra.Command {
 				return usageError("--limit must be positive")
 			}
 			res, err := a.clients().catalog.SearchWorkspace(ctx, connect.NewRequest(&v1.SearchWorkspaceRequest{
-				WorkspaceId: ws, Query: strings.Join(args, " "), Limit: limit,
+				WorkspaceId: ws, Query: searchQuery(args), Limit: limit,
 			}))
 			if err != nil {
 				return err
@@ -46,6 +48,24 @@ func (a *app) searchCmd() *cobra.Command {
 	}
 	cmd.Flags().Int32VarP(&limit, "limit", "n", 0, "most hits to show (default 50, at most 200)")
 	return cmd
+}
+
+// searchQuery joins the arguments into a query, quoting each one that holds spaces: the shell has already taken
+// its quotes off, and it is meant as one phrase.
+func searchQuery(args []string) string {
+	parts := make([]string, len(args))
+	for i, a := range args {
+		parts[i] = a
+		if strings.ContainsFunc(a, unicode.IsSpace) {
+			switch {
+			case !strings.Contains(a, `"`):
+				parts[i] = `"` + a + `"`
+			case !strings.Contains(a, "'"):
+				parts[i] = "'" + a + "'"
+			}
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 // writeSearchHits prints a hit per line (kind and where it is), with its matching line indented below.
