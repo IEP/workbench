@@ -27,6 +27,7 @@ import { EditAnalysisDialog } from '@/components/edit-analysis-dialog'
 import { TableNotesDialog } from '@/components/table-notes-dialog'
 import { AnalysisStatusBadge, AnalysisStatusMenu } from '@/components/analysis-status'
 import { ReferenceEditor } from '@/components/reference-editor'
+import { TableChecks } from '@/components/table-checks'
 
 export const Route = createFileRoute('/w/$ws/t/$table')({ component: TablePage })
 
@@ -289,6 +290,7 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
         {detail.dependsOn.length > 0 && <span className="flex items-center gap-1">Reads <TableLinks wsId={wsId} names={detail.dependsOn} /></span>}
         {detail.usedBy.length > 0 && <span className="flex items-center gap-1"><ArrowRightIcon className="size-3" /> Used by <TableLinks wsId={wsId} names={detail.usedBy} /></span>}
       </div>
+      <TableChecks wsId={wsId} detail={detail} canEdit={canEdit} />
       {an && (
         <details className="mt-2">
           <summary className="cursor-pointer text-xs text-muted-foreground">Analysis SQL</summary>

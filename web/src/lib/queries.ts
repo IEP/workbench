@@ -20,9 +20,25 @@ export const referenceEditsQuery = (ws: number, name: string) =>
   queryOptions({ queryKey: ['reference', ws, name, 'edits'], queryFn: () => api.referenceEdits(ws, name) })
 export const lineageQuery = (ws: number) => queryOptions({ queryKey: ['lineage', ws], queryFn: () => api.lineage(ws) })
 
-/** After anything that creates, changes or drops tables: every view of the catalog is stale. */
+/** A table's checks with their latest results; table '' is every table's. */
+export const checksQuery = (ws: number, table = '') =>
+  queryOptions({ queryKey: ['checks', ws, table], queryFn: () => api.checks(ws, table) })
+export const checkRunsQuery = (ws: number, id: number) =>
+  queryOptions({ queryKey: ['check-runs', ws, id], queryFn: () => api.checkRuns(ws, id, 20) })
+/** Owners only: others get permission denied. */
+export const checkWebhookQuery = (ws: number) =>
+  queryOptions({ queryKey: ['check-webhook', ws], queryFn: () => api.checkWebhook(ws) })
+
+/** After anything that creates, changes or drops tables: every view of the catalog is stale. Checks run on refresh. */
 export function invalidateCatalog(qc: QueryClient, ws: number) {
-  for (const key of ['tables', 'sources', 'analyses', 'lineage', 'table', 'usage', 'macros', 'reference']) void qc.invalidateQueries({ queryKey: [key, ws] })
+  for (const key of ['tables', 'sources', 'analyses', 'lineage', 'table', 'usage', 'macros', 'reference', 'checks', 'check-runs']) {
+    void qc.invalidateQueries({ queryKey: [key, ws] })
+  }
+}
+
+/** After a check is added, changed, removed or run: its results, and the webhook's delivery status. */
+export function invalidateChecks(qc: QueryClient, ws: number) {
+  for (const key of ['checks', 'check-runs', 'check-webhook']) void qc.invalidateQueries({ queryKey: [key, ws] })
 }
 export const authStatusQuery = queryOptions({ queryKey: ['auth-status'], queryFn: api.authStatus, staleTime: 60_000 })
 export const macrosQuery = (ws: number) => queryOptions({ queryKey: ['macros', ws], queryFn: () => api.macros(ws) })

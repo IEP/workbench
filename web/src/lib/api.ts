@@ -15,6 +15,7 @@ import * as analysisPb from '@/gen/workbench/v1/analysis_pb'
 import * as assistantPb from '@/gen/workbench/v1/assistant_pb'
 import * as authPb from '@/gen/workbench/v1/auth_pb'
 import * as catalogPb from '@/gen/workbench/v1/catalog_pb'
+import * as checksPb from '@/gen/workbench/v1/checks_pb'
 import * as commonPb from '@/gen/workbench/v1/common_pb'
 import * as cubePb from '@/gen/workbench/v1/cube_pb'
 import * as entityPb from '@/gen/workbench/v1/entity_pb'
@@ -119,6 +120,7 @@ const ANALYSIS_STATUS = { certified: commonPb.AnalysisStatus.CERTIFIED, deprecat
 const MODES = ['multi', 'single'] as const
 const CHART_TYPES = ['bar', 'line', 'area', 'scatter', 'pie', 'combo', 'histogram', 'heatmap', 'kpi'] as const
 const SOURCE_KINDS = ['file', 'url', 's3', 'postgresql', 'mysql'] as const
+const CHECK_KINDS = ['not_null', 'unique', 'accepted_values', 'row_count', 'freshness', 'sql'] as const
 const UNIONS = {
   'workbench.v1.GetSessionResponse': { mode: MODES },
   'workbench.v1.GetAuthStatusResponse': { mode: MODES },
@@ -130,6 +132,9 @@ const UNIONS = {
   'workbench.v1.ImportPreview': { kind: SOURCE_KINDS, format: ['csv', 'tsv', 'jsonl', 'parquet', 'xlsx', 'postgresql', 'mysql'] },
   'workbench.v1.CubeColumn': { kind: ['dimension', 'time', 'measure'] },
   'workbench.v1.ChartSpec': { type: CHART_TYPES },
+  'workbench.v1.CheckDefinition': { kind: CHECK_KINDS, severity: ['error', 'warn'] },
+  'workbench.v1.CheckResult': { status: ['error', 'pass', 'fail'] },
+  'workbench.v1.CheckRun': { trigger: ['manual', 'refresh', 'schedule'] },
 } as const satisfies Record<string, Record<string, readonly [string, ...string[]]>>
 
 const GRANULARITIES = ['hour', 'day', 'week', 'month', 'quarter', 'year'] as const
@@ -187,9 +192,9 @@ type Plain<T> = {
 
 const registry = createRegistry(
   analysisPb.file_workbench_v1_analysis, assistantPb.file_workbench_v1_assistant, authPb.file_workbench_v1_auth,
-  catalogPb.file_workbench_v1_catalog, commonPb.file_workbench_v1_common, cubePb.file_workbench_v1_cube, entityPb.file_workbench_v1_entity,
-  importPb.file_workbench_v1_import, notebookPb.file_workbench_v1_notebook, queryPb.file_workbench_v1_query,
-  workspacePb.file_workbench_v1_workspace,
+  catalogPb.file_workbench_v1_catalog, checksPb.file_workbench_v1_checks, commonPb.file_workbench_v1_common, cubePb.file_workbench_v1_cube,
+  entityPb.file_workbench_v1_entity, importPb.file_workbench_v1_import, notebookPb.file_workbench_v1_notebook,
+  queryPb.file_workbench_v1_query, workspacePb.file_workbench_v1_workspace,
 )
 const INT64 = new Set([ScalarType.INT64, ScalarType.UINT64, ScalarType.SINT64, ScalarType.FIXED64, ScalarType.SFIXED64])
 
@@ -315,6 +320,31 @@ export type GroupMember = Plain<entityPb.GroupMember>
 export type EntityCounts = Plain<entityPb.EntityCounts>
 export type EntityMatch = Plain<entityPb.MatchEntitiesResponse>
 export type EntityKind = 'country' | 'region' | 'aggregate'
+
+// Data checks.
+export type CheckKind = (typeof CHECK_KINDS)[number]
+export const CHECK_KIND_LIST: readonly CheckKind[] = CHECK_KINDS
+export type CheckDefinition = Plain<checksPb.CheckDefinition>
+export type CheckSeverity = CheckDefinition['severity']
+/** Unset (null) until the check first runs. sample: up to five failing rows, each a JSON object. */
+export type CheckResult = Plain<checksPb.CheckResult>
+export type CheckStatus = CheckResult['status']
+export type DataCheck = Plain<checksPb.DataCheck>
+export type CheckRun = Plain<checksPb.CheckRun>
+/** Where check alerts are POSTed, and the last delivery's outcome. The secret itself is never read back. */
+export type CheckWebhook = Plain<checksPb.CheckWebhook>
+/** What AddCheck and UpdateCheck take; only the kind's own fields are sent. */
+export type NewCheck = {
+  table: string
+  kind: CheckKind
+  columns?: string[]
+  values?: string[]
+  minRows?: number | null
+  maxRows?: number | null
+  maxAgeMinutes?: number | null
+  sql?: string
+  severity: CheckSeverity
+}
 
 // Imports. ImportOptions is also sent back, so every field is optional.
 export type ImportOptions = {
@@ -550,6 +580,7 @@ const rpc = {
   assistant: service(assistantPb.AssistantService),
   cube: service(cubePb.CubeService),
   entity: service(entityPb.EntityService),
+  checks: service(checksPb.CheckService),
 }
 
 // ---- requests and what plain() can't map -------------------------------------
@@ -561,6 +592,23 @@ const W = (wsId: number) => ({ workspaceId: big(wsId) })
 
 const refValues = (values: Record<string, string | null>) =>
   Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { value: und(v) }]))
+
+function checkDefinition(c: NewCheck) {
+  const base = { table: c.table, kind: c.kind, severity: c.severity }
+  switch (c.kind) {
+    case 'not_null':
+    case 'unique':
+      return { ...base, columns: c.columns ?? [] }
+    case 'accepted_values':
+      return { ...base, columns: c.columns ?? [], values: c.values ?? [] }
+    case 'row_count':
+      return { ...base, minRows: optBig(c.minRows), maxRows: optBig(c.maxRows) }
+    case 'freshness':
+      return { ...base, columns: c.columns ?? [], maxAgeMinutes: optBig(c.maxAgeMinutes) }
+    case 'sql':
+      return { ...base, sql: c.sql ?? '' }
+  }
+}
 
 function referenceOp(op: ReferenceOp) {
   switch (op.kind) {
@@ -917,6 +965,30 @@ export const api = {
   /** Editors; an empty description clears the note. */
   setMacroNote: async (wsId: number, name: string, description: string) =>
     must((await rpc.catalog.setMacroNote({ ...W(wsId), name, description })).macro, 'macro'),
+
+  /** table '' lists every table's checks. */
+  checks: async (wsId: number, table = ''): Promise<DataCheck[]> => (await rpc.checks.listChecks({ ...W(wsId), table })).checks,
+  /** Editors. Runs it once before answering. */
+  addCheck: async (wsId: number, c: NewCheck) => must((await rpc.checks.addCheck({ ...W(wsId), check: checkDefinition(c) })).check, 'check'),
+  /** Editors. Its table can't change; runs it again. */
+  updateCheck: async (wsId: number, id: number, c: NewCheck) =>
+    must((await rpc.checks.updateCheck({ ...W(wsId), id: big(id), check: checkDefinition(c) })).check, 'check'),
+  removeCheck: async (wsId: number, id: number) => void (await rpc.checks.removeCheck({ ...W(wsId), id: big(id) })),
+  /** Editors: one check (id), else a table's checks, else every check. */
+  runChecks: async (wsId: number, target: { id?: number; table?: string }) => {
+    const r = await rpc.checks.runChecks({ ...W(wsId), id: optBig(target.id), table: target.table ?? '' })
+    return { checks: r.checks, summary: r.summary }
+  },
+  /** Newest first; limit 0: all kept (at most 50). */
+  checkRuns: async (wsId: number, checkId: number, limit = 0): Promise<CheckRun[]> =>
+    (await rpc.checks.listCheckRuns({ ...W(wsId), checkId: big(checkId), limit })).runs,
+  /** Owners; null when there is none. */
+  checkWebhook: async (wsId: number): Promise<CheckWebhook | null> => (await rpc.checks.getCheckWebhook(W(wsId))).webhook,
+  /** Owners. url '' removes the webhook; secret undefined keeps the current one, '' removes it. */
+  setCheckWebhook: async (wsId: number, url: string, secret?: string): Promise<CheckWebhook | null> =>
+    (await rpc.checks.setCheckWebhook({ ...W(wsId), url, secret })).webhook,
+  /** Owners. Posts a test delivery now; the outcome is on the returned webhook. */
+  testCheckWebhook: async (wsId: number) => must((await rpc.checks.testCheckWebhook(W(wsId))).webhook, 'webhook'),
 
   connections: async (wsId: number) => (await rpc.connection.listConnections(W(wsId))).connections,
   createConnection: async (wsId: number, c: NewConnection) =>
