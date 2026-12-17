@@ -39,12 +39,13 @@ export WORKBENCH_WORKSPACE=sales                      # -w/--workspace, an id or
    Notes on a table or column (`note:` lines and the NOTE column of `describe`) are caveats from the people who know the data: units, series breaks, what must not be summed. Follow them, and mention one when it affects the answer.
 
    If a cube defines the metric you're asked about, query it with `workbench cubes query` (see Cubes) instead of writing the SQL yourself: its measures are the workspace's agreed definitions.
-2. Estimate a query before running it on a big table, then run it with a limit.
+2. Check a query you wrote, estimate it before running it on a big table, then run it with a limit.
    ```sh
+   workbench query check --file report.sql   # nothing runs; exit 1 with LINE:COLUMN: Kind: message
    workbench query estimate 'SELECT * FROM events WHERE day >= current_date - 7'
    workbench query run --limit 50 'SELECT country, count(*) AS orders FROM orders GROUP BY country ORDER BY orders DESC'
    ```
-   `--limit` defaults to 100 and goes up to 500 in table output. If stderr says the result was truncated, aggregate or filter it instead of raising the limit. Use `query export` when you need a whole result.
+   `query check` parses and binds the SQL as `query run` would with your role, so it catches syntax errors and unknown tables, columns and functions (with DuckDB's "Did you mean" hints) cheaply; placeholders need no values. For a notebook cell's text, add `--cell ID` so the cells it reads by name count. `--limit` defaults to 100 and goes up to 500 in table output. If stderr says the result was truncated, aggregate or filter it instead of raising the limit. Use `query export` when you need a whole result.
 3. Keep durable work where the person can see it. Put it in a notebook (SQL cells, notes and charts), or save SQL that others should reuse as a named analysis.
 
 Use `--json` when you parse output. Most commands then print the response as JSON. `query run` and `cells run` print NDJSON: one object per row, keyed by column name, in column order. 64-bit and larger integers (BIGINT, UBIGINT, HUGEINT), decimals and non-finite floats arrive as strings.

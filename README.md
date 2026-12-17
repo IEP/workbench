@@ -278,6 +278,13 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   brings a deleted cell back at its old position. The last 500 states per notebook are kept.
 - **Report** (`/w/{ws}/r/{notebook}`): the notebook's notes and charts without the SQL. Opening it runs the SQL cells
   the charts plot with the notebook's parameter values; anyone in the workspace can try other values there.
+- **Checking as you type** (`QueryService.CheckQuery`, `workbench query check`): half a second after typing stops,
+  the SQL editor sends its text to be prepared, which parses and binds it (tables, columns, functions and macros
+  resolved) with the person's role in a read-only session; nothing runs. A problem is underlined where DuckDB points,
+  with its message and "Did you mean" hints on hover. Placeholders need no values; a notebook cell's check compiles in
+  the cells it reads, so their names aren't errors. Completion offers tables, analyses, cells above, their columns
+  (after `table.` or an alias, or unqualified for the tables the statement names, with types and notes) and the
+  workspace's macros. Cube members are picked in the cube query builder: cubes aren't queryable from SQL.
 - **Cost guard** (`QueryService.EstimateQuery`): running a query also asks DuckDB's `EXPLAIN` for the estimated rows of
   each table scan; past `query.warn_rows` a warning offers to stop it. A warning, never a refusal, and an estimate,
   not a bound.

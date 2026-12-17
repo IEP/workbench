@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/IEP/workbench/gen/workbench/v1"
 	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
+	"github.com/IEP/workbench/internal/apperr"
 	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/live"
 	"github.com/IEP/workbench/internal/notebook"
@@ -156,6 +157,34 @@ func (h *QueryHandler) EstimateQuery(ctx context.Context, req *connect.Request[v
 	}
 	for _, t := range e.Tables {
 		out.Tables = append(out.Tables, &v1.TableEstimate{Table: t.Table, Rows: t.Rows})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *QueryHandler) CheckQuery(ctx context.Context, req *connect.Request[v1.CheckQueryRequest]) (*connect.Response[v1.CheckQueryResponse], error) {
+	m := req.Msg
+	a, err := h.access.Viewer(ctx, m.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	var problems []query.Problem
+	sql, err := h.cellSQL(ctx, a, m.CellId, m.Sql)
+	if ae, ok := apperr.As(err); ok && ae.Kind == apperr.KindInvalid {
+		// The cells it reads can't be compiled in (a cell below, a name two cells have…).
+		problems = []query.Problem{query.RefusalProblem(ae)}
+	} else if err != nil {
+		return nil, err
+	} else if problems, err = h.queries.Check(ctx, a, sql, m.Sql); err != nil {
+		return nil, err
+	}
+	out := &v1.CheckQueryResponse{Problems: make([]*v1.QueryProblem, len(problems))}
+	for i, p := range problems {
+		qp := &v1.QueryProblem{Kind: p.Kind, Message: p.Message, Length: toInt32(p.Length)}
+		if p.Line.Valid {
+			line, col := toInt32(p.Line.Int64), toInt32(p.Column.Int64)
+			qp.Line, qp.Column = &line, &col
+		}
+		out.Problems[i] = qp
 	}
 	return connect.NewResponse(out), nil
 }

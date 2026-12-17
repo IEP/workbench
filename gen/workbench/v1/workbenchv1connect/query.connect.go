@@ -41,6 +41,8 @@ const (
 	// QueryServiceEstimateQueryProcedure is the fully-qualified name of the QueryService's
 	// EstimateQuery RPC.
 	QueryServiceEstimateQueryProcedure = "/workbench.v1.QueryService/EstimateQuery"
+	// QueryServiceCheckQueryProcedure is the fully-qualified name of the QueryService's CheckQuery RPC.
+	QueryServiceCheckQueryProcedure = "/workbench.v1.QueryService/CheckQuery"
 	// QueryServiceCancelQueryProcedure is the fully-qualified name of the QueryService's CancelQuery
 	// RPC.
 	QueryServiceCancelQueryProcedure = "/workbench.v1.QueryService/CancelQuery"
@@ -59,6 +61,10 @@ type QueryServiceClient interface {
 	// Rows the query would read: DuckDB's estimated cardinality of each table scan, from EXPLAIN (the
 	// query isn't run). An estimate, not a bound. A warning, never a refusal.
 	EstimateQuery(context.Context, *connect.Request[v1.EstimateQueryRequest]) (*connect.Response[v1.EstimateQueryResponse], error)
+	// What keeps SQL from running, found without running it: it's parsed and bound (its tables, columns
+	// and functions resolved) as RunQuery would with the caller's role, in a read-only session. Problems
+	// are the response, not an error; none means it would start. For editors that check as people type.
+	CheckQuery(context.Context, *connect.Request[v1.CheckQueryRequest]) (*connect.Response[v1.CheckQueryResponse], error)
 	// Stops a running query of this workspace.
 	CancelQuery(context.Context, *connect.Request[v1.CancelQueryRequest]) (*connect.Response[v1.CancelQueryResponse], error)
 }
@@ -93,6 +99,13 @@ func NewQueryServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 			connect.WithClientOptions(opts...),
 		),
+		checkQuery: connect.NewClient[v1.CheckQueryRequest, v1.CheckQueryResponse](
+			httpClient,
+			baseURL+QueryServiceCheckQueryProcedure,
+			connect.WithSchema(queryServiceMethods.ByName("CheckQuery")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		cancelQuery: connect.NewClient[v1.CancelQueryRequest, v1.CancelQueryResponse](
 			httpClient,
 			baseURL+QueryServiceCancelQueryProcedure,
@@ -107,6 +120,7 @@ type queryServiceClient struct {
 	runQuery      *connect.Client[v1.RunQueryRequest, v1.RunQueryResponse]
 	exportQuery   *connect.Client[v1.ExportQueryRequest, v1.ExportQueryResponse]
 	estimateQuery *connect.Client[v1.EstimateQueryRequest, v1.EstimateQueryResponse]
+	checkQuery    *connect.Client[v1.CheckQueryRequest, v1.CheckQueryResponse]
 	cancelQuery   *connect.Client[v1.CancelQueryRequest, v1.CancelQueryResponse]
 }
 
@@ -123,6 +137,11 @@ func (c *queryServiceClient) ExportQuery(ctx context.Context, req *connect.Reque
 // EstimateQuery calls workbench.v1.QueryService.EstimateQuery.
 func (c *queryServiceClient) EstimateQuery(ctx context.Context, req *connect.Request[v1.EstimateQueryRequest]) (*connect.Response[v1.EstimateQueryResponse], error) {
 	return c.estimateQuery.CallUnary(ctx, req)
+}
+
+// CheckQuery calls workbench.v1.QueryService.CheckQuery.
+func (c *queryServiceClient) CheckQuery(ctx context.Context, req *connect.Request[v1.CheckQueryRequest]) (*connect.Response[v1.CheckQueryResponse], error) {
+	return c.checkQuery.CallUnary(ctx, req)
 }
 
 // CancelQuery calls workbench.v1.QueryService.CancelQuery.
@@ -143,6 +162,10 @@ type QueryServiceHandler interface {
 	// Rows the query would read: DuckDB's estimated cardinality of each table scan, from EXPLAIN (the
 	// query isn't run). An estimate, not a bound. A warning, never a refusal.
 	EstimateQuery(context.Context, *connect.Request[v1.EstimateQueryRequest]) (*connect.Response[v1.EstimateQueryResponse], error)
+	// What keeps SQL from running, found without running it: it's parsed and bound (its tables, columns
+	// and functions resolved) as RunQuery would with the caller's role, in a read-only session. Problems
+	// are the response, not an error; none means it would start. For editors that check as people type.
+	CheckQuery(context.Context, *connect.Request[v1.CheckQueryRequest]) (*connect.Response[v1.CheckQueryResponse], error)
 	// Stops a running query of this workspace.
 	CancelQuery(context.Context, *connect.Request[v1.CancelQueryRequest]) (*connect.Response[v1.CancelQueryResponse], error)
 }
@@ -173,6 +196,13 @@ func NewQueryServiceHandler(svc QueryServiceHandler, opts ...connect.HandlerOpti
 		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
 		connect.WithHandlerOptions(opts...),
 	)
+	queryServiceCheckQueryHandler := connect.NewUnaryHandler(
+		QueryServiceCheckQueryProcedure,
+		svc.CheckQuery,
+		connect.WithSchema(queryServiceMethods.ByName("CheckQuery")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	queryServiceCancelQueryHandler := connect.NewUnaryHandler(
 		QueryServiceCancelQueryProcedure,
 		svc.CancelQuery,
@@ -187,6 +217,8 @@ func NewQueryServiceHandler(svc QueryServiceHandler, opts ...connect.HandlerOpti
 			queryServiceExportQueryHandler.ServeHTTP(w, r)
 		case QueryServiceEstimateQueryProcedure:
 			queryServiceEstimateQueryHandler.ServeHTTP(w, r)
+		case QueryServiceCheckQueryProcedure:
+			queryServiceCheckQueryHandler.ServeHTTP(w, r)
 		case QueryServiceCancelQueryProcedure:
 			queryServiceCancelQueryHandler.ServeHTTP(w, r)
 		default:
@@ -208,6 +240,10 @@ func (UnimplementedQueryServiceHandler) ExportQuery(context.Context, *connect.Re
 
 func (UnimplementedQueryServiceHandler) EstimateQuery(context.Context, *connect.Request[v1.EstimateQueryRequest]) (*connect.Response[v1.EstimateQueryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.QueryService.EstimateQuery is not implemented"))
+}
+
+func (UnimplementedQueryServiceHandler) CheckQuery(context.Context, *connect.Request[v1.CheckQueryRequest]) (*connect.Response[v1.CheckQueryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.QueryService.CheckQuery is not implemented"))
 }
 
 func (UnimplementedQueryServiceHandler) CancelQuery(context.Context, *connect.Request[v1.CancelQueryRequest]) (*connect.Response[v1.CancelQueryResponse], error) {

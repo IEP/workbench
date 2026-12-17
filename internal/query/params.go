@@ -88,19 +88,58 @@ func Names(sql string) []string {
 // DuckDB type are struct literals and stay as written. A placeholder's type is spliced into the SQL, so
 // only types of the strict form typeRe allows get here.
 func replace(sql string, to func(name, typ string) string) string {
-	return placeholderRe.ReplaceAllStringFunc(sql, func(s string) string {
-		m := placeholderRe.FindStringSubmatch(s)
-		if !isType(m[2]) {
-			return s
+	out, _ := replaceSpans(sql, to)
+	return out
+}
+
+// span is a placeholder sql[from:to] that became out[outFrom:outTo].
+type span struct{ from, to, outFrom, outTo int }
+
+// replaceSpans is replace, with where each placeholder went.
+func replaceSpans(sql string, to func(name, typ string) string) (string, []span) {
+	var sb strings.Builder
+	var spans []span
+	last := 0
+	for _, m := range placeholderRe.FindAllStringSubmatchIndex(sql, -1) {
+		typ := sql[m[4]:m[5]]
+		if !isType(typ) {
+			continue
 		}
-		return to(m[1], strings.TrimSpace(m[2]))
-	})
+		sb.WriteString(sql[last:m[0]])
+		r := to(sql[m[2]:m[3]], strings.TrimSpace(typ))
+		spans = append(spans, span{from: m[0], to: m[1], outFrom: sb.Len(), outTo: sb.Len() + len(r)})
+		sb.WriteString(r)
+		last = m[1]
+	}
+	sb.WriteString(sql[last:])
+	return sb.String(), spans
+}
+
+// origin is the byte offset in the SQL as written of byte offset pos of its rewrite: inside a
+// placeholder's rewrite, where the placeholder starts.
+func origin(spans []span, pos int) int {
+	delta := 0
+	for _, sp := range spans {
+		if pos < sp.outFrom {
+			break
+		}
+		if pos < sp.outTo {
+			return sp.from
+		}
+		delta = sp.outTo - sp.to
+	}
+	return pos - delta
 }
 
 // Bind is sql with each placeholder as CAST($name AS Type), ready to run with the values as
 // duck.Params.
 func Bind(sql string) string {
-	return replace(sql, func(name, typ string) string { return "CAST($" + name + " AS " + typ + ")" })
+	out, _ := bind(sql)
+	return out
+}
+
+func bind(sql string) (string, []span) {
+	return replaceSpans(sql, func(name, typ string) string { return "CAST($" + name + " AS " + typ + ")" })
 }
 
 // WithDefaults is sql with each placeholder as a typed NULL, for checks that need a runnable statement

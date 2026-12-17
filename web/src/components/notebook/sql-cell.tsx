@@ -140,6 +140,7 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
           tables={tables}
           cells={above}
           wsId={wsId}
+          cellId={cell.id}
           onRun={run}
           readOnly={!canEdit}
           autoFocus={!cell.content}

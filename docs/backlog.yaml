@@ -107,7 +107,7 @@
     tables, columns, macros and cube members from the catalog.
   category: [authoring]
   priority: medium
-  done: false
+  done: true
 
 - name: Reshape wizard for wide spreadsheets
   description: >-

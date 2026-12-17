@@ -432,3 +432,13 @@ func inside(dir, path string) bool {
 	rel, err := filepath.Rel(dir, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
+
+// Validate checks sqlText as a session with access a checks a statement before running it: one
+// statement, of a type a allows, that parses and binds (its tables, columns and functions exist). The
+// check happens in a read-only session, and nothing runs.
+func (e *Engine) Validate(ctx context.Context, workspaceID int64, a Access, sqlText string) error {
+	return e.Session(ctx, workspaceID, ReadOnly, func(_ context.Context, s *Session) error {
+		_, err := (&Session{conn: s.conn, access: a, Files: s.Files}).check(sqlText)
+		return err
+	})
+}

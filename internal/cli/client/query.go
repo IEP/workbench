@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -95,7 +96,7 @@ func (a *app) queryCmd() *cobra.Command {
 	estimate.Flags().StringVarP(&eFile, "file", "f", "", "read the SQL from a file (- for stdin)")
 	estimate.Flags().StringArrayVarP(&eParams, "param", "p", nil, "value for a {name:Type} placeholder, as name=value (repeatable)")
 
-	return group("query", "Run, estimate and export SQL", []string{"q"}, run, estimate, a.exportCmd())
+	return group("query", "Run, check, estimate and export SQL", []string{"q"}, run, a.checkCmd(), estimate, a.exportCmd())
 }
 
 // runQuery streams a query's result to stdout: an aligned table, or NDJSON with --json.
@@ -227,6 +228,70 @@ func writeRows(w io.Writer, cols []string, rows [][]json.RawMessage) error {
 		t.row(cells...)
 	}
 	return t.flush()
+}
+
+func (a *app) checkCmd() *cobra.Command {
+	var file, cell string
+	cmd := &cobra.Command{
+		Use:   "check [SQL | -]",
+		Short: "Check SQL without running it: syntax, and that its tables, columns and functions exist",
+		Long: "Check SQL without running it: DuckDB parses and binds it as `query run` would with your role,\n" +
+			"and nothing runs. Prints ok, or exits 1 with each problem as LINE:COLUMN: Kind: message.\n" +
+			"{name:Type} placeholders need no values. With --cell, the SQL is that notebook cell's text:\n" +
+			"the cells it reads by name are compiled in.",
+		Example: "  workbench query check 'SELECT regoin FROM orders'\n" +
+			"  workbench query check --file report.sql\n" +
+			"  workbench query check --cell 42 'SELECT * FROM revenue_by_region'",
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			sql, err := readText(cmd, args, file)
+			if err != nil {
+				return err
+			}
+			req := &v1.CheckQueryRequest{Sql: sql}
+			if cell != "" {
+				id, err := parseID("cell", cell)
+				if err != nil {
+					return err
+				}
+				req.CellId = &id
+			}
+			if req.WorkspaceId, err = a.workspaceID(ctx); err != nil {
+				return err
+			}
+			res, err := a.clients().query.CheckQuery(ctx, connect.NewRequest(req))
+			if err != nil {
+				return err
+			}
+			problems := res.Msg.Problems
+			if a.json {
+				if err := printJSON(cmd.OutOrStdout(), res.Msg); err != nil {
+					return err
+				}
+			} else if len(problems) == 0 {
+				fmt.Fprintln(cmd.OutOrStdout(), "ok")
+			}
+			if len(problems) == 0 {
+				return nil
+			}
+			lines := make([]string, len(problems))
+			for i, p := range problems {
+				lines[i] = formatProblem(p)
+			}
+			return &Error{Message: strings.Join(lines, "\n"), Code: ExitFailure}
+		}),
+	}
+	cmd.Flags().StringVarP(&file, "file", "f", "", "read the SQL from a file (- for stdin)")
+	cmd.Flags().StringVar(&cell, "cell", "", "notebook cell id the SQL is the text of (cells it reads are compiled in)")
+	return cmd
+}
+
+// formatProblem is a problem as LINE:COLUMN: Kind: message, the way compilers write them.
+func formatProblem(p *v1.QueryProblem) string {
+	at := ""
+	if p.Line != nil {
+		at = fmt.Sprintf("%d:%d: ", p.GetLine(), p.GetColumn())
+	}
+	return at + p.Kind + ": " + p.Message
 }
 
 func writeEstimate(w io.Writer, e *v1.EstimateQueryResponse) error {

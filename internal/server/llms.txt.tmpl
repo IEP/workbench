@@ -22,6 +22,7 @@ This server has **no MCP endpoint**. Agents use the `workbench` command-line cli
 
 - `workbench workspaces list` — the workspaces you can use; pick one with `-w <id or slug>` when there are several
 - `workbench tables list`, `workbench tables describe <table>` — what data there is
+- `workbench query check "<sql>"` — does it parse, and do its tables, columns and functions exist (nothing runs; prints `LINE:COLUMN: Kind: message` and exits 1 on a problem)
 - `workbench query estimate "<sql>"`, then `workbench query run "<sql>" -n 100` — query with a row limit
 - `workbench cubes list`, `workbench cubes query -m <cube.measure> -d <cube.dimension>` — the workspace's agreed metrics, if it defines any
 - `workbench notebooks list`, `workbench notebooks show <notebook> --markdown` — existing work

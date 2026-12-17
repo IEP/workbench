@@ -239,3 +239,30 @@ func TestChainSplicesIntoTheCellsWith(t *testing.T) {
 		t.Errorf("empty upstream (cell %d): %v", empty.ID, err)
 	}
 }
+
+// A cell checked as typed: the cells it reads are compiled in, so their names aren't errors, and a
+// problem is placed in the draft's own text.
+func TestCheckChainedCellDraft(t *testing.T) {
+	e := newChainEnv(t)
+	e.add(t, "paid", "SELECT * FROM orders WHERE amount >= {min:INTEGER}")
+	mine := e.add(t, "mine", "")
+	check := func(draft string) []query.Problem {
+		t.Helper()
+		sql, err := e.chains.Compile(e.ctx, e.viewer, mine.ID, draft)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ps, err := e.queries.Check(e.ctx, e.viewer, sql, draft)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ps
+	}
+	if ps := check("WITH x AS (SELECT 1 AS one)\nSELECT region, one FROM paid, x"); len(ps) != 0 {
+		t.Fatalf("valid: %+v", ps)
+	}
+	ps := check("WITH x AS (SELECT 1 AS one)\nSELECT regoin FROM paid, x")
+	if len(ps) != 1 || ps[0].Line.Int64 != 2 || ps[0].Column.Int64 != 8 || ps[0].Length != 6 {
+		t.Fatalf("unknown column: %+v", ps)
+	}
+}

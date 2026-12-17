@@ -276,6 +276,7 @@ export type Member = Plain<workspacePb.Member>
 export type AdminUser = Plain<authPb.AdminUser>
 export type AuthStatus = Plain<authPb.GetAuthStatusResponse>
 export type QueryEstimate = Plain<queryPb.EstimateQueryResponse>
+export type QueryProblem = Plain<queryPb.QueryProblem>
 export type ToolUse = { name: string; input: unknown; ok?: boolean; summary?: string }
 
 // Cubes (the semantic layer).
@@ -906,6 +907,9 @@ export const api = {
   /** `cellId`: the SQL is that notebook cell's, so the cells it reads by name are compiled in. */
   estimateQuery: async (wsId: number, sql: string, params?: Record<string, string>, cellId?: number): Promise<QueryEstimate> =>
     rpc.query.estimateQuery({ ...W(wsId), sql, params: params ?? {}, cellId: optBig(cellId) }),
+  /** What keeps SQL from running, without running it. `cellId` as for estimateQuery. */
+  checkQuery: async (wsId: number, sql: string, cellId?: number, signal?: AbortSignal): Promise<QueryProblem[]> =>
+    (await rpc.query.checkQuery({ ...W(wsId), sql, cellId: optBig(cellId) }, { signal })).problems,
   cancelQuery: async (wsId: number, queryId: string) => void (await rpc.query.cancelQuery({ ...W(wsId), queryId })),
 
   cubes: async (wsId: number) => (await rpc.cube.listCubes(W(wsId))).cubes,

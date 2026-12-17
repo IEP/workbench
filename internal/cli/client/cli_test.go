@@ -101,6 +101,16 @@ func (s fakeQuery) RunQuery(ctx context.Context, req *connect.Request[v1.RunQuer
 	return nil
 }
 
+func (s fakeQuery) CheckQuery(_ context.Context, req *connect.Request[v1.CheckQueryRequest]) (*connect.Response[v1.CheckQueryResponse], error) {
+	s.f.record("CheckQuery", req.Header(), req.Msg)
+	out := &v1.CheckQueryResponse{}
+	if strings.Contains(req.Msg.Sql, "regoin") {
+		line, col := int32(2), int32(8)
+		out.Problems = []*v1.QueryProblem{{Kind: "Binder", Message: `Referenced column "regoin" not found`, Line: &line, Column: &col, Length: 6}}
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (s fakeQuery) ExportQuery(_ context.Context, req *connect.Request[v1.ExportQueryRequest], stream *connect.ServerStream[v1.ExportQueryResponse]) error {
 	s.f.record("ExportQuery", req.Header(), req.Msg)
 	if err := stream.Send(&v1.ExportQueryResponse{Event: &v1.ExportQueryResponse_Header{Header: &v1.ExportHeader{Filename: "result." + req.Msg.Format}}}); err != nil {
@@ -400,6 +410,25 @@ func TestQueryRun(t *testing.T) {
 	}
 	if _, _, err := runCLI(t, srv, "", "query", "run", "SELECT 1"); ExitCode(err) != ExitInvalid || !strings.Contains(err.Error(), "several workspaces") {
 		t.Errorf("no workspace chosen: %v", err)
+	}
+}
+
+func TestQueryCheck(t *testing.T) {
+	f, srv := newFakeServer(t)
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "query", "check", "--cell", "42", "SELECT region FROM paid")
+	if err != nil || out != "ok\n" {
+		t.Fatalf("valid: %q %v", out, err)
+	}
+	if got := f.request("CheckQuery").(*v1.CheckQueryRequest); got.GetCellId() != 42 || got.Sql != "SELECT region FROM paid" {
+		t.Errorf("request: %v", got)
+	}
+	_, _, err = runCLI(t, srv, "SELECT 1,\nSELECT regoin FROM t", "-w", "sales", "query", "check", "-")
+	if ExitCode(err) != ExitFailure || err.Error() != `2:8: Binder: Referenced column "regoin" not found` {
+		t.Errorf("problem: %v (exit %d)", err, ExitCode(err))
+	}
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "--json", "query", "check", "SELECT regoin")
+	if ExitCode(err) != ExitFailure || !strings.Contains(out, `"line": 2`) {
+		t.Errorf("json: %q %v", out, err)
 	}
 }
 
