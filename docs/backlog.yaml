@@ -203,9 +203,19 @@
   priority: medium
   done: false
 
-- name: Storage quotas and usage
+- name: Storage usage
   description: >-
-    Show each workspace's disk and memory use, with configurable limits.
+    Show each workspace's disk use by part (database, files, spilled query state) and the memory its database holds
+    now, on the settings page and in the CLI.
+  category: [operations]
+  priority: low
+  done: true
+
+- name: Storage limits
+  description: >-
+    Configurable per-workspace disk and memory limits: a server default with per-workspace overrides. Disk limits
+    are checked before imports, CREATE TABLE AS, table-analysis refreshes and uploads; memory limits are set when a
+    workspace's database opens (the lockdown fixes them while it stays open).
   category: [operations]
   priority: low
   done: false
