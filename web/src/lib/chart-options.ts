@@ -1,5 +1,6 @@
 import type * as echarts from 'echarts'
-import type { ChartConfig } from '@/lib/api'
+import { format, time } from 'echarts'
+import type { ChartAnnotation, ChartConfig } from '@/lib/api'
 import { isNumericType, isTemporalType } from '@/lib/query-runner'
 
 // Categorical palette chosen to sit on the paper/ink theme (hues spread around the wheel, similar weight).
@@ -55,10 +56,27 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
 
   const xType = types[xi] ?? ''
   const xAxisType = isTemporalType(xType) ? 'time' : isNumericType(xType) && type === 'scatter' ? 'value' : 'category'
+  const categories = xAxisType === 'category' ? rows.map((r) => String(r[xi])) : []
+  const series = ys.map((yi, i) => ({
+    name: displayName(cfg, columns[yi]),
+    // Combo: the first value as bars, the others as lines on a second axis.
+    type: type === 'combo' ? (i === 0 ? 'bar' : 'line') : type === 'area' ? 'line' : type,
+    yAxisIndex: type === 'combo' && i > 0 ? 1 : 0,
+    areaStyle: type === 'area' ? { opacity: 0.18 } : undefined,
+    smooth: false,
+    // A marker on every point of a dense line hides the line; the tooltip still finds each point.
+    showSymbol: type === 'scatter' || rows.length <= 20,
+    lineStyle: i >= PALETTE.length ? { type: 'dashed' } : undefined,
+    barMaxWidth: 36,
+    data: xAxisType === 'category' ? rows.map((r) => num(r[yi])) : rows.map((r) => [r[xi], num(r[yi])]),
+  })) as echarts.SeriesOption[]
+  const drawn = annotate(series, cfg.annotations, xAxisType, categories, axisColor, dark)
   return {
     color: PALETTE,
     grid: grid(28),
-    tooltip: { trigger: type === 'scatter' ? 'item' : 'axis' },
+    tooltip: drawn.length > series.length && type !== 'scatter'
+      ? { trigger: 'axis', formatter: withoutGaps }
+      : { trigger: type === 'scatter' ? 'item' : 'axis' },
     // One row, paged: a wrapped legend would run into the plot and the y axis title under it.
     legend: ys.length > 1 ? { type: 'scroll', top: 0, textStyle: { color: axisColor } } : undefined,
     xAxis: {
@@ -77,20 +95,113 @@ export function buildOption(cfg: ChartConfig, columns: string[], types: string[]
             { type: 'value', splitLine: { show: false }, axisLabel: { color: axisColor } },
           ]
         : { type: 'value', ...axisName(cfg.yLabel, 'y', axisColor), splitLine: { lineStyle: { color: gridColor } }, axisLabel: { color: axisColor } },
-    series: ys.map((yi, i) => ({
-      name: displayName(cfg, columns[yi]),
-      // Combo: the first value as bars, the others as lines on a second axis.
-      type: type === 'combo' ? (i === 0 ? 'bar' : 'line') : type === 'area' ? 'line' : type,
-      yAxisIndex: type === 'combo' && i > 0 ? 1 : 0,
-      areaStyle: type === 'area' ? { opacity: 0.18 } : undefined,
-      smooth: false,
-      // A marker on every point of a dense line hides the line; the tooltip still finds each point.
-      showSymbol: type === 'scatter' || rows.length <= 20,
-      lineStyle: i >= PALETTE.length ? { type: 'dashed' } : undefined,
-      barMaxWidth: 36,
-      data: xAxisType === 'category' ? rows.map((r) => num(r[yi])) : rows.map((r) => [r[xi], num(r[yi])]),
-    })) as echarts.SeriesOption[],
+    series: drawn,
   }
+}
+
+/**
+ * The axis tooltip of a chart whose lines are cut at breaks: each line is several series of one name, and the
+ * pieces without a value at the hovered x are left out, so a line shows once.
+ */
+function withoutGaps(params: unknown): string {
+  type Param = { marker?: string; seriesName?: string; value?: unknown; axisValueLabel?: string }
+  const list = (Array.isArray(params) ? params : [params]) as Param[]
+  const value = (p: Param) => (Array.isArray(p.value) ? p.value[1] : p.value)
+  const shown = list.filter((p) => value(p) !== null && value(p) !== undefined && value(p) !== '-')
+  const fmt = (v: unknown) => (typeof v === 'number' ? v.toLocaleString(undefined, { maximumFractionDigits: 4 }) : String(v))
+  const rows = shown.map((p) =>
+    `<div>${p.marker ?? ''}${format.encodeHTML(p.seriesName ?? '')}<b style="float:right;margin-left:20px">${format.encodeHTML(fmt(value(p)))}</b></div>`)
+  return `<div>${format.encodeHTML(list[0]?.axisValueLabel ?? '')}</div>${rows.join('')}`
+}
+
+/** Where an x value or annotation sits on the axis: a time, a number, or (NaN) nowhere to compare. */
+function position(v: unknown, axis: 'time' | 'value' | 'category'): number {
+  if (axis === 'time') return +time.parse(v)
+  const s = String(v).trim()
+  if (s !== '' && Number.isFinite(Number(s))) return Number(s)
+  const t = +time.parse(s)
+  return Number.isFinite(t) ? t : NaN
+}
+
+/**
+ * Draws annotations on a chart with an x axis: events as dashed lines, series breaks as solid ones. Lines don't join
+ * across a break: each line is cut into pieces of the same name and colour, so the legend still toggles it as one.
+ * On a category axis an annotation sits on its category, or on the first category after it when the categories are
+ * numbers or dates.
+ */
+export function annotate(
+  series: echarts.SeriesOption[],
+  annotations: ChartAnnotation[] | undefined,
+  axis: 'time' | 'value' | 'category',
+  categories: string[],
+  axisColor: string,
+  dark: boolean,
+): echarts.SeriesOption[] {
+  if (!series.length || axis === 'value') return series
+  const marks = (annotations ?? [])
+    .map((a) => {
+      const x = a.x?.trim() ?? ''
+      if (!x) return null
+      if (axis === 'time') return Number.isFinite(position(x, axis)) ? { ...a, at: x } : null
+      let i = categories.indexOf(x)
+      if (i < 0) {
+        const p = position(x, axis)
+        i = Number.isFinite(p) ? categories.findIndex((c) => position(c, axis) >= p) : -1
+      }
+      return i >= 0 ? { ...a, at: categories[i], index: i } : null
+    })
+    .filter((a) => a !== null)
+  if (!marks.length) return series
+
+  const breakColor = dark ? '#f87171' : '#c53030'
+  const markLine: echarts.MarkLineComponentOption = {
+    silent: true,
+    symbol: ['none', 'none'],
+    animation: false,
+    data: marks.map((m) => ({
+      xAxis: m.at,
+      lineStyle: m.kind === 'break' ? { color: breakColor, type: 'solid', width: 1.5 } : { color: axisColor, type: 'dashed', width: 1 },
+      label: {
+        formatter: m.kind === 'break' ? `Break${m.label ? `: ${m.label}` : ''}` : m.label,
+        position: 'insideEndTop',
+        color: m.kind === 'break' ? breakColor : axisColor,
+        fontSize: 11,
+      },
+    })),
+  }
+
+  // Break positions, ascending: times on a time axis, category indexes on a category axis.
+  const cuts = marks
+    .filter((m) => m.kind === 'break')
+    .map((m) => ('index' in m && m.index !== undefined ? m.index : position(m.at, axis)))
+    .sort((a, b) => a - b)
+  const out: echarts.SeriesOption[] = []
+  // Every series carries the marks (drawn on top of each other), so they stay while any series is shown.
+  series.forEach((s, i) => {
+    if (s.type !== 'line' || !cuts.length) {
+      out.push({ ...s, markLine: structuredClone(markLine) } as echarts.SeriesOption)
+      return
+    }
+    // A line's colour comes from the palette by series index: pieces set it, so later series keep theirs.
+    const color = PALETTE[i % PALETTE.length]
+    const data = s.data as unknown[]
+    const at = (d: unknown, j: number) => (axis === 'category' ? j : position((d as unknown[])[0], axis))
+    const bounds = [-Infinity, ...cuts, Infinity]
+    for (let k = 0; k < bounds.length - 1; k++) {
+      const inPiece = (d: unknown, j: number) => at(d, j) >= bounds[k] && at(d, j) < bounds[k + 1]
+      // Each piece gets its own style objects: ECharts writes its defaults into the ones it's given.
+      out.push({
+        ...s,
+        markLine: k === 0 ? structuredClone(markLine) : undefined,
+        itemStyle: { color },
+        lineStyle: { ...s.lineStyle, color },
+        areaStyle: s.areaStyle ? { ...s.areaStyle } : undefined,
+        // A category axis needs every slot: values outside the piece are gaps.
+        data: axis === 'category' ? data.map((d, j) => (inPiece(d, j) ? d : null)) : data.filter(inPiece),
+      } as echarts.SeriesOption)
+    }
+  })
+  return out
 }
 
 

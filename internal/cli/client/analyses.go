@@ -49,9 +49,9 @@ func (a *app) analysesCmd() *cobra.Command {
 			if a.json {
 				return printJSON(cmd.OutOrStdout(), res.Msg)
 			}
-			t := newTable(cmd.OutOrStdout(), "NAME", "MATERIALIZATION", "PARAMS", "DEPENDS ON", "USED BY", "UPDATED")
+			t := newTable(cmd.OutOrStdout(), "NAME", "MATERIALIZATION", "STATUS", "PARAMS", "DEPENDS ON", "USED BY", "UPDATED")
 			for _, an := range res.Msg.Analyses {
-				t.row(an.Name, enumName(an.Materialization), orDash(fmtParamTypes(an.Params)),
+				t.row(an.Name, enumName(an.Materialization), orDash(statusName(an.Status)), orDash(fmtParamTypes(an.Params)),
 					orDash(strings.Join(slices.Concat(an.DependsOn, an.External), ", ")), orDash(strings.Join(an.UsedBy, ", ")), fmtTime(an.UpdatedAt))
 			}
 			return t.flush()
@@ -79,7 +79,8 @@ func (a *app) analysesCmd() *cobra.Command {
 	}
 
 	return group("analyses", "Named analyses: SQL saved as a view or table other SQL reads by name", []string{"analysis"},
-		list, show, a.analysisSaveCmd(), a.analysisUpdateCmd(), a.analysisRefreshCmd(), a.analysisRenameCmd())
+		list, show, a.analysisSaveCmd(), a.analysisUpdateCmd(), a.analysisRefreshCmd(), a.analysisRenameCmd(),
+		a.analysisStatusCmd())
 }
 
 func (a *app) analysisSaveCmd() *cobra.Command {
@@ -129,9 +130,12 @@ func (a *app) analysisSaveCmd() *cobra.Command {
 			if a.json {
 				return printJSON(cmd.OutOrStdout(), res.Msg)
 			}
-			an := res.Msg.Analysis
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "saved analysis %s as a %s\n", an.Name, enumName(an.Materialization))
-			return err
+			an, out := res.Msg.Analysis, cmd.OutOrStdout()
+			fmt.Fprintf(out, "saved analysis %s as a %s\n", an.Name, enumName(an.Materialization))
+			for _, w := range an.Warnings {
+				fmt.Fprintf(out, "warning: %s\n", w)
+			}
+			return nil
 		}),
 	}
 	cmd.Flags().StringVar(&sqlFlag, "sql", "", "the SELECT to save")
@@ -287,8 +291,75 @@ func (a *app) analysisRenameCmd() *cobra.Command {
 	}
 }
 
+func (a *app) analysisStatusCmd() *cobra.Command {
+	var note string
+	cmd := &cobra.Command{
+		Use:   "status NAME certified|deprecated|none [--note TEXT]",
+		Short: "Certify or deprecate an analysis, or clear its status (owners)",
+		Long: "Certified marks an analysis as reviewed and safe to build on; changing its SQL clears it.\n" +
+			"Deprecated keeps it for what still reads it, but saving an analysis that reads it warns, with the note.",
+		Example: "  workbench analyses status monthly_revenue certified\n" +
+			"  workbench analyses status old_revenue deprecated --note \"Use monthly_revenue instead\"\n" +
+			"  workbench analyses status old_revenue none",
+		Args: cobra.ExactArgs(2),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			var status v1.AnalysisStatus
+			switch strings.ToLower(args[1]) {
+			case "certified", "certify":
+				status = v1.AnalysisStatus_ANALYSIS_STATUS_CERTIFIED
+			case "deprecated", "deprecate":
+				status = v1.AnalysisStatus_ANALYSIS_STATUS_DEPRECATED
+			case "none", "clear":
+				status = v1.AnalysisStatus_ANALYSIS_STATUS_UNSPECIFIED
+			default:
+				return usageError("status must be certified, deprecated or none")
+			}
+			ws, err := a.workspaceID(ctx)
+			if err != nil {
+				return err
+			}
+			an, err := a.analysisByName(ctx, ws, args[0])
+			if err != nil {
+				return err
+			}
+			res, err := a.clients().analyses.SetAnalysisStatus(ctx, connect.NewRequest(&v1.SetAnalysisStatusRequest{
+				WorkspaceId: ws, AnalysisId: an.Id, Status: status, Note: note,
+			}))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			if name := statusName(res.Msg.Analysis.Status); name != "" {
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "%s is %s\n", res.Msg.Analysis.Name, name)
+			} else {
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "cleared the status of %s\n", res.Msg.Analysis.Name)
+			}
+			return err
+		}),
+	}
+	cmd.Flags().StringVar(&note, "note", "", "why, or what to use instead")
+	return cmd
+}
+
+// statusName is certified, deprecated or "" for none.
+func statusName(s v1.AnalysisStatus) string {
+	if s == v1.AnalysisStatus_ANALYSIS_STATUS_UNSPECIFIED {
+		return ""
+	}
+	return enumName(s)
+}
+
 func writeAnalysis(w io.Writer, an *v1.Analysis) error {
 	fmt.Fprintf(w, "%s  (%s)\n", an.Name, enumName(an.Materialization))
+	if name := statusName(an.Status); name != "" {
+		line := name
+		if an.StatusNote != nil {
+			line += ": " + *an.StatusNote
+		}
+		fmt.Fprintf(w, "status: %s\n", line)
+	}
 	if len(an.Params) > 0 {
 		fmt.Fprintf(w, "parameters: %s (read as %s(%s))\n", fmtParamTypes(an.Params), an.Name, paramCallExample(an.Params))
 	}

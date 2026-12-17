@@ -19,6 +19,8 @@ type LineageNode struct {
 	Detail string
 	Broken bool
 	Rows   null.Int
+	// Analyses only: certified or deprecated.
+	Status entities.AnalysisStatus
 }
 
 // LineageEdge says From is read by (or imported into) To; ids are LineageNode ids.
@@ -96,7 +98,10 @@ func (c *Catalog) Lineage(ctx context.Context, access entities.WorkspaceAccess) 
 		case KindAnalysis:
 			detail = string(an.Materialization)
 		}
-		put(LineageNode{ID: t.Name, Kind: string(k), Label: t.Name, Detail: detail, Broken: broken, Rows: t.Rows}, true)
+		put(LineageNode{
+			ID: t.Name, Kind: string(k), Label: t.Name, Detail: detail, Broken: broken, Rows: t.Rows,
+			Status: an.Trust.Status,
+		}, true)
 		if isSrc && isRemoteKind(src.Kind) {
 			ext := "ext:" + src.Kind + ":" + src.Origin.String
 			put(LineageNode{ID: ext, Kind: "external", Label: src.Origin.String, Detail: src.Kind}, false)

@@ -576,6 +576,41 @@ func (q *Queries) ListRevisions(ctx context.Context, db DBTX, arg ListRevisionsP
 	return items, nil
 }
 
+const listWorkspaceSQLCells = `-- name: ListWorkspaceSQLCells :many
+SELECT cell.content, notebook.title AS notebook_title
+FROM cell JOIN notebook ON notebook.id = cell.notebook_id
+WHERE notebook.workspace_id = ? AND cell.kind = 'sql' AND cell.content != ''
+ORDER BY notebook.title, cell.notebook_id, cell.position
+`
+
+type ListWorkspaceSQLCellsRow struct {
+	Content       string
+	NotebookTitle string
+}
+
+func (q *Queries) ListWorkspaceSQLCells(ctx context.Context, db DBTX, workspaceID int64) ([]ListWorkspaceSQLCellsRow, error) {
+	rows, err := db.QueryContext(ctx, listWorkspaceSQLCells, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWorkspaceSQLCellsRow{}
+	for rows.Next() {
+		var i ListWorkspaceSQLCellsRow
+		if err := rows.Scan(&i.Content, &i.NotebookTitle); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pruneRevisions = `-- name: PruneRevisions :exec
 DELETE FROM cell_revision
 WHERE cell_revision.notebook_id = ?1 AND cell_revision.id NOT IN (

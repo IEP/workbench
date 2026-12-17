@@ -81,7 +81,7 @@ RETURNING id;
 -- name: UpdateAnalysis :exec
 UPDATE analysis SET name = ?, sql = ?, materialization = ?, depends_on = ?, external = ?, updated_at = ?,
     refreshed_at = ?, refresh_every_minutes = ?, refresh_attempt_at = ?, refresh_error = ?,
-    refresh_scheduled_by = ?
+    refresh_scheduled_by = ?, status = ?, status_note = ?, status_by = ?, status_at = ?
 WHERE id = ?;
 
 -- name: DeleteAnalysis :exec

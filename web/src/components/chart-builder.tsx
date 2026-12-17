@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { AreaChartIcon, BarChart3Icon, ChartColumnBigIcon, ChartSplineIcon, Grid3x3Icon, HashIcon, LineChartIcon, PieChartIcon, ScatterChartIcon, TypeIcon } from 'lucide-react'
+import { AreaChartIcon, BarChart3Icon, FlagIcon, PlusIcon, XIcon, ChartColumnBigIcon, ChartSplineIcon, Grid3x3Icon, HashIcon, LineChartIcon, PieChartIcon, ScatterChartIcon, TypeIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -11,7 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Chart } from '@/components/chart'
 import { buildOption, displayName } from '@/lib/chart-options'
-import type { ChartConfig, ChartLabels, ChartType } from '@/lib/api'
+import type { ChartAnnotation, ChartConfig, ChartLabels, ChartType } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useIsDark } from '@/lib/theme'
 import { isTemporalType } from '@/lib/query-runner'
@@ -163,6 +163,62 @@ export function ChartLabelsButton({ effective, onChange, disabled }: {
         {named.map((c) => (
           <LabelField key={c} label={<>Name for <span className="font-mono">{c}</span></>} value={effective.labels?.[c]} placeholder={c} onCommit={(v) => setName(c, v)} />
         ))}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** Chart types drawn against an x axis, which annotations mark. */
+const ANNOTATED: ChartType[] = ['bar', 'line', 'area', 'scatter', 'combo']
+
+/**
+ * Events (dashed lines) and series breaks (solid lines that lines don't join across) at x values, in a popover.
+ * Edits are kept as a draft and saved when the popover closes, so a notebook cell isn't saved on every keystroke.
+ */
+export function ChartAnnotationsButton({ effective, onChange, disabled }: {
+  effective: ChartConfig
+  onChange: (patch: { annotations?: ChartAnnotation[] }) => void
+  disabled?: boolean
+}) {
+  const saved = effective.annotations ?? []
+  const [draft, setDraft] = useState<ChartAnnotation[]>(saved)
+  const usable = ANNOTATED.includes(effective.type ?? 'bar') && !!effective.x
+  const set = (i: number, patch: Partial<ChartAnnotation>) => setDraft((d) => d.map((a, j) => (j === i ? { ...a, ...patch } : a)))
+  const commit = () => {
+    const clean = draft.map((a) => ({ x: a.x.trim(), label: a.label.trim(), kind: a.kind ?? 'event' })).filter((a) => a.x)
+    if (JSON.stringify(clean) !== JSON.stringify(saved)) onChange({ annotations: clean.length ? clean : undefined })
+  }
+  return (
+    <Popover onOpenChange={(open) => (open ? setDraft(saved) : commit())}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button size="xs" variant="ghost" className="h-6 text-muted-foreground" disabled={disabled || !usable}>
+              <FlagIcon /> Marks{saved.length > 0 && <span className="tabular-nums text-foreground">{saved.length}</span>}
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{usable ? 'Mark events and series breaks' : 'Marks need a bar, line, area, scatter or combo chart with an x axis'}</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="start" className="grid w-96 gap-2 p-3">
+        <p className="text-xs text-muted-foreground">
+          An event draws a dashed line. A break draws a solid line where the data changes definition, and lines don’t join across it.
+          Give the x value as the chart shows it, such as 2020-03-01 or 2022.
+        </p>
+        {draft.map((a, i) => (
+          <div key={i} className="grid grid-cols-[6.5rem_1fr_auto_auto] items-center gap-1.5">
+            <Input aria-label="x value" value={a.x} placeholder="2020-03-01" onChange={(e) => set(i, { x: e.target.value })} className="h-7 font-mono text-xs md:text-xs" />
+            <Input aria-label="label" value={a.label} placeholder="Label" onChange={(e) => set(i, { label: e.target.value })} className="h-7 text-xs md:text-xs" />
+            <ToggleGroup type="single" variant="outline" size="sm" value={a.kind ?? 'event'} onValueChange={(k) => k && set(i, { kind: k as ChartAnnotation['kind'] })}>
+              <ToggleGroupItem value="event" className="h-7 px-2 text-xs">Event</ToggleGroupItem>
+              <ToggleGroupItem value="break" className="h-7 px-2 text-xs">Break</ToggleGroupItem>
+            </ToggleGroup>
+            <Button size="icon-xs" variant="ghost" aria-label="Remove mark" onClick={() => setDraft((d) => d.filter((_, j) => j !== i))}><XIcon /></Button>
+          </div>
+        ))}
+        <div>
+          <Button size="xs" variant="outline" onClick={() => setDraft((d) => [...d, { x: '', label: '', kind: 'event' }])}><PlusIcon /> Add mark</Button>
+        </div>
       </PopoverContent>
     </Popover>
   )

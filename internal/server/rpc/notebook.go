@@ -370,6 +370,8 @@ func (h *NotebookHandler) UpdateChart(ctx context.Context, req *connect.Request[
 	if spec, err = spec.WithLabels(notebook.LabelsOf(c.Config), labelsPatch(m.XLabel, m.YLabel, m.Labels)); err != nil {
 		return nil, err
 	}
+	// Annotations are set in the app; they stay through changes made here.
+	spec.Annotations = notebook.AnnotationsOf(c.Config)
 	c, err = h.notebooks.UpdateCell(ctx, a, m.NotebookId, m.CellId, notebook.CellPatch{Config: spec.Config(source.Int64)})
 	if err != nil {
 		return nil, err

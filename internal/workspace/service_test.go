@@ -9,6 +9,7 @@ import (
 
 	"github.com/IEP/workbench/internal/apperr"
 	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/store"
 )
 
@@ -23,6 +24,10 @@ func (f *fakeStorage) Remove(id int64) error {
 	defer f.mu.Unlock()
 	f.removed = append(f.removed, id)
 	return nil
+}
+
+func (f *fakeStorage) Usage(context.Context, int64) (duck.Usage, error) {
+	return duck.Usage{}, nil
 }
 
 type env struct {

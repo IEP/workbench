@@ -101,6 +101,7 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
         <SqlEditor
           value={sql}
           tables={tables}
+          wsId={wsId}
           onRun={run}
           readOnly={!canEdit}
           autoFocus={!cell.content}

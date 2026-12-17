@@ -39,6 +39,29 @@ export type TableInfo = {
   description: string
 }
 export type Materialization = 'view' | 'table'
+/** A workspace macro (CREATE MACRO): a shared function such as yoy(a, b). One signature per overload. */
+export type Macro = {
+  name: string
+  signatures: { params: string[]; definition: string }[]
+  /** The macro's note; '' when it has none. */
+  description: string
+  /** The analyses whose SQL calls it. */
+  usedBy: string[]
+  /** The notebooks with a SQL cell that calls it, by title. Cubes aren't searched. */
+  notebooks: string[]
+}
+/** What a workspace takes on disk, by part, and the memory its database holds now (null: not open). */
+export type WorkspaceUsage = {
+  databaseBytes: number
+  filesBytes: number
+  tempBytes: number
+  otherBytes: number
+  totalBytes: number
+  memoryBytes: number | null
+  memoryLimitBytes: number
+}
+/** Certified: reviewed by an owner, safe to build on. Deprecated: kept for what reads it; building on it warns. */
+export type AnalysisStatus = 'certified' | 'deprecated' | null
 export type Analysis = {
   id: number
   name: string
@@ -57,6 +80,12 @@ export type Analysis = {
   params: Record<string, string>
   /** Set when it is a cube's pre-aggregation: it then changes only through the cube's YAML. */
   cube: string | null
+  status: AnalysisStatus
+  /** Why it has its status, or what to use instead. */
+  statusNote: string | null
+  /** The user who gave the status, when that account still exists. */
+  statusBy: number | null
+  statusAt: string | null
 }
 export type TableDetail = {
   name: string
@@ -66,7 +95,15 @@ export type TableDetail = {
   bytes: number | null
   columns: Column[]
   source: Source | null
-  analysis: { id: number; materialization: Materialization; sql: string; refreshedAt: string | null; params: Record<string, string> } | null
+  analysis: {
+    id: number
+    materialization: Materialization
+    sql: string
+    refreshedAt: string | null
+    params: Record<string, string>
+    status: AnalysisStatus
+    statusNote: string | null
+  } | null
   dependsOn: string[]
   usedBy: string[]
   /** Set for refreshable tables (snapshot imports, table analyses). */
@@ -84,6 +121,8 @@ export type LineageNode = {
   detail: string | null
   broken: boolean
   rows: number | null
+  /** Analyses only. */
+  status: AnalysisStatus
 }
 export type Lineage = { nodes: LineageNode[]; edges: { from: string; to: string }[] }
 export type Source = {
@@ -101,7 +140,12 @@ export type CellKind = 'sql' | 'chart' | 'markdown' | 'ai' | 'cube'
 export type ChartType = 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'combo' | 'histogram' | 'heatmap' | 'kpi'
 /** Labels, when set, replace column names: axis titles, and value names (legend, tooltip, KPI caption) by y column. */
 export type ChartLabels = { xLabel?: string; yLabel?: string; labels?: Record<string, string> }
-export type ChartConfig = { sourceCellId?: number; type?: ChartType; x?: string; y?: string[] } & ChartLabels
+/**
+ * A date marked on a chart whose x axis is a date. An event is a dashed line with its label; a break is a solid
+ * line where the data's definition changes, and lines don't join across it.
+ */
+export type ChartAnnotation = { x: string; label: string; kind?: 'event' | 'break' }
+export type ChartConfig = { sourceCellId?: number; type?: ChartType; x?: string; y?: string[]; annotations?: ChartAnnotation[] } & ChartLabels
 export type Cell = {
   id: number
   position: number
@@ -563,6 +607,12 @@ const MATERIALIZATIONS: Record<commonPb.Materialization, Materialization> = {
   [commonPb.Materialization.TABLE]: 'table',
 }
 const toMaterialization = (m: commonPb.Materialization): Materialization => MATERIALIZATIONS[m] ?? 'view'
+const toAnalysisStatus = (s: commonPb.AnalysisStatus): AnalysisStatus =>
+  s === commonPb.AnalysisStatus.CERTIFIED ? 'certified' : s === commonPb.AnalysisStatus.DEPRECATED ? 'deprecated' : null
+const ANALYSIS_STATUS = {
+  certified: commonPb.AnalysisStatus.CERTIFIED,
+  deprecated: commonPb.AnalysisStatus.DEPRECATED,
+} as const
 const MATERIALIZATION: Record<Materialization, commonPb.Materialization> = {
   view: commonPb.Materialization.VIEW,
   table: commonPb.Materialization.TABLE,
@@ -648,6 +698,10 @@ const toAnalysis = (a: analysisPb.Analysis): Analysis => ({
   warnings: a.warnings,
   params: { ...a.params },
   cube: opt(a.cube),
+  status: toAnalysisStatus(a.status),
+  statusNote: opt(a.statusNote),
+  statusBy: optNum(a.statusBy),
+  statusAt: iso(a.statusAt),
 })
 
 const toSchedule = (s: catalogPb.RefreshSchedule): RefreshSchedule => ({
@@ -673,6 +727,8 @@ const toTableDetail = (t: catalogPb.TableDetail): TableDetail => ({
         sql: t.analysis.sql,
         refreshedAt: iso(t.analysis.refreshedAt),
         params: { ...t.analysis.params },
+        status: toAnalysisStatus(t.analysis.status),
+        statusNote: opt(t.analysis.statusNote),
       }
     : null,
   dependsOn: t.dependsOn,
@@ -691,6 +747,14 @@ const toColumnProfile = (c: catalogPb.ColumnProfile): ColumnProfile => ({
   top: c.hasTop ? c.top.map((t) => ({ value: t.value, count: num(t.count) })) : null,
 })
 
+const toMacro = (m: catalogPb.Macro): Macro => ({
+  name: m.name,
+  signatures: m.signatures.map((s) => ({ params: s.params, definition: s.definition })),
+  description: m.description,
+  usedBy: m.usedBy,
+  notebooks: m.notebooks,
+})
+
 const toLineage = (l: catalogPb.GetLineageResponse): Lineage => ({
   nodes: l.nodes.map((n): LineageNode => ({
     id: n.id,
@@ -699,6 +763,7 @@ const toLineage = (l: catalogPb.GetLineageResponse): Lineage => ({
     detail: opt(n.detail),
     broken: n.broken,
     rows: optNum(n.rows),
+    status: toAnalysisStatus(n.status),
   })),
   edges: l.edges.map((e) => ({ from: e.from, to: e.to })),
 })
@@ -1172,6 +1237,19 @@ export const api = {
   renameWorkspace: (wsId: number, name: string) =>
     call(async () => toWorkspace(must((await rpc.workspace.renameWorkspace({ ...W(wsId), name })).workspace, 'workspace'))),
   deleteWorkspace: (wsId: number) => call(async () => void (await rpc.workspace.deleteWorkspace(W(wsId)))),
+  workspaceUsage: (wsId: number) =>
+    call(async (): Promise<WorkspaceUsage> => {
+      const u = await rpc.workspace.getWorkspaceUsage(W(wsId))
+      return {
+        databaseBytes: num(u.databaseBytes),
+        filesBytes: num(u.filesBytes),
+        tempBytes: num(u.tempBytes),
+        otherBytes: num(u.otherBytes),
+        totalBytes: num(u.totalBytes),
+        memoryBytes: optNum(u.memoryBytes),
+        memoryLimitBytes: num(u.memoryLimitBytes),
+      }
+    }),
   members: (wsId: number) => call(async () => (await rpc.workspace.listMembers(W(wsId))).members.map(toMember)),
   addMember: (wsId: number, username: string, role: Role) =>
     call(async () => toMember(must((await rpc.workspace.addMember({ ...W(wsId), username, role: ROLE[role] })).member, 'member'))),
@@ -1227,6 +1305,17 @@ export const api = {
     }),
   refreshAnalysis: (wsId: number, id: number) =>
     call(async () => toAnalysis(must((await rpc.analysis.refreshAnalysis({ ...W(wsId), analysisId: big(id) })).analysis, 'analysis'))),
+  /** Owners only; null clears the status. The note goes with a status. */
+  setAnalysisStatus: (wsId: number, id: number, status: AnalysisStatus, note = '') =>
+    call(async () => {
+      const r = await rpc.analysis.setAnalysisStatus({
+        ...W(wsId),
+        analysisId: big(id),
+        status: status ? ANALYSIS_STATUS[status] : commonPb.AnalysisStatus.UNSPECIFIED,
+        note,
+      })
+      return toAnalysis(must(r.analysis, 'analysis'))
+    }),
   renameAnalysis: (wsId: number, id: number, name: string) =>
     call(async () => toAnalysis(must((await rpc.analysis.renameAnalysis({ ...W(wsId), analysisId: big(id), name })).analysis, 'analysis'))),
   table: (wsId: number, name: string) => call(async () => toTableDetail(must((await rpc.catalog.getTable({ ...W(wsId), name })).table, 'table'))),
@@ -1248,6 +1337,10 @@ export const api = {
   deleteTable: (wsId: number, name: string, cascade = false) =>
     call(async () => ({ dropped: (await rpc.catalog.deleteTable({ ...W(wsId), name, cascade })).dropped })),
   lineage: (wsId: number) => call(async () => toLineage(await rpc.catalog.getLineage(W(wsId)))),
+  macros: (wsId: number) => call(async () => (await rpc.catalog.listMacros(W(wsId))).macros.map(toMacro)),
+  /** Editors; an empty description clears the note. */
+  setMacroNote: (wsId: number, name: string, description: string) =>
+    call(async () => toMacro(must((await rpc.catalog.setMacroNote({ ...W(wsId), name, description })).macro, 'macro'))),
 
   connections: (wsId: number) => call(async () => (await rpc.connection.listConnections(W(wsId))).connections.map(toConnection)),
   createConnection: (wsId: number, c: NewConnection) =>

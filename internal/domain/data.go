@@ -35,6 +35,16 @@ type TableNoteRepo interface {
 	Rename(ctx context.Context, workspaceID int64, from, to string) error
 }
 
+// MacroNoteRepo stores notes on workspace macros, by name (case-insensitive).
+type MacroNoteRepo interface {
+	List(ctx context.Context, workspaceID int64) ([]entities.MacroNote, error)
+	// Put adds or replaces the note on n.Macro.
+	Put(ctx context.Context, n entities.MacroNote) error
+	Delete(ctx context.Context, workspaceID int64, macro string) error
+	// DeleteUnchangedSince deletes the note on macro unless it was saved after since.
+	DeleteUnchangedSince(ctx context.Context, workspaceID int64, macro string, since time.Time) error
+}
+
 // ImportDraftRepo stores imports in progress, between preview and commit.
 type ImportDraftRepo interface {
 	Get(ctx context.Context, workspaceID int64, id string) (entities.ImportDraft, error)

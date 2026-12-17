@@ -38,13 +38,20 @@ type Analysis struct {
 	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt   *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	RefreshedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=refreshed_at,json=refreshedAt,proto3" json:"refreshed_at,omitempty"`
-	// After an update: analyses using this one that stopped working.
+	// After a create or update: each deprecated analysis it reads, then (update) each analysis using
+	// this one that stopped working.
 	Warnings []string `protobuf:"bytes,13,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	// Placeholder name → type: a parameterized analysis (a table macro), read as name(…) with one
 	// argument per parameter, in order of first use in its SQL.
 	Params map[string]string `protobuf:"bytes,14,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Set when it is a cube's pre-aggregation: it then changes only through the cube's YAML.
-	Cube          *string `protobuf:"bytes,15,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
+	Cube   *string        `protobuf:"bytes,15,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
+	Status AnalysisStatus `protobuf:"varint,16,opt,name=status,proto3,enum=workbench.v1.AnalysisStatus" json:"status,omitempty"`
+	// Why it has its status, or what to use instead.
+	StatusNote *string `protobuf:"bytes,17,opt,name=status_note,json=statusNote,proto3,oneof" json:"status_note,omitempty"`
+	// Who gave the status (unset when that account is gone), and when.
+	StatusBy      *int64                 `protobuf:"varint,18,opt,name=status_by,json=statusBy,proto3,oneof" json:"status_by,omitempty"`
+	StatusAt      *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=status_at,json=statusAt,proto3" json:"status_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -182,6 +189,34 @@ func (x *Analysis) GetCube() string {
 		return *x.Cube
 	}
 	return ""
+}
+
+func (x *Analysis) GetStatus() AnalysisStatus {
+	if x != nil {
+		return x.Status
+	}
+	return AnalysisStatus_ANALYSIS_STATUS_UNSPECIFIED
+}
+
+func (x *Analysis) GetStatusNote() string {
+	if x != nil && x.StatusNote != nil {
+		return *x.StatusNote
+	}
+	return ""
+}
+
+func (x *Analysis) GetStatusBy() int64 {
+	if x != nil && x.StatusBy != nil {
+		return *x.StatusBy
+	}
+	return 0
+}
+
+func (x *Analysis) GetStatusAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StatusAt
+	}
+	return nil
 }
 
 type ListAnalysesRequest struct {
@@ -610,6 +645,120 @@ func (x *UpdateAnalysisResponse) GetAnalysis() *Analysis {
 	return nil
 }
 
+type SetAnalysisStatusRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	AnalysisId  int64                  `protobuf:"varint,2,opt,name=analysis_id,json=analysisId,proto3" json:"analysis_id,omitempty"`
+	// Unspecified clears the status.
+	Status AnalysisStatus `protobuf:"varint,3,opt,name=status,proto3,enum=workbench.v1.AnalysisStatus" json:"status,omitempty"`
+	// At most 500 characters; only with a status.
+	Note          string `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAnalysisStatusRequest) Reset() {
+	*x = SetAnalysisStatusRequest{}
+	mi := &file_workbench_v1_analysis_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAnalysisStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAnalysisStatusRequest) ProtoMessage() {}
+
+func (x *SetAnalysisStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_analysis_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAnalysisStatusRequest.ProtoReflect.Descriptor instead.
+func (*SetAnalysisStatusRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SetAnalysisStatusRequest) GetWorkspaceId() int64 {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return 0
+}
+
+func (x *SetAnalysisStatusRequest) GetAnalysisId() int64 {
+	if x != nil {
+		return x.AnalysisId
+	}
+	return 0
+}
+
+func (x *SetAnalysisStatusRequest) GetStatus() AnalysisStatus {
+	if x != nil {
+		return x.Status
+	}
+	return AnalysisStatus_ANALYSIS_STATUS_UNSPECIFIED
+}
+
+func (x *SetAnalysisStatusRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type SetAnalysisStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Analysis      *Analysis              `protobuf:"bytes,1,opt,name=analysis,proto3" json:"analysis,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAnalysisStatusResponse) Reset() {
+	*x = SetAnalysisStatusResponse{}
+	mi := &file_workbench_v1_analysis_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAnalysisStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAnalysisStatusResponse) ProtoMessage() {}
+
+func (x *SetAnalysisStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_analysis_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAnalysisStatusResponse.ProtoReflect.Descriptor instead.
+func (*SetAnalysisStatusResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SetAnalysisStatusResponse) GetAnalysis() *Analysis {
+	if x != nil {
+		return x.Analysis
+	}
+	return nil
+}
+
 type RefreshAnalysisRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -620,7 +769,7 @@ type RefreshAnalysisRequest struct {
 
 func (x *RefreshAnalysisRequest) Reset() {
 	*x = RefreshAnalysisRequest{}
-	mi := &file_workbench_v1_analysis_proto_msgTypes[9]
+	mi := &file_workbench_v1_analysis_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -632,7 +781,7 @@ func (x *RefreshAnalysisRequest) String() string {
 func (*RefreshAnalysisRequest) ProtoMessage() {}
 
 func (x *RefreshAnalysisRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_analysis_proto_msgTypes[9]
+	mi := &file_workbench_v1_analysis_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -645,7 +794,7 @@ func (x *RefreshAnalysisRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshAnalysisRequest.ProtoReflect.Descriptor instead.
 func (*RefreshAnalysisRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{9}
+	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RefreshAnalysisRequest) GetWorkspaceId() int64 {
@@ -671,7 +820,7 @@ type RefreshAnalysisResponse struct {
 
 func (x *RefreshAnalysisResponse) Reset() {
 	*x = RefreshAnalysisResponse{}
-	mi := &file_workbench_v1_analysis_proto_msgTypes[10]
+	mi := &file_workbench_v1_analysis_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -683,7 +832,7 @@ func (x *RefreshAnalysisResponse) String() string {
 func (*RefreshAnalysisResponse) ProtoMessage() {}
 
 func (x *RefreshAnalysisResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_analysis_proto_msgTypes[10]
+	mi := &file_workbench_v1_analysis_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -696,7 +845,7 @@ func (x *RefreshAnalysisResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshAnalysisResponse.ProtoReflect.Descriptor instead.
 func (*RefreshAnalysisResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{10}
+	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RefreshAnalysisResponse) GetAnalysis() *Analysis {
@@ -717,7 +866,7 @@ type RenameAnalysisRequest struct {
 
 func (x *RenameAnalysisRequest) Reset() {
 	*x = RenameAnalysisRequest{}
-	mi := &file_workbench_v1_analysis_proto_msgTypes[11]
+	mi := &file_workbench_v1_analysis_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -729,7 +878,7 @@ func (x *RenameAnalysisRequest) String() string {
 func (*RenameAnalysisRequest) ProtoMessage() {}
 
 func (x *RenameAnalysisRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_analysis_proto_msgTypes[11]
+	mi := &file_workbench_v1_analysis_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -742,7 +891,7 @@ func (x *RenameAnalysisRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameAnalysisRequest.ProtoReflect.Descriptor instead.
 func (*RenameAnalysisRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{11}
+	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RenameAnalysisRequest) GetWorkspaceId() int64 {
@@ -775,7 +924,7 @@ type RenameAnalysisResponse struct {
 
 func (x *RenameAnalysisResponse) Reset() {
 	*x = RenameAnalysisResponse{}
-	mi := &file_workbench_v1_analysis_proto_msgTypes[12]
+	mi := &file_workbench_v1_analysis_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -787,7 +936,7 @@ func (x *RenameAnalysisResponse) String() string {
 func (*RenameAnalysisResponse) ProtoMessage() {}
 
 func (x *RenameAnalysisResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_analysis_proto_msgTypes[12]
+	mi := &file_workbench_v1_analysis_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -800,7 +949,7 @@ func (x *RenameAnalysisResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameAnalysisResponse.ProtoReflect.Descriptor instead.
 func (*RenameAnalysisResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{12}
+	return file_workbench_v1_analysis_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RenameAnalysisResponse) GetAnalysis() *Analysis {
@@ -814,7 +963,7 @@ var File_workbench_v1_analysis_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_analysis_proto_rawDesc = "" +
 	"\n" +
-	"\x1bworkbench/v1/analysis.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xa7\x05\n" +
+	"\x1bworkbench/v1/analysis.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19workbench/v1/common.proto\"\xfc\x06\n" +
 	"\bAnalysis\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
@@ -835,14 +984,22 @@ const file_workbench_v1_analysis_proto_rawDesc = "" +
 	"\frefreshed_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vrefreshedAt\x12\x1a\n" +
 	"\bwarnings\x18\r \x03(\tR\bwarnings\x12:\n" +
 	"\x06params\x18\x0e \x03(\v2\".workbench.v1.Analysis.ParamsEntryR\x06params\x12\x17\n" +
-	"\x04cube\x18\x0f \x01(\tH\x02R\x04cube\x88\x01\x01\x1a9\n" +
+	"\x04cube\x18\x0f \x01(\tH\x02R\x04cube\x88\x01\x01\x124\n" +
+	"\x06status\x18\x10 \x01(\x0e2\x1c.workbench.v1.AnalysisStatusR\x06status\x12$\n" +
+	"\vstatus_note\x18\x11 \x01(\tH\x03R\n" +
+	"statusNote\x88\x01\x01\x12 \n" +
+	"\tstatus_by\x18\x12 \x01(\x03H\x04R\bstatusBy\x88\x01\x01\x127\n" +
+	"\tstatus_at\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\bstatusAt\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\n" +
 	"\n" +
 	"\b_cell_idB\x0e\n" +
 	"\f_notebook_idB\a\n" +
-	"\x05_cube\"8\n" +
+	"\x05_cubeB\x0e\n" +
+	"\f_status_noteB\f\n" +
+	"\n" +
+	"_status_by\"8\n" +
 	"\x13ListAnalysesRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\"J\n" +
 	"\x14ListAnalysesResponse\x122\n" +
@@ -872,6 +1029,14 @@ const file_workbench_v1_analysis_proto_rawDesc = "" +
 	"\x0fmaterialization\x18\x04 \x01(\x0e2\x1d.workbench.v1.MaterializationR\x0fmaterializationB\x06\n" +
 	"\x04_sql\"L\n" +
 	"\x16UpdateAnalysisResponse\x122\n" +
+	"\banalysis\x18\x01 \x01(\v2\x16.workbench.v1.AnalysisR\banalysis\"\xa8\x01\n" +
+	"\x18SetAnalysisStatusRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x1f\n" +
+	"\vanalysis_id\x18\x02 \x01(\x03R\n" +
+	"analysisId\x124\n" +
+	"\x06status\x18\x03 \x01(\x0e2\x1c.workbench.v1.AnalysisStatusR\x06status\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"O\n" +
+	"\x19SetAnalysisStatusResponse\x122\n" +
 	"\banalysis\x18\x01 \x01(\v2\x16.workbench.v1.AnalysisR\banalysis\"\\\n" +
 	"\x16RefreshAnalysisRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x1f\n" +
@@ -885,12 +1050,13 @@ const file_workbench_v1_analysis_proto_rawDesc = "" +
 	"analysisId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\"L\n" +
 	"\x16RenameAnalysisResponse\x122\n" +
-	"\banalysis\x18\x01 \x01(\v2\x16.workbench.v1.AnalysisR\banalysis2\xbd\x04\n" +
+	"\banalysis\x18\x01 \x01(\v2\x16.workbench.v1.AnalysisR\banalysis2\xa3\x05\n" +
 	"\x0fAnalysisService\x12Z\n" +
 	"\fListAnalyses\x12!.workbench.v1.ListAnalysesRequest\x1a\".workbench.v1.ListAnalysesResponse\"\x03\x90\x02\x01\x12W\n" +
 	"\vGetAnalysis\x12 .workbench.v1.GetAnalysisRequest\x1a!.workbench.v1.GetAnalysisResponse\"\x03\x90\x02\x01\x12[\n" +
 	"\x0eCreateAnalysis\x12#.workbench.v1.CreateAnalysisRequest\x1a$.workbench.v1.CreateAnalysisResponse\x12[\n" +
-	"\x0eUpdateAnalysis\x12#.workbench.v1.UpdateAnalysisRequest\x1a$.workbench.v1.UpdateAnalysisResponse\x12^\n" +
+	"\x0eUpdateAnalysis\x12#.workbench.v1.UpdateAnalysisRequest\x1a$.workbench.v1.UpdateAnalysisResponse\x12d\n" +
+	"\x11SetAnalysisStatus\x12&.workbench.v1.SetAnalysisStatusRequest\x1a'.workbench.v1.SetAnalysisStatusResponse\x12^\n" +
 	"\x0fRefreshAnalysis\x12$.workbench.v1.RefreshAnalysisRequest\x1a%.workbench.v1.RefreshAnalysisResponse\x12[\n" +
 	"\x0eRenameAnalysis\x12#.workbench.v1.RenameAnalysisRequest\x1a$.workbench.v1.RenameAnalysisResponseB7Z5github.com/IEP/workbench/gen/workbench/v1;workbenchv1b\x06proto3"
 
@@ -906,56 +1072,65 @@ func file_workbench_v1_analysis_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_analysis_proto_rawDescData
 }
 
-var file_workbench_v1_analysis_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_workbench_v1_analysis_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_workbench_v1_analysis_proto_goTypes = []any{
-	(*Analysis)(nil),                // 0: workbench.v1.Analysis
-	(*ListAnalysesRequest)(nil),     // 1: workbench.v1.ListAnalysesRequest
-	(*ListAnalysesResponse)(nil),    // 2: workbench.v1.ListAnalysesResponse
-	(*GetAnalysisRequest)(nil),      // 3: workbench.v1.GetAnalysisRequest
-	(*GetAnalysisResponse)(nil),     // 4: workbench.v1.GetAnalysisResponse
-	(*CreateAnalysisRequest)(nil),   // 5: workbench.v1.CreateAnalysisRequest
-	(*CreateAnalysisResponse)(nil),  // 6: workbench.v1.CreateAnalysisResponse
-	(*UpdateAnalysisRequest)(nil),   // 7: workbench.v1.UpdateAnalysisRequest
-	(*UpdateAnalysisResponse)(nil),  // 8: workbench.v1.UpdateAnalysisResponse
-	(*RefreshAnalysisRequest)(nil),  // 9: workbench.v1.RefreshAnalysisRequest
-	(*RefreshAnalysisResponse)(nil), // 10: workbench.v1.RefreshAnalysisResponse
-	(*RenameAnalysisRequest)(nil),   // 11: workbench.v1.RenameAnalysisRequest
-	(*RenameAnalysisResponse)(nil),  // 12: workbench.v1.RenameAnalysisResponse
-	nil,                             // 13: workbench.v1.Analysis.ParamsEntry
-	(Materialization)(0),            // 14: workbench.v1.Materialization
-	(*timestamppb.Timestamp)(nil),   // 15: google.protobuf.Timestamp
+	(*Analysis)(nil),                  // 0: workbench.v1.Analysis
+	(*ListAnalysesRequest)(nil),       // 1: workbench.v1.ListAnalysesRequest
+	(*ListAnalysesResponse)(nil),      // 2: workbench.v1.ListAnalysesResponse
+	(*GetAnalysisRequest)(nil),        // 3: workbench.v1.GetAnalysisRequest
+	(*GetAnalysisResponse)(nil),       // 4: workbench.v1.GetAnalysisResponse
+	(*CreateAnalysisRequest)(nil),     // 5: workbench.v1.CreateAnalysisRequest
+	(*CreateAnalysisResponse)(nil),    // 6: workbench.v1.CreateAnalysisResponse
+	(*UpdateAnalysisRequest)(nil),     // 7: workbench.v1.UpdateAnalysisRequest
+	(*UpdateAnalysisResponse)(nil),    // 8: workbench.v1.UpdateAnalysisResponse
+	(*SetAnalysisStatusRequest)(nil),  // 9: workbench.v1.SetAnalysisStatusRequest
+	(*SetAnalysisStatusResponse)(nil), // 10: workbench.v1.SetAnalysisStatusResponse
+	(*RefreshAnalysisRequest)(nil),    // 11: workbench.v1.RefreshAnalysisRequest
+	(*RefreshAnalysisResponse)(nil),   // 12: workbench.v1.RefreshAnalysisResponse
+	(*RenameAnalysisRequest)(nil),     // 13: workbench.v1.RenameAnalysisRequest
+	(*RenameAnalysisResponse)(nil),    // 14: workbench.v1.RenameAnalysisResponse
+	nil,                               // 15: workbench.v1.Analysis.ParamsEntry
+	(Materialization)(0),              // 16: workbench.v1.Materialization
+	(*timestamppb.Timestamp)(nil),     // 17: google.protobuf.Timestamp
+	(AnalysisStatus)(0),               // 18: workbench.v1.AnalysisStatus
 }
 var file_workbench_v1_analysis_proto_depIdxs = []int32{
-	14, // 0: workbench.v1.Analysis.materialization:type_name -> workbench.v1.Materialization
-	15, // 1: workbench.v1.Analysis.created_at:type_name -> google.protobuf.Timestamp
-	15, // 2: workbench.v1.Analysis.updated_at:type_name -> google.protobuf.Timestamp
-	15, // 3: workbench.v1.Analysis.refreshed_at:type_name -> google.protobuf.Timestamp
-	13, // 4: workbench.v1.Analysis.params:type_name -> workbench.v1.Analysis.ParamsEntry
-	0,  // 5: workbench.v1.ListAnalysesResponse.analyses:type_name -> workbench.v1.Analysis
-	0,  // 6: workbench.v1.GetAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
-	14, // 7: workbench.v1.CreateAnalysisRequest.materialization:type_name -> workbench.v1.Materialization
-	0,  // 8: workbench.v1.CreateAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
-	14, // 9: workbench.v1.UpdateAnalysisRequest.materialization:type_name -> workbench.v1.Materialization
-	0,  // 10: workbench.v1.UpdateAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
-	0,  // 11: workbench.v1.RefreshAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
-	0,  // 12: workbench.v1.RenameAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
-	1,  // 13: workbench.v1.AnalysisService.ListAnalyses:input_type -> workbench.v1.ListAnalysesRequest
-	3,  // 14: workbench.v1.AnalysisService.GetAnalysis:input_type -> workbench.v1.GetAnalysisRequest
-	5,  // 15: workbench.v1.AnalysisService.CreateAnalysis:input_type -> workbench.v1.CreateAnalysisRequest
-	7,  // 16: workbench.v1.AnalysisService.UpdateAnalysis:input_type -> workbench.v1.UpdateAnalysisRequest
-	9,  // 17: workbench.v1.AnalysisService.RefreshAnalysis:input_type -> workbench.v1.RefreshAnalysisRequest
-	11, // 18: workbench.v1.AnalysisService.RenameAnalysis:input_type -> workbench.v1.RenameAnalysisRequest
-	2,  // 19: workbench.v1.AnalysisService.ListAnalyses:output_type -> workbench.v1.ListAnalysesResponse
-	4,  // 20: workbench.v1.AnalysisService.GetAnalysis:output_type -> workbench.v1.GetAnalysisResponse
-	6,  // 21: workbench.v1.AnalysisService.CreateAnalysis:output_type -> workbench.v1.CreateAnalysisResponse
-	8,  // 22: workbench.v1.AnalysisService.UpdateAnalysis:output_type -> workbench.v1.UpdateAnalysisResponse
-	10, // 23: workbench.v1.AnalysisService.RefreshAnalysis:output_type -> workbench.v1.RefreshAnalysisResponse
-	12, // 24: workbench.v1.AnalysisService.RenameAnalysis:output_type -> workbench.v1.RenameAnalysisResponse
-	19, // [19:25] is the sub-list for method output_type
-	13, // [13:19] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	16, // 0: workbench.v1.Analysis.materialization:type_name -> workbench.v1.Materialization
+	17, // 1: workbench.v1.Analysis.created_at:type_name -> google.protobuf.Timestamp
+	17, // 2: workbench.v1.Analysis.updated_at:type_name -> google.protobuf.Timestamp
+	17, // 3: workbench.v1.Analysis.refreshed_at:type_name -> google.protobuf.Timestamp
+	15, // 4: workbench.v1.Analysis.params:type_name -> workbench.v1.Analysis.ParamsEntry
+	18, // 5: workbench.v1.Analysis.status:type_name -> workbench.v1.AnalysisStatus
+	17, // 6: workbench.v1.Analysis.status_at:type_name -> google.protobuf.Timestamp
+	0,  // 7: workbench.v1.ListAnalysesResponse.analyses:type_name -> workbench.v1.Analysis
+	0,  // 8: workbench.v1.GetAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
+	16, // 9: workbench.v1.CreateAnalysisRequest.materialization:type_name -> workbench.v1.Materialization
+	0,  // 10: workbench.v1.CreateAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
+	16, // 11: workbench.v1.UpdateAnalysisRequest.materialization:type_name -> workbench.v1.Materialization
+	0,  // 12: workbench.v1.UpdateAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
+	18, // 13: workbench.v1.SetAnalysisStatusRequest.status:type_name -> workbench.v1.AnalysisStatus
+	0,  // 14: workbench.v1.SetAnalysisStatusResponse.analysis:type_name -> workbench.v1.Analysis
+	0,  // 15: workbench.v1.RefreshAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
+	0,  // 16: workbench.v1.RenameAnalysisResponse.analysis:type_name -> workbench.v1.Analysis
+	1,  // 17: workbench.v1.AnalysisService.ListAnalyses:input_type -> workbench.v1.ListAnalysesRequest
+	3,  // 18: workbench.v1.AnalysisService.GetAnalysis:input_type -> workbench.v1.GetAnalysisRequest
+	5,  // 19: workbench.v1.AnalysisService.CreateAnalysis:input_type -> workbench.v1.CreateAnalysisRequest
+	7,  // 20: workbench.v1.AnalysisService.UpdateAnalysis:input_type -> workbench.v1.UpdateAnalysisRequest
+	9,  // 21: workbench.v1.AnalysisService.SetAnalysisStatus:input_type -> workbench.v1.SetAnalysisStatusRequest
+	11, // 22: workbench.v1.AnalysisService.RefreshAnalysis:input_type -> workbench.v1.RefreshAnalysisRequest
+	13, // 23: workbench.v1.AnalysisService.RenameAnalysis:input_type -> workbench.v1.RenameAnalysisRequest
+	2,  // 24: workbench.v1.AnalysisService.ListAnalyses:output_type -> workbench.v1.ListAnalysesResponse
+	4,  // 25: workbench.v1.AnalysisService.GetAnalysis:output_type -> workbench.v1.GetAnalysisResponse
+	6,  // 26: workbench.v1.AnalysisService.CreateAnalysis:output_type -> workbench.v1.CreateAnalysisResponse
+	8,  // 27: workbench.v1.AnalysisService.UpdateAnalysis:output_type -> workbench.v1.UpdateAnalysisResponse
+	10, // 28: workbench.v1.AnalysisService.SetAnalysisStatus:output_type -> workbench.v1.SetAnalysisStatusResponse
+	12, // 29: workbench.v1.AnalysisService.RefreshAnalysis:output_type -> workbench.v1.RefreshAnalysisResponse
+	14, // 30: workbench.v1.AnalysisService.RenameAnalysis:output_type -> workbench.v1.RenameAnalysisResponse
+	24, // [24:31] is the sub-list for method output_type
+	17, // [17:24] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_analysis_proto_init() }
@@ -973,7 +1148,7 @@ func file_workbench_v1_analysis_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_analysis_proto_rawDesc), len(file_workbench_v1_analysis_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -39,6 +39,10 @@ type Analysis struct {
 	RefreshError        null.String
 	RefreshScheduledBy  null.Int
 	CubeID              null.Int
+	Status              null.String
+	StatusNote          null.String
+	StatusBy            null.Int
+	StatusAt            null.Time
 }
 
 type ApiToken struct {
@@ -159,6 +163,14 @@ type ImportDraft struct {
 	Source      null.String
 	CreatedAt   time.Time
 	ExpiresAt   time.Time
+}
+
+type MacroNote struct {
+	WorkspaceID int64
+	MacroName   string
+	Description string
+	UpdatedBy   null.Int
+	UpdatedAt   time.Time
 }
 
 type Membership struct {

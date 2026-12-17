@@ -12,6 +12,35 @@ import (
 	null "github.com/guregu/null/v6"
 )
 
+const deleteMacroNote = `-- name: DeleteMacroNote :exec
+DELETE FROM macro_note WHERE workspace_id = ? AND macro_name = ?
+`
+
+type DeleteMacroNoteParams struct {
+	WorkspaceID int64
+	MacroName   string
+}
+
+func (q *Queries) DeleteMacroNote(ctx context.Context, db DBTX, arg DeleteMacroNoteParams) error {
+	_, err := db.ExecContext(ctx, deleteMacroNote, arg.WorkspaceID, arg.MacroName)
+	return err
+}
+
+const deleteMacroNoteUnchangedSince = `-- name: DeleteMacroNoteUnchangedSince :exec
+DELETE FROM macro_note WHERE workspace_id = ? AND macro_name = ? AND updated_at <= ?
+`
+
+type DeleteMacroNoteUnchangedSinceParams struct {
+	WorkspaceID int64
+	MacroName   string
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) DeleteMacroNoteUnchangedSince(ctx context.Context, db DBTX, arg DeleteMacroNoteUnchangedSinceParams) error {
+	_, err := db.ExecContext(ctx, deleteMacroNoteUnchangedSince, arg.WorkspaceID, arg.MacroName, arg.UpdatedAt)
+	return err
+}
+
 const deleteTableNote = `-- name: DeleteTableNote :exec
 DELETE FROM table_note WHERE workspace_id = ? AND table_name = ? AND column_name = ?
 `
@@ -39,6 +68,39 @@ type DeleteTableNotesParams struct {
 func (q *Queries) DeleteTableNotes(ctx context.Context, db DBTX, arg DeleteTableNotesParams) error {
 	_, err := db.ExecContext(ctx, deleteTableNotes, arg.WorkspaceID, arg.TableName)
 	return err
+}
+
+const listMacroNotes = `-- name: ListMacroNotes :many
+SELECT workspace_id, macro_name, description, updated_by, updated_at FROM macro_note WHERE workspace_id = ? ORDER BY macro_name
+`
+
+func (q *Queries) ListMacroNotes(ctx context.Context, db DBTX, workspaceID int64) ([]MacroNote, error) {
+	rows, err := db.QueryContext(ctx, listMacroNotes, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MacroNote{}
+	for rows.Next() {
+		var i MacroNote
+		if err := rows.Scan(
+			&i.WorkspaceID,
+			&i.MacroName,
+			&i.Description,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listTableNotes = `-- name: ListTableNotes :many
@@ -114,6 +176,32 @@ func (q *Queries) ListTableNotesOf(ctx context.Context, db DBTX, arg ListTableNo
 		return nil, err
 	}
 	return items, nil
+}
+
+const putMacroNote = `-- name: PutMacroNote :exec
+INSERT INTO macro_note (workspace_id, macro_name, description, updated_by, updated_at)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (workspace_id, macro_name)
+DO UPDATE SET description = excluded.description, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+`
+
+type PutMacroNoteParams struct {
+	WorkspaceID int64
+	MacroName   string
+	Description string
+	UpdatedBy   null.Int
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) PutMacroNote(ctx context.Context, db DBTX, arg PutMacroNoteParams) error {
+	_, err := db.ExecContext(ctx, putMacroNote,
+		arg.WorkspaceID,
+		arg.MacroName,
+		arg.Description,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+	)
+	return err
 }
 
 const putTableNote = `-- name: PutTableNote :exec

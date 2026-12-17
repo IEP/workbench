@@ -131,7 +131,7 @@
     set of shared functions such as yoy() or cagr().
   category: [authoring, modeling, governance]
   priority: low
-  done: false
+  done: true
 
 - name: Plain-language questions over cubes for viewers
   description: >-
@@ -147,7 +147,7 @@
     series breaks" (2.4) from the panel-model design.
   category: [output, collaboration]
   priority: low
-  done: false
+  done: true
 
 - name: Comments on cells and charts
   description: >-
@@ -169,7 +169,7 @@
     Mark analyses as trusted or deprecated; lineage warns when someone builds on a deprecated one.
   category: [governance, data-quality]
   priority: low
-  done: false
+  done: true
 
 - name: Column masking and row filters for viewers
   description: >-
@@ -203,9 +203,19 @@
   priority: medium
   done: false
 
-- name: Storage quotas and usage
+- name: Storage usage
   description: >-
-    Show each workspace's disk and memory use, with configurable limits.
+    Show each workspace's disk use by part (database, files, spilled query state) and the memory its database holds
+    now, on the settings page and in the CLI.
+  category: [operations]
+  priority: low
+  done: true
+
+- name: Storage limits
+  description: >-
+    Configurable per-workspace disk and memory limits: a server default with per-workspace overrides. Disk limits
+    are checked before imports, CREATE TABLE AS, table-analysis refreshes and uploads; memory limits are set when a
+    workspace's database opens (the lockdown fixes them while it stays open).
   category: [operations]
   priority: low
   done: false

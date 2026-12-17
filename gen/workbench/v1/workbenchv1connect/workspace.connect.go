@@ -57,6 +57,9 @@ const (
 	// WorkspaceServiceRemoveMemberProcedure is the fully-qualified name of the WorkspaceService's
 	// RemoveMember RPC.
 	WorkspaceServiceRemoveMemberProcedure = "/workbench.v1.WorkspaceService/RemoveMember"
+	// WorkspaceServiceGetWorkspaceUsageProcedure is the fully-qualified name of the WorkspaceService's
+	// GetWorkspaceUsage RPC.
+	WorkspaceServiceGetWorkspaceUsageProcedure = "/workbench.v1.WorkspaceService/GetWorkspaceUsage"
 	// WorkspaceServiceListTablesProcedure is the fully-qualified name of the WorkspaceService's
 	// ListTables RPC.
 	WorkspaceServiceListTablesProcedure = "/workbench.v1.WorkspaceService/ListTables"
@@ -82,6 +85,8 @@ type WorkspaceServiceClient interface {
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 	// Owners remove anyone; every member may remove themselves (leave).
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
+	// What the workspace takes on disk, by part, and the memory its database holds now (any member).
+	GetWorkspaceUsage(context.Context, *connect.Request[v1.GetWorkspaceUsageRequest]) (*connect.Response[v1.GetWorkspaceUsageResponse], error)
 	// Tables and views in the workspace database, with their columns.
 	ListTables(context.Context, *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error)
 	// Streams what changes in the workspace, from any client (the UI, the CLI, scheduled refreshes), so
@@ -153,6 +158,13 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(workspaceServiceMethods.ByName("RemoveMember")),
 			connect.WithClientOptions(opts...),
 		),
+		getWorkspaceUsage: connect.NewClient[v1.GetWorkspaceUsageRequest, v1.GetWorkspaceUsageResponse](
+			httpClient,
+			baseURL+WorkspaceServiceGetWorkspaceUsageProcedure,
+			connect.WithSchema(workspaceServiceMethods.ByName("GetWorkspaceUsage")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		listTables: connect.NewClient[v1.ListTablesRequest, v1.ListTablesResponse](
 			httpClient,
 			baseURL+WorkspaceServiceListTablesProcedure,
@@ -172,16 +184,17 @@ func NewWorkspaceServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // workspaceServiceClient implements WorkspaceServiceClient.
 type workspaceServiceClient struct {
-	listWorkspaces  *connect.Client[v1.ListWorkspacesRequest, v1.ListWorkspacesResponse]
-	createWorkspace *connect.Client[v1.CreateWorkspaceRequest, v1.CreateWorkspaceResponse]
-	renameWorkspace *connect.Client[v1.RenameWorkspaceRequest, v1.RenameWorkspaceResponse]
-	deleteWorkspace *connect.Client[v1.DeleteWorkspaceRequest, v1.DeleteWorkspaceResponse]
-	listMembers     *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
-	addMember       *connect.Client[v1.AddMemberRequest, v1.AddMemberResponse]
-	setMemberRole   *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
-	removeMember    *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
-	listTables      *connect.Client[v1.ListTablesRequest, v1.ListTablesResponse]
-	watchWorkspace  *connect.Client[v1.WatchWorkspaceRequest, v1.WatchWorkspaceResponse]
+	listWorkspaces    *connect.Client[v1.ListWorkspacesRequest, v1.ListWorkspacesResponse]
+	createWorkspace   *connect.Client[v1.CreateWorkspaceRequest, v1.CreateWorkspaceResponse]
+	renameWorkspace   *connect.Client[v1.RenameWorkspaceRequest, v1.RenameWorkspaceResponse]
+	deleteWorkspace   *connect.Client[v1.DeleteWorkspaceRequest, v1.DeleteWorkspaceResponse]
+	listMembers       *connect.Client[v1.ListMembersRequest, v1.ListMembersResponse]
+	addMember         *connect.Client[v1.AddMemberRequest, v1.AddMemberResponse]
+	setMemberRole     *connect.Client[v1.SetMemberRoleRequest, v1.SetMemberRoleResponse]
+	removeMember      *connect.Client[v1.RemoveMemberRequest, v1.RemoveMemberResponse]
+	getWorkspaceUsage *connect.Client[v1.GetWorkspaceUsageRequest, v1.GetWorkspaceUsageResponse]
+	listTables        *connect.Client[v1.ListTablesRequest, v1.ListTablesResponse]
+	watchWorkspace    *connect.Client[v1.WatchWorkspaceRequest, v1.WatchWorkspaceResponse]
 }
 
 // ListWorkspaces calls workbench.v1.WorkspaceService.ListWorkspaces.
@@ -224,6 +237,11 @@ func (c *workspaceServiceClient) RemoveMember(ctx context.Context, req *connect.
 	return c.removeMember.CallUnary(ctx, req)
 }
 
+// GetWorkspaceUsage calls workbench.v1.WorkspaceService.GetWorkspaceUsage.
+func (c *workspaceServiceClient) GetWorkspaceUsage(ctx context.Context, req *connect.Request[v1.GetWorkspaceUsageRequest]) (*connect.Response[v1.GetWorkspaceUsageResponse], error) {
+	return c.getWorkspaceUsage.CallUnary(ctx, req)
+}
+
 // ListTables calls workbench.v1.WorkspaceService.ListTables.
 func (c *workspaceServiceClient) ListTables(ctx context.Context, req *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error) {
 	return c.listTables.CallUnary(ctx, req)
@@ -251,6 +269,8 @@ type WorkspaceServiceHandler interface {
 	SetMemberRole(context.Context, *connect.Request[v1.SetMemberRoleRequest]) (*connect.Response[v1.SetMemberRoleResponse], error)
 	// Owners remove anyone; every member may remove themselves (leave).
 	RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error)
+	// What the workspace takes on disk, by part, and the memory its database holds now (any member).
+	GetWorkspaceUsage(context.Context, *connect.Request[v1.GetWorkspaceUsageRequest]) (*connect.Response[v1.GetWorkspaceUsageResponse], error)
 	// Tables and views in the workspace database, with their columns.
 	ListTables(context.Context, *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error)
 	// Streams what changes in the workspace, from any client (the UI, the CLI, scheduled refreshes), so
@@ -318,6 +338,13 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 		connect.WithSchema(workspaceServiceMethods.ByName("RemoveMember")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workspaceServiceGetWorkspaceUsageHandler := connect.NewUnaryHandler(
+		WorkspaceServiceGetWorkspaceUsageProcedure,
+		svc.GetWorkspaceUsage,
+		connect.WithSchema(workspaceServiceMethods.ByName("GetWorkspaceUsage")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	workspaceServiceListTablesHandler := connect.NewUnaryHandler(
 		WorkspaceServiceListTablesProcedure,
 		svc.ListTables,
@@ -350,6 +377,8 @@ func NewWorkspaceServiceHandler(svc WorkspaceServiceHandler, opts ...connect.Han
 			workspaceServiceSetMemberRoleHandler.ServeHTTP(w, r)
 		case WorkspaceServiceRemoveMemberProcedure:
 			workspaceServiceRemoveMemberHandler.ServeHTTP(w, r)
+		case WorkspaceServiceGetWorkspaceUsageProcedure:
+			workspaceServiceGetWorkspaceUsageHandler.ServeHTTP(w, r)
 		case WorkspaceServiceListTablesProcedure:
 			workspaceServiceListTablesHandler.ServeHTTP(w, r)
 		case WorkspaceServiceWatchWorkspaceProcedure:
@@ -393,6 +422,10 @@ func (UnimplementedWorkspaceServiceHandler) SetMemberRole(context.Context, *conn
 
 func (UnimplementedWorkspaceServiceHandler) RemoveMember(context.Context, *connect.Request[v1.RemoveMemberRequest]) (*connect.Response[v1.RemoveMemberResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.WorkspaceService.RemoveMember is not implemented"))
+}
+
+func (UnimplementedWorkspaceServiceHandler) GetWorkspaceUsage(context.Context, *connect.Request[v1.GetWorkspaceUsageRequest]) (*connect.Response[v1.GetWorkspaceUsageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.WorkspaceService.GetWorkspaceUsage is not implemented"))
 }
 
 func (UnimplementedWorkspaceServiceHandler) ListTables(context.Context, *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error) {

@@ -92,3 +92,9 @@ type CellRevision struct {
 	CreatedBy  null.Int
 	CreatedAt  time.Time
 }
+
+// NotebookSQL is a SQL cell's text and the title of its notebook.
+type NotebookSQL struct {
+	Notebook string
+	SQL      string
+}

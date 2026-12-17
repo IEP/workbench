@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2Icon, UserPlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type Member, type Role } from '@/lib/api'
-import { membersQuery } from '@/lib/queries'
+import { membersQuery, workspaceUsageQuery } from '@/lib/queries'
+import { cn, formatBytes } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FieldLabel } from '@/components/ui/field'
@@ -120,6 +121,8 @@ function Settings() {
         )}
       </section>
 
+      <Storage wsId={wsId} />
+
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         <AlertDialogContent className="data-[size=default]:sm:max-w-sm">
           <AlertDialogHeader>
@@ -157,6 +160,49 @@ function Settings() {
         </section>
       )}
     </div>
+  )
+}
+
+const PARTS = [
+  { key: 'databaseBytes', label: 'Database', hint: 'Tables, analyses and their history', className: 'bg-run' },
+  { key: 'filesBytes', label: 'Files', hint: 'Uploads, imports in progress, exports', className: 'bg-sky-500' },
+  { key: 'tempBytes', label: 'Temporary', hint: 'Spilled by running queries', className: 'bg-amber-500' },
+  { key: 'otherBytes', label: 'Other', hint: '', className: 'bg-muted-foreground/50' },
+] as const
+
+/** Disk use by part, as one bar, and the memory the database holds while it's open. */
+function Storage({ wsId }: { wsId: number }) {
+  const { data: u, isPending } = useQuery(workspaceUsageQuery(wsId))
+  return (
+    <section className="grid gap-3">
+      <div className="flex items-baseline gap-2">
+        <h2 className="text-lg font-semibold">Storage</h2>
+        {u && <span className="text-sm text-muted-foreground tabular">{formatBytes(u.totalBytes)} on disk</span>}
+      </div>
+      {isPending && <Spinner />}
+      {u && (
+        <>
+          <div className="flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+            {u.totalBytes > 0 && PARTS.map((p) => u[p.key] > 0 && (
+              <div key={p.key} className={cn('h-full', p.className)} style={{ width: `${(u[p.key] / u.totalBytes) * 100}%` }} title={`${p.label}: ${formatBytes(u[p.key])}`} />
+            ))}
+          </div>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+            {PARTS.map((p) => (
+              <div key={p.key} className="grid gap-0.5">
+                <dt className="flex items-center gap-1.5 text-muted-foreground"><span className={cn('size-2 rounded-full', p.className)} />{p.label}</dt>
+                <dd className="font-medium tabular" title={p.hint || undefined}>{formatBytes(u[p.key])}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-sm text-muted-foreground">
+            {u.memoryBytes == null
+              ? `The database isn't open now, so it holds no memory. It may use up to ${formatBytes(u.memoryLimitBytes)} while open.`
+              : `The database holds ${formatBytes(u.memoryBytes)} of memory now, of at most ${formatBytes(u.memoryLimitBytes)}.`}
+          </p>
+        </>
+      )}
+    </section>
   )
 }
 

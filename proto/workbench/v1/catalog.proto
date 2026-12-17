@@ -37,6 +37,14 @@ service CatalogService {
   // Notes carry caveats, units and summing rules wherever the table is shown, the assistant included.
   rpc SetTableNote(SetTableNoteRequest) returns (SetTableNoteResponse);
 
+  // The workspace's macros (CREATE MACRO): shared functions such as yoy(a, b), with their notes and the
+  // analyses that call them. Table macros are tables (parameterized analyses), not listed here.
+  rpc ListMacros(ListMacrosRequest) returns (ListMacrosResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Sets the note on a macro, or clears it with an empty description (editors).
+  rpc SetMacroNote(SetMacroNoteRequest) returns (SetMacroNoteResponse);
+
   // Imports, their remote origins, analyses and other tables, with their dependencies.
   rpc GetLineage(GetLineageRequest) returns (GetLineageResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -74,6 +82,8 @@ message AnalysisRef {
   // Placeholder name → type: a parameterized analysis (a table macro), read as name(…) with one
   // argument per parameter, in order of first use in its SQL.
   map<string, string> params = 5;
+  AnalysisStatus status = 6;
+  optional string status_note = 7;
 }
 
 message TableDetail {
@@ -178,6 +188,8 @@ message LineageNode {
   reserved "live";
   bool broken = 6;
   optional int64 rows = 7;
+  // Analyses only.
+  AnalysisStatus status = 8;
 }
 
 message LineageEdge {
@@ -192,6 +204,43 @@ message GetLineageRequest {
 message GetLineageResponse {
   repeated LineageNode nodes = 1;
   repeated LineageEdge edges = 2;
+}
+
+message MacroSignature {
+  repeated string params = 1;
+  // The expression it expands to, as DuckDB prints it.
+  string definition = 2;
+}
+
+message Macro {
+  string name = 1;
+  // One per overload, fewest parameters first.
+  repeated MacroSignature signatures = 2;
+  // The macro's note; empty when it has none.
+  string description = 3;
+  // The analyses whose SQL calls it.
+  repeated string used_by = 4;
+  // The notebooks with a SQL cell that calls it, by title. Cubes aren't searched.
+  repeated string notebooks = 5;
+}
+
+message ListMacrosRequest {
+  int64 workspace_id = 1;
+}
+
+message ListMacrosResponse {
+  repeated Macro macros = 1;
+}
+
+message SetMacroNoteRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  // At most 2000 characters; empty deletes the note.
+  string description = 3;
+}
+
+message SetMacroNoteResponse {
+  Macro macro = 1;
 }
 
 message SetTableNoteRequest {

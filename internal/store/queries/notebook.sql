@@ -99,3 +99,9 @@ WHERE cell_revision.notebook_id = sqlc.arg(notebook_id) AND cell_revision.id NOT
     SELECT r.id FROM cell_revision r WHERE r.notebook_id = sqlc.arg(notebook_id)
     ORDER BY r.created_at DESC, r.id DESC LIMIT sqlc.arg(keep)
 );
+
+-- name: ListWorkspaceSQLCells :many
+SELECT cell.content, notebook.title AS notebook_title
+FROM cell JOIN notebook ON notebook.id = cell.notebook_id
+WHERE notebook.workspace_id = ? AND cell.kind = 'sql' AND cell.content != ''
+ORDER BY notebook.title, cell.notebook_id, cell.position;

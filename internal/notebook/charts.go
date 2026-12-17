@@ -38,6 +38,41 @@ type ChartSpec struct {
 	X      string
 	Y      []string
 	Labels ChartLabels
+	// Set in the web app only; carried through other changes.
+	Annotations []ChartAnnotation
+}
+
+// ChartAnnotation marks a date on a chart whose x axis is a date. An event (a methodology change, a
+// policy) is a dashed line with its label. A series break is a solid line where the data's definition
+// changes: lines don't join across it.
+type ChartAnnotation struct {
+	// The date, as the x column shows it (2020-03-01, 2022).
+	X     string
+	Label string
+	// event or break.
+	Kind string
+}
+
+// AnnotationsOf are a chart config's annotations; malformed entries are skipped.
+func AnnotationsOf(config map[string]any) []ChartAnnotation {
+	list, _ := config["annotations"].([]any)
+	var out []ChartAnnotation
+	for _, v := range list {
+		m, ok := v.(map[string]any)
+		if !ok {
+			continue
+		}
+		a := ChartAnnotation{Kind: "event"}
+		a.X, _ = m["x"].(string)
+		a.Label, _ = m["label"].(string)
+		if k, _ := m["kind"].(string); k == "break" {
+			a.Kind = k
+		}
+		if strings.TrimSpace(a.X) != "" {
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // ChartLabels are what a chart shows in place of column names: axis titles, and names for value
@@ -128,6 +163,13 @@ func (c ChartSpec) Config(sourceCellID int64) map[string]any {
 			series[col] = name
 		}
 		out["labels"] = series
+	}
+	if len(c.Annotations) > 0 {
+		list := make([]any, len(c.Annotations))
+		for i, a := range c.Annotations {
+			list[i] = map[string]any{"x": a.X, "label": a.Label, "kind": a.Kind}
+		}
+		out["annotations"] = list
 	}
 	return out
 }
@@ -278,6 +320,13 @@ func DescribeChart(config map[string]any) string {
 	out := fmt.Sprintf("%s of cell %d, x = %s, y = %s", t, src.Int64, x, y)
 	if l := LabelsOf(config); l.X != "" || l.Y != "" || len(l.Series) > 0 {
 		out += ", labels: " + l.String()
+	}
+	if as := AnnotationsOf(config); len(as) > 0 {
+		parts := make([]string, len(as))
+		for i, a := range as {
+			parts[i] = fmt.Sprintf("%s %q (%s)", a.X, a.Label, a.Kind)
+		}
+		out += ", annotations: " + strings.Join(parts, ", ")
 	}
 	return out
 }

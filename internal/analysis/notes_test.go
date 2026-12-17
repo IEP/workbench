@@ -63,10 +63,11 @@ func TestNotesFollowTheirTable(t *testing.T) {
 func TestNotesMoveWithARenamedAnalysis(t *testing.T) {
 	e := setup(t)
 	e.paste(t, "orders", "id INTEGER, amount DOUBLE", "(1, 2.5)")
-	a, err := e.analyses.Create(e.ctx, e.access, NewAnalysis{Name: "big_orders", SQL: "SELECT * FROM orders WHERE amount > 1"})
+	saved, err := e.analyses.Create(e.ctx, e.access, NewAnalysis{Name: "big_orders", SQL: "SELECT * FROM orders WHERE amount > 1"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a := saved.Analysis
 	if _, err := e.catalog.SetNote(e.ctx, e.access, "big_orders", "amount", "In euros."); err != nil {
 		t.Fatal(err)
 	}
@@ -88,10 +89,11 @@ func TestStaleNotesDontAttachToANewName(t *testing.T) {
 	}
 	// Dropped with raw SQL: the catalog never hears of it.
 	e.sql(t, "DROP TABLE scratch")
-	a, err := e.analyses.Create(e.ctx, e.access, NewAnalysis{Name: "big", SQL: "SELECT * FROM orders"})
+	saved, err := e.analyses.Create(e.ctx, e.access, NewAnalysis{Name: "big", SQL: "SELECT * FROM orders"})
 	if err != nil {
 		t.Fatal(err)
 	}
+	a := saved.Analysis
 	if _, err := e.catalog.SetNote(e.ctx, e.access, "big", "amount", "In euros."); err != nil {
 		t.Fatal(err)
 	}

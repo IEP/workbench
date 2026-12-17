@@ -52,6 +52,8 @@ type CellRepo interface {
 	InWorkspace(ctx context.Context, workspaceID, id int64) (entities.Cell, error)
 	// Links the cell to an analysis (null: unlinks it).
 	SetAnalysis(ctx context.Context, id int64, analysisID null.Int) error
+	// The SQL of every non-empty SQL cell of the workspace's notebooks, by notebook title.
+	SQLInWorkspace(ctx context.Context, workspaceID int64) ([]entities.NotebookSQL, error)
 }
 
 // RevisionRepo stores the history of cells: their state before each change.

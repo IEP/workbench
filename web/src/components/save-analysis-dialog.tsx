@@ -28,6 +28,8 @@ export function SaveAnalysisDialog({ wsId, sql, cellId, open, onOpenChange, onSa
     onSuccess: (a) => {
       const args = paramNames(a.sql).filter((n) => n in a.params).map((n) => `{${n}:${a.params[n]}}`)
       toast.success(`Saved analysis ${a.name}`, { description: `Use it in SQL as: SELECT * FROM ${a.name}${args.length ? `(${args.join(', ')})` : ''}` })
+      // Reading a deprecated analysis is allowed; say what to use instead.
+      if (a.warnings.length) toast.warning(`${a.name} reads a deprecated analysis`, { description: a.warnings.join('\n'), duration: 12_000 })
       invalidateCatalog(qc, wsId)
       if (cellId) void qc.invalidateQueries({ queryKey: ['notebook', wsId] })
       onOpenChange(false)

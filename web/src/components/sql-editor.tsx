@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useIsDark } from '@/lib/theme'
+import { macrosQuery } from '@/lib/queries'
 import CodeMirror from '@uiw/react-codemirror'
 import { sql, PostgreSQL } from '@codemirror/lang-sql'
 import { keymap, EditorView } from '@codemirror/view'
@@ -31,15 +33,18 @@ const insertIndentAtCursor: StateCommand = ({ state, dispatch }) => {
   return true
 }
 
-export function SqlEditor({ value, onChange, onRun, tables, autoFocus, readOnly }: {
+export function SqlEditor({ value, onChange, onRun, tables, wsId, autoFocus, readOnly }: {
   value: string
   onChange: (v: string) => void
   onRun?: () => void
   tables?: TableInfo[]
+  /** The workspace whose macros complete as functions. */
+  wsId?: number
   autoFocus?: boolean
   readOnly?: boolean
 }) {
   const dark = useIsDark()
+  const { data: macros } = useQuery({ ...macrosQuery(wsId ?? 0), enabled: wsId != null })
   // onRun changes with every keystroke (it closes over the SQL); read it through a ref so the
   // extensions, and with them the whole editor state, aren't rebuilt on each change.
   const onRunRef = useRef(onRun)
@@ -54,7 +59,18 @@ export function SqlEditor({ value, onChange, onRun, tables, autoFocus, readOnly 
     return [
       sql({ dialect, schema, upperCaseKeywords: true }),
       dialect.language.data.of({
-        autocomplete: DUCKDB_FUNCTIONS.map((f) => ({ label: f, type: 'function', apply: `${f}(` })),
+        autocomplete: [
+          // The workspace's macros first: its shared functions, with their parameters and note.
+          ...(macros ?? []).map((m) => ({
+            label: m.name,
+            type: 'function',
+            apply: `${m.name}(`,
+            detail: m.signatures.map((s) => `(${s.params.join(', ')})`).join(' | '),
+            info: m.description || undefined,
+            boost: 1,
+          })),
+          ...DUCKDB_FUNCTIONS.map((f) => ({ label: f, type: 'function', apply: `${f}(` })),
+        ],
       }),
       Prec.highest(
         // oxlint-disable-next-line react/refs -- read on key press, not during render
@@ -64,7 +80,7 @@ export function SqlEditor({ value, onChange, onRun, tables, autoFocus, readOnly 
       ),
       EditorView.lineWrapping,
     ]
-  }, [tables])
+  }, [tables, macros])
 
   return (
     <CodeMirror

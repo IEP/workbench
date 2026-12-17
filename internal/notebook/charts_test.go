@@ -109,3 +109,33 @@ func TestChartLabels(t *testing.T) {
 		t.Errorf("unplotted label: %v", err)
 	}
 }
+
+// Annotations made in the app survive the round trip through a config, and are described for the CLI
+// and the assistant. A chart without them saves no key; malformed entries are dropped.
+func TestChartAnnotations(t *testing.T) {
+	spec := ChartSpec{Type: "line", X: "year", Y: []string{"coal"}}
+	if _, ok := spec.Config(3)["annotations"]; ok {
+		t.Error("annotations key without annotations")
+	}
+	cfg := normalizeJSON(map[string]any{
+		"sourceCellId": 3, "type": "line", "x": "year", "y": []any{"coal"},
+		"annotations": []any{
+			map[string]any{"x": "2020", "label": "COVID"},
+			map[string]any{"x": "2022", "label": "New method", "kind": "break"},
+			map[string]any{"x": " ", "label": "no date"},
+			"junk",
+		},
+	}).(map[string]any)
+	want := []ChartAnnotation{{X: "2020", Label: "COVID", Kind: "event"}, {X: "2022", Label: "New method", Kind: "break"}}
+	got := AnnotationsOf(cfg)
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v want %+v", got, want)
+	}
+	spec.Annotations = got
+	if back := AnnotationsOf(normalizeJSON(spec.Config(3)).(map[string]any)); !reflect.DeepEqual(back, want) {
+		t.Errorf("round trip: %+v", back)
+	}
+	if d := DescribeChart(cfg); d != `line of cell 3, x = year, y = coal, annotations: 2020 "COVID" (event), 2022 "New method" (break)` {
+		t.Error(d)
+	}
+}

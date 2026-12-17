@@ -29,11 +29,14 @@ type Tools struct {
 	catalog *analysis.Catalog
 	// Nil: no cube tools.
 	cubes *cube.Service
+	// Nil: macros aren't listed.
+	macros *analysis.MacroLibrary
 }
 
-// NewTools is the assistant's tool set over the query service, the catalog and the cubes.
-func NewTools(queries *query.Service, catalog *analysis.Catalog, cubes *cube.Service) *Tools {
-	return &Tools{queries: queries, catalog: catalog, cubes: cubes}
+// NewTools is the assistant's tool set over the query service, the catalog, the cubes and the
+// workspace's macros.
+func NewTools(queries *query.Service, catalog *analysis.Catalog, cubes *cube.Service, macros *analysis.MacroLibrary) *Tools {
+	return &Tools{queries: queries, catalog: catalog, cubes: cubes, macros: macros}
 }
 
 var _ toolRunner = (*Tools)(nil)
@@ -60,7 +63,7 @@ func (t *Tools) Specs() []ToolSpec {
 	specs := []ToolSpec{
 		{
 			Name:        "list_tables",
-			Description: "List the workspace's tables, views and analyses with row counts, columns and notes.",
+			Description: "List the workspace's tables, views and analyses with row counts, columns and notes, and its macros (shared SQL functions).",
 		},
 		{
 			Name:        "describe_table",
@@ -264,6 +267,24 @@ func (t *Tools) listTables(ctx context.Context, access entities.WorkspaceAccess)
 			fmt.Fprintf(&sb, "  %d column notes: describe_table shows them\n", n)
 		}
 	}
+	if t.macros == nil {
+		return sb.String(), nil
+	}
+	macros, err := t.macros.List(ctx, access)
+	if err != nil || len(macros) == 0 {
+		return sb.String(), err
+	}
+	sb.WriteString("\nMacros (the workspace's shared functions: call them in SQL rather than writing the formula again):\n")
+	for _, m := range macros {
+		calls := make([]string, len(m.Signatures))
+		for i, s := range m.Signatures {
+			calls[i] = m.Name + "(" + strings.Join(s.Params, ", ") + ") = " + s.Definition
+		}
+		fmt.Fprintf(&sb, "%s\n", strings.Join(calls, "; "))
+		if m.Description != "" {
+			fmt.Fprintf(&sb, "  note: %s\n", oneLine(m.Description))
+		}
+	}
 	return sb.String(), nil
 }
 
@@ -296,6 +317,16 @@ func (t *Tools) describe(ctx context.Context, access entities.WorkspaceAccess, n
 		fmt.Fprintf(&sb, "Imported from: %s\n", info.Source.Origin.String)
 	}
 	if info.IsAnalysis {
+		switch tr := info.Analysis.Trust; tr.Status {
+		case entities.StatusCertified:
+			sb.WriteString("Certified by a workspace owner: prefer it over building the same numbers again.\n")
+		case entities.StatusDeprecated:
+			sb.WriteString("Deprecated: don't build new queries on it")
+			if tr.Note.Valid {
+				sb.WriteString(" (" + tr.Note.String + ")")
+			}
+			sb.WriteString(".\n")
+		}
 		fmt.Fprintf(&sb, "Analysis SQL: %s\n", info.Analysis.SQL)
 		if params := query.Placeholders(info.Analysis.SQL); len(params) > 0 {
 			args := make([]string, len(params))

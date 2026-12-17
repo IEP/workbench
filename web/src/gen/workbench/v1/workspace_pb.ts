@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/workspace.proto.
  */
 export const file_workbench_v1_workspace: GenFile = /*@__PURE__*/
-  fileDesc("Chx3b3JrYmVuY2gvdjEvd29ya3NwYWNlLnByb3RvEgx3b3JrYmVuY2gudjEiFwoVTGlzdFdvcmtzcGFjZXNSZXF1ZXN0IkUKFkxpc3RXb3Jrc3BhY2VzUmVzcG9uc2USKwoKd29ya3NwYWNlcxgBIAMoCzIXLndvcmtiZW5jaC52MS5Xb3Jrc3BhY2UiJgoWQ3JlYXRlV29ya3NwYWNlUmVxdWVzdBIMCgRuYW1lGAEgASgJIkUKF0NyZWF0ZVdvcmtzcGFjZVJlc3BvbnNlEioKCXdvcmtzcGFjZRgBIAEoCzIXLndvcmtiZW5jaC52MS5Xb3Jrc3BhY2UiPAoWUmVuYW1lV29ya3NwYWNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCSJFChdSZW5hbWVXb3Jrc3BhY2VSZXNwb25zZRIqCgl3b3Jrc3BhY2UYASABKAsyFy53b3JrYmVuY2gudjEuV29ya3NwYWNlIi4KFkRlbGV0ZVdvcmtzcGFjZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDIhkKF0RlbGV0ZVdvcmtzcGFjZVJlc3BvbnNlImMKBk1lbWJlchIPCgd1c2VyX2lkGAEgASgDEhAKCHVzZXJuYW1lGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIgCgRyb2xlGAQgASgOMhIud29ya2JlbmNoLnYxLlJvbGUiKgoSTGlzdE1lbWJlcnNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyI8ChNMaXN0TWVtYmVyc1Jlc3BvbnNlEiUKB21lbWJlcnMYASADKAsyFC53b3JrYmVuY2gudjEuTWVtYmVyIlwKEEFkZE1lbWJlclJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEhAKCHVzZXJuYW1lGAIgASgJEiAKBHJvbGUYAyABKA4yEi53b3JrYmVuY2gudjEuUm9sZSI5ChFBZGRNZW1iZXJSZXNwb25zZRIkCgZtZW1iZXIYASABKAsyFC53b3JrYmVuY2gudjEuTWVtYmVyIl8KFFNldE1lbWJlclJvbGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIPCgd1c2VyX2lkGAIgASgDEiAKBHJvbGUYAyABKA4yEi53b3JrYmVuY2gudjEuUm9sZSI9ChVTZXRNZW1iZXJSb2xlUmVzcG9uc2USJAoGbWVtYmVyGAEgASgLMhQud29ya2JlbmNoLnYxLk1lbWJlciI8ChNSZW1vdmVNZW1iZXJSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIPCgd1c2VyX2lkGAIgASgDIhYKFFJlbW92ZU1lbWJlclJlc3BvbnNlIikKEUxpc3RUYWJsZXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyI9ChJMaXN0VGFibGVzUmVzcG9uc2USJwoGdGFibGVzGAEgAygLMhcud29ya2JlbmNoLnYxLlRhYmxlSW5mbyItChVXYXRjaFdvcmtzcGFjZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDIpsBCg9Xb3Jrc3BhY2VDaGFuZ2USLAoGdG9waWNzGAEgAygOMhwud29ya2JlbmNoLnYxLldvcmtzcGFjZVRvcGljEhgKC25vdGVib29rX2lkGAIgASgDSACIAQESDgoGb3JpZ2luGAMgASgJEhQKB2NlbGxfaWQYBCABKANIAYgBAUIOCgxfbm90ZWJvb2tfaWRCCgoIX2NlbGxfaWQifwoWV2F0Y2hXb3Jrc3BhY2VSZXNwb25zZRIvCgZjaGFuZ2UYASABKAsyHS53b3JrYmVuY2gudjEuV29ya3NwYWNlQ2hhbmdlSAASKwoJaGVhcnRiZWF0GAIgASgLMhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5SABCBwoFZXZlbnQqtwIKDldvcmtzcGFjZVRvcGljEh8KG1dPUktTUEFDRV9UT1BJQ19VTlNQRUNJRklFRBAAEhcKE1dPUktTUEFDRV9UT1BJQ19BTEwQARIYChRXT1JLU1BBQ0VfVE9QSUNfREFUQRACEhsKF1dPUktTUEFDRV9UT1BJQ19DQVRBTE9HEAMSHQoZV09SS1NQQUNFX1RPUElDX05PVEVCT09LUxAEEhkKFVdPUktTUEFDRV9UT1BJQ19DVUJFUxAFEh8KG1dPUktTUEFDRV9UT1BJQ19DT05ORUNUSU9OUxAGEh0KGVdPUktTUEFDRV9UT1BJQ19XT1JLU1BBQ0UQBxIdChlXT1JLU1BBQ0VfVE9QSUNfQVNTSVNUQU5UEAgSGwoXV09SS1NQQUNFX1RPUElDX1JFU1VMVFMQCTKmBwoQV29ya3NwYWNlU2VydmljZRJgCg5MaXN0V29ya3NwYWNlcxIjLndvcmtiZW5jaC52MS5MaXN0V29ya3NwYWNlc1JlcXVlc3QaJC53b3JrYmVuY2gudjEuTGlzdFdvcmtzcGFjZXNSZXNwb25zZSIDkAIBEl4KD0NyZWF0ZVdvcmtzcGFjZRIkLndvcmtiZW5jaC52MS5DcmVhdGVXb3Jrc3BhY2VSZXF1ZXN0GiUud29ya2JlbmNoLnYxLkNyZWF0ZVdvcmtzcGFjZVJlc3BvbnNlEl4KD1JlbmFtZVdvcmtzcGFjZRIkLndvcmtiZW5jaC52MS5SZW5hbWVXb3Jrc3BhY2VSZXF1ZXN0GiUud29ya2JlbmNoLnYxLlJlbmFtZVdvcmtzcGFjZVJlc3BvbnNlEl4KD0RlbGV0ZVdvcmtzcGFjZRIkLndvcmtiZW5jaC52MS5EZWxldGVXb3Jrc3BhY2VSZXF1ZXN0GiUud29ya2JlbmNoLnYxLkRlbGV0ZVdvcmtzcGFjZVJlc3BvbnNlElcKC0xpc3RNZW1iZXJzEiAud29ya2JlbmNoLnYxLkxpc3RNZW1iZXJzUmVxdWVzdBohLndvcmtiZW5jaC52MS5MaXN0TWVtYmVyc1Jlc3BvbnNlIgOQAgESTAoJQWRkTWVtYmVyEh4ud29ya2JlbmNoLnYxLkFkZE1lbWJlclJlcXVlc3QaHy53b3JrYmVuY2gudjEuQWRkTWVtYmVyUmVzcG9uc2USWAoNU2V0TWVtYmVyUm9sZRIiLndvcmtiZW5jaC52MS5TZXRNZW1iZXJSb2xlUmVxdWVzdBojLndvcmtiZW5jaC52MS5TZXRNZW1iZXJSb2xlUmVzcG9uc2USVQoMUmVtb3ZlTWVtYmVyEiEud29ya2JlbmNoLnYxLlJlbW92ZU1lbWJlclJlcXVlc3QaIi53b3JrYmVuY2gudjEuUmVtb3ZlTWVtYmVyUmVzcG9uc2USVAoKTGlzdFRhYmxlcxIfLndvcmtiZW5jaC52MS5MaXN0VGFibGVzUmVxdWVzdBogLndvcmtiZW5jaC52MS5MaXN0VGFibGVzUmVzcG9uc2UiA5ACARJiCg5XYXRjaFdvcmtzcGFjZRIjLndvcmtiZW5jaC52MS5XYXRjaFdvcmtzcGFjZVJlcXVlc3QaJC53b3JrYmVuY2gudjEuV2F0Y2hXb3Jrc3BhY2VSZXNwb25zZSIDkAIBMAFCN1o1Z2l0aHViLmNvbS9JRVAvd29ya2JlbmNoL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_empty, file_workbench_v1_common]);
+  fileDesc("Chx3b3JrYmVuY2gvdjEvd29ya3NwYWNlLnByb3RvEgx3b3JrYmVuY2gudjEiFwoVTGlzdFdvcmtzcGFjZXNSZXF1ZXN0IkUKFkxpc3RXb3Jrc3BhY2VzUmVzcG9uc2USKwoKd29ya3NwYWNlcxgBIAMoCzIXLndvcmtiZW5jaC52MS5Xb3Jrc3BhY2UiJgoWQ3JlYXRlV29ya3NwYWNlUmVxdWVzdBIMCgRuYW1lGAEgASgJIkUKF0NyZWF0ZVdvcmtzcGFjZVJlc3BvbnNlEioKCXdvcmtzcGFjZRgBIAEoCzIXLndvcmtiZW5jaC52MS5Xb3Jrc3BhY2UiPAoWUmVuYW1lV29ya3NwYWNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCSJFChdSZW5hbWVXb3Jrc3BhY2VSZXNwb25zZRIqCgl3b3Jrc3BhY2UYASABKAsyFy53b3JrYmVuY2gudjEuV29ya3NwYWNlIi4KFkRlbGV0ZVdvcmtzcGFjZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDIhkKF0RlbGV0ZVdvcmtzcGFjZVJlc3BvbnNlImMKBk1lbWJlchIPCgd1c2VyX2lkGAEgASgDEhAKCHVzZXJuYW1lGAIgASgJEhQKDGRpc3BsYXlfbmFtZRgDIAEoCRIgCgRyb2xlGAQgASgOMhIud29ya2JlbmNoLnYxLlJvbGUiKgoSTGlzdE1lbWJlcnNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyI8ChNMaXN0TWVtYmVyc1Jlc3BvbnNlEiUKB21lbWJlcnMYASADKAsyFC53b3JrYmVuY2gudjEuTWVtYmVyIlwKEEFkZE1lbWJlclJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEhAKCHVzZXJuYW1lGAIgASgJEiAKBHJvbGUYAyABKA4yEi53b3JrYmVuY2gudjEuUm9sZSI5ChFBZGRNZW1iZXJSZXNwb25zZRIkCgZtZW1iZXIYASABKAsyFC53b3JrYmVuY2gudjEuTWVtYmVyIl8KFFNldE1lbWJlclJvbGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIPCgd1c2VyX2lkGAIgASgDEiAKBHJvbGUYAyABKA4yEi53b3JrYmVuY2gudjEuUm9sZSI9ChVTZXRNZW1iZXJSb2xlUmVzcG9uc2USJAoGbWVtYmVyGAEgASgLMhQud29ya2JlbmNoLnYxLk1lbWJlciI8ChNSZW1vdmVNZW1iZXJSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIPCgd1c2VyX2lkGAIgASgDIhYKFFJlbW92ZU1lbWJlclJlc3BvbnNlIjAKGEdldFdvcmtzcGFjZVVzYWdlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMizgEKGUdldFdvcmtzcGFjZVVzYWdlUmVzcG9uc2USFgoOZGF0YWJhc2VfYnl0ZXMYASABKAMSEwoLZmlsZXNfYnl0ZXMYAiABKAMSEgoKdGVtcF9ieXRlcxgDIAEoAxITCgtvdGhlcl9ieXRlcxgEIAEoAxITCgt0b3RhbF9ieXRlcxgFIAEoAxIZCgxtZW1vcnlfYnl0ZXMYBiABKANIAIgBARIaChJtZW1vcnlfbGltaXRfYnl0ZXMYByABKANCDwoNX21lbW9yeV9ieXRlcyIpChFMaXN0VGFibGVzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiPQoSTGlzdFRhYmxlc1Jlc3BvbnNlEicKBnRhYmxlcxgBIAMoCzIXLndvcmtiZW5jaC52MS5UYWJsZUluZm8iLQoVV2F0Y2hXb3Jrc3BhY2VSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyKbAQoPV29ya3NwYWNlQ2hhbmdlEiwKBnRvcGljcxgBIAMoDjIcLndvcmtiZW5jaC52MS5Xb3Jrc3BhY2VUb3BpYxIYCgtub3RlYm9va19pZBgCIAEoA0gAiAEBEg4KBm9yaWdpbhgDIAEoCRIUCgdjZWxsX2lkGAQgASgDSAGIAQFCDgoMX25vdGVib29rX2lkQgoKCF9jZWxsX2lkIn8KFldhdGNoV29ya3NwYWNlUmVzcG9uc2USLwoGY2hhbmdlGAEgASgLMh0ud29ya2JlbmNoLnYxLldvcmtzcGFjZUNoYW5nZUgAEisKCWhlYXJ0YmVhdBgCIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUgAQgcKBWV2ZW50KrcCCg5Xb3Jrc3BhY2VUb3BpYxIfChtXT1JLU1BBQ0VfVE9QSUNfVU5TUEVDSUZJRUQQABIXChNXT1JLU1BBQ0VfVE9QSUNfQUxMEAESGAoUV09SS1NQQUNFX1RPUElDX0RBVEEQAhIbChdXT1JLU1BBQ0VfVE9QSUNfQ0FUQUxPRxADEh0KGVdPUktTUEFDRV9UT1BJQ19OT1RFQk9PS1MQBBIZChVXT1JLU1BBQ0VfVE9QSUNfQ1VCRVMQBRIfChtXT1JLU1BBQ0VfVE9QSUNfQ09OTkVDVElPTlMQBhIdChlXT1JLU1BBQ0VfVE9QSUNfV09SS1NQQUNFEAcSHQoZV09SS1NQQUNFX1RPUElDX0FTU0lTVEFOVBAIEhsKF1dPUktTUEFDRV9UT1BJQ19SRVNVTFRTEAkykQgKEFdvcmtzcGFjZVNlcnZpY2USYAoOTGlzdFdvcmtzcGFjZXMSIy53b3JrYmVuY2gudjEuTGlzdFdvcmtzcGFjZXNSZXF1ZXN0GiQud29ya2JlbmNoLnYxLkxpc3RXb3Jrc3BhY2VzUmVzcG9uc2UiA5ACARJeCg9DcmVhdGVXb3Jrc3BhY2USJC53b3JrYmVuY2gudjEuQ3JlYXRlV29ya3NwYWNlUmVxdWVzdBolLndvcmtiZW5jaC52MS5DcmVhdGVXb3Jrc3BhY2VSZXNwb25zZRJeCg9SZW5hbWVXb3Jrc3BhY2USJC53b3JrYmVuY2gudjEuUmVuYW1lV29ya3NwYWNlUmVxdWVzdBolLndvcmtiZW5jaC52MS5SZW5hbWVXb3Jrc3BhY2VSZXNwb25zZRJeCg9EZWxldGVXb3Jrc3BhY2USJC53b3JrYmVuY2gudjEuRGVsZXRlV29ya3NwYWNlUmVxdWVzdBolLndvcmtiZW5jaC52MS5EZWxldGVXb3Jrc3BhY2VSZXNwb25zZRJXCgtMaXN0TWVtYmVycxIgLndvcmtiZW5jaC52MS5MaXN0TWVtYmVyc1JlcXVlc3QaIS53b3JrYmVuY2gudjEuTGlzdE1lbWJlcnNSZXNwb25zZSIDkAIBEkwKCUFkZE1lbWJlchIeLndvcmtiZW5jaC52MS5BZGRNZW1iZXJSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLkFkZE1lbWJlclJlc3BvbnNlElgKDVNldE1lbWJlclJvbGUSIi53b3JrYmVuY2gudjEuU2V0TWVtYmVyUm9sZVJlcXVlc3QaIy53b3JrYmVuY2gudjEuU2V0TWVtYmVyUm9sZVJlc3BvbnNlElUKDFJlbW92ZU1lbWJlchIhLndvcmtiZW5jaC52MS5SZW1vdmVNZW1iZXJSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlJlbW92ZU1lbWJlclJlc3BvbnNlEmkKEUdldFdvcmtzcGFjZVVzYWdlEiYud29ya2JlbmNoLnYxLkdldFdvcmtzcGFjZVVzYWdlUmVxdWVzdBonLndvcmtiZW5jaC52MS5HZXRXb3Jrc3BhY2VVc2FnZVJlc3BvbnNlIgOQAgESVAoKTGlzdFRhYmxlcxIfLndvcmtiZW5jaC52MS5MaXN0VGFibGVzUmVxdWVzdBogLndvcmtiZW5jaC52MS5MaXN0VGFibGVzUmVzcG9uc2UiA5ACARJiCg5XYXRjaFdvcmtzcGFjZRIjLndvcmtiZW5jaC52MS5XYXRjaFdvcmtzcGFjZVJlcXVlc3QaJC53b3JrYmVuY2gudjEuV2F0Y2hXb3Jrc3BhY2VSZXNwb25zZSIDkAIBMAFCN1o1Z2l0aHViLmNvbS9JRVAvd29ya2JlbmNoL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_empty, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.ListWorkspacesRequest
@@ -339,6 +339,80 @@ export const RemoveMemberResponseSchema: GenMessage<RemoveMemberResponse> = /*@_
   messageDesc(file_workbench_v1_workspace, 16);
 
 /**
+ * @generated from message workbench.v1.GetWorkspaceUsageRequest
+ */
+export type GetWorkspaceUsageRequest = Message<"workbench.v1.GetWorkspaceUsageRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+};
+
+/**
+ * Describes the message workbench.v1.GetWorkspaceUsageRequest.
+ * Use `create(GetWorkspaceUsageRequestSchema)` to create a new message.
+ */
+export const GetWorkspaceUsageRequestSchema: GenMessage<GetWorkspaceUsageRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_workspace, 17);
+
+/**
+ * @generated from message workbench.v1.GetWorkspaceUsageResponse
+ */
+export type GetWorkspaceUsageResponse = Message<"workbench.v1.GetWorkspaceUsageResponse"> & {
+  /**
+   * The database file and its write-ahead log.
+   *
+   * @generated from field: int64 database_bytes = 1;
+   */
+  databaseBytes: bigint;
+
+  /**
+   * Uploads waiting to be imported, remote data being imported, export files.
+   *
+   * @generated from field: int64 files_bytes = 2;
+   */
+  filesBytes: bigint;
+
+  /**
+   * Query state spilled to disk while queries run.
+   *
+   * @generated from field: int64 temp_bytes = 3;
+   */
+  tempBytes: bigint;
+
+  /**
+   * @generated from field: int64 other_bytes = 4;
+   */
+  otherBytes: bigint;
+
+  /**
+   * @generated from field: int64 total_bytes = 5;
+   */
+  totalBytes: bigint;
+
+  /**
+   * Memory the database holds now; unset when it isn't open (it closes after a while unused).
+   *
+   * @generated from field: optional int64 memory_bytes = 6;
+   */
+  memoryBytes?: bigint | undefined;
+
+  /**
+   * The most memory a workspace's database may hold (the server's DuckDB memory limit).
+   *
+   * @generated from field: int64 memory_limit_bytes = 7;
+   */
+  memoryLimitBytes: bigint;
+};
+
+/**
+ * Describes the message workbench.v1.GetWorkspaceUsageResponse.
+ * Use `create(GetWorkspaceUsageResponseSchema)` to create a new message.
+ */
+export const GetWorkspaceUsageResponseSchema: GenMessage<GetWorkspaceUsageResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_workspace, 18);
+
+/**
  * @generated from message workbench.v1.ListTablesRequest
  */
 export type ListTablesRequest = Message<"workbench.v1.ListTablesRequest"> & {
@@ -353,7 +427,7 @@ export type ListTablesRequest = Message<"workbench.v1.ListTablesRequest"> & {
  * Use `create(ListTablesRequestSchema)` to create a new message.
  */
 export const ListTablesRequestSchema: GenMessage<ListTablesRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workspace, 17);
+  messageDesc(file_workbench_v1_workspace, 19);
 
 /**
  * @generated from message workbench.v1.ListTablesResponse
@@ -370,7 +444,7 @@ export type ListTablesResponse = Message<"workbench.v1.ListTablesResponse"> & {
  * Use `create(ListTablesResponseSchema)` to create a new message.
  */
 export const ListTablesResponseSchema: GenMessage<ListTablesResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workspace, 18);
+  messageDesc(file_workbench_v1_workspace, 20);
 
 /**
  * @generated from message workbench.v1.WatchWorkspaceRequest
@@ -387,7 +461,7 @@ export type WatchWorkspaceRequest = Message<"workbench.v1.WatchWorkspaceRequest"
  * Use `create(WatchWorkspaceRequestSchema)` to create a new message.
  */
 export const WatchWorkspaceRequestSchema: GenMessage<WatchWorkspaceRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workspace, 19);
+  messageDesc(file_workbench_v1_workspace, 21);
 
 /**
  * @generated from message workbench.v1.WorkspaceChange
@@ -422,7 +496,7 @@ export type WorkspaceChange = Message<"workbench.v1.WorkspaceChange"> & {
  * Use `create(WorkspaceChangeSchema)` to create a new message.
  */
 export const WorkspaceChangeSchema: GenMessage<WorkspaceChange> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workspace, 20);
+  messageDesc(file_workbench_v1_workspace, 22);
 
 /**
  * @generated from message workbench.v1.WatchWorkspaceResponse
@@ -453,7 +527,7 @@ export type WatchWorkspaceResponse = Message<"workbench.v1.WatchWorkspaceRespons
  * Use `create(WatchWorkspaceResponseSchema)` to create a new message.
  */
 export const WatchWorkspaceResponseSchema: GenMessage<WatchWorkspaceResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_workspace, 21);
+  messageDesc(file_workbench_v1_workspace, 23);
 
 /**
  * What a change touched, as the views that show it.
@@ -615,6 +689,16 @@ export const WorkspaceService: GenService<{
     methodKind: "unary";
     input: typeof RemoveMemberRequestSchema;
     output: typeof RemoveMemberResponseSchema;
+  },
+  /**
+   * What the workspace takes on disk, by part, and the memory its database holds now (any member).
+   *
+   * @generated from rpc workbench.v1.WorkspaceService.GetWorkspaceUsage
+   */
+  getWorkspaceUsage: {
+    methodKind: "unary";
+    input: typeof GetWorkspaceUsageRequestSchema;
+    output: typeof GetWorkspaceUsageResponseSchema;
   },
   /**
    * Tables and views in the workspace database, with their columns.

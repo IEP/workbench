@@ -85,6 +85,15 @@ enum Materialization {
   MATERIALIZATION_TABLE = 2;
 }
 
+// Whether an analysis is vouched for. Unspecified: neither certified nor deprecated.
+enum AnalysisStatus {
+  ANALYSIS_STATUS_UNSPECIFIED = 0;
+  // Reviewed by an owner: safe to build on. Changing its SQL clears it.
+  ANALYSIS_STATUS_CERTIFIED = 1;
+  // Kept for what still reads it; building on it warns.
+  ANALYSIS_STATUS_DEPRECATED = 2;
+}
+
 enum CellKind {
   CELL_KIND_UNSPECIFIED = 0;
   CELL_KIND_SQL = 1;

@@ -61,8 +61,10 @@ type Engine struct {
 	versionMu sync.Mutex
 	versions  map[int64]string // data versions read or made so far (DataVersion)
 
-	// Told after a session that may have changed a workspace's data ends (OnDataChange).
-	onChange atomic.Pointer[func(workspaceID int64)]
+	// Told after a session that may have changed a workspace's data ends (OnDataChange). Replaced
+	// whole, never changed in place, so a session reads it without a lock.
+	onChange   atomic.Pointer[[]func(workspaceID int64)]
+	onChangeMu sync.Mutex
 
 	stop chan struct{}
 	done chan struct{}

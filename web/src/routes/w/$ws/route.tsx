@@ -73,6 +73,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/w/$ws/cubes/': 'Semantic models',
   '/w/$ws/cubes/new': 'New cube',
   '/w/$ws/lineage': 'Lineage',
+  '/w/$ws/macros': 'Macros',
   '/w/$ws/settings': 'Members & settings',
   '/w/$ws/account': 'Account',
   '/w/$ws/admin': 'Accounts',

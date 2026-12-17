@@ -164,6 +164,13 @@ func (r *CellRepo) ByAnalysis(ctx context.Context, analysisID int64) ([]entities
 	return all(rows, err, toCell)
 }
 
+func (r *CellRepo) SQLInWorkspace(ctx context.Context, workspaceID int64) ([]entities.NotebookSQL, error) {
+	rows, err := queries.ListWorkspaceSQLCells(ctx, r.db.conn(ctx), workspaceID)
+	return all(rows, err, func(r sqlcdb.ListWorkspaceSQLCellsRow) entities.NotebookSQL {
+		return entities.NotebookSQL{Notebook: r.NotebookTitle, SQL: r.Content}
+	})
+}
+
 func (r *CellRepo) InWorkspace(ctx context.Context, workspaceID, id int64) (entities.Cell, error) {
 	row, err := queries.GetCellInWorkspace(ctx, r.db.conn(ctx), sqlcdb.GetCellInWorkspaceParams{ID: id, WorkspaceID: workspaceID})
 	return one(row, err, toCell)

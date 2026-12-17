@@ -896,6 +896,147 @@ func (*RemoveMemberResponse) Descriptor() ([]byte, []int) {
 	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{16}
 }
 
+type GetWorkspaceUsageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceUsageRequest) Reset() {
+	*x = GetWorkspaceUsageRequest{}
+	mi := &file_workbench_v1_workspace_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceUsageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceUsageRequest) ProtoMessage() {}
+
+func (x *GetWorkspaceUsageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workspace_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceUsageRequest.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceUsageRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *GetWorkspaceUsageRequest) GetWorkspaceId() int64 {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return 0
+}
+
+type GetWorkspaceUsageResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The database file and its write-ahead log.
+	DatabaseBytes int64 `protobuf:"varint,1,opt,name=database_bytes,json=databaseBytes,proto3" json:"database_bytes,omitempty"`
+	// Uploads waiting to be imported, remote data being imported, export files.
+	FilesBytes int64 `protobuf:"varint,2,opt,name=files_bytes,json=filesBytes,proto3" json:"files_bytes,omitempty"`
+	// Query state spilled to disk while queries run.
+	TempBytes  int64 `protobuf:"varint,3,opt,name=temp_bytes,json=tempBytes,proto3" json:"temp_bytes,omitempty"`
+	OtherBytes int64 `protobuf:"varint,4,opt,name=other_bytes,json=otherBytes,proto3" json:"other_bytes,omitempty"`
+	TotalBytes int64 `protobuf:"varint,5,opt,name=total_bytes,json=totalBytes,proto3" json:"total_bytes,omitempty"`
+	// Memory the database holds now; unset when it isn't open (it closes after a while unused).
+	MemoryBytes *int64 `protobuf:"varint,6,opt,name=memory_bytes,json=memoryBytes,proto3,oneof" json:"memory_bytes,omitempty"`
+	// The most memory a workspace's database may hold (the server's DuckDB memory limit).
+	MemoryLimitBytes int64 `protobuf:"varint,7,opt,name=memory_limit_bytes,json=memoryLimitBytes,proto3" json:"memory_limit_bytes,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceUsageResponse) Reset() {
+	*x = GetWorkspaceUsageResponse{}
+	mi := &file_workbench_v1_workspace_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceUsageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceUsageResponse) ProtoMessage() {}
+
+func (x *GetWorkspaceUsageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_workspace_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceUsageResponse.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceUsageResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *GetWorkspaceUsageResponse) GetDatabaseBytes() int64 {
+	if x != nil {
+		return x.DatabaseBytes
+	}
+	return 0
+}
+
+func (x *GetWorkspaceUsageResponse) GetFilesBytes() int64 {
+	if x != nil {
+		return x.FilesBytes
+	}
+	return 0
+}
+
+func (x *GetWorkspaceUsageResponse) GetTempBytes() int64 {
+	if x != nil {
+		return x.TempBytes
+	}
+	return 0
+}
+
+func (x *GetWorkspaceUsageResponse) GetOtherBytes() int64 {
+	if x != nil {
+		return x.OtherBytes
+	}
+	return 0
+}
+
+func (x *GetWorkspaceUsageResponse) GetTotalBytes() int64 {
+	if x != nil {
+		return x.TotalBytes
+	}
+	return 0
+}
+
+func (x *GetWorkspaceUsageResponse) GetMemoryBytes() int64 {
+	if x != nil && x.MemoryBytes != nil {
+		return *x.MemoryBytes
+	}
+	return 0
+}
+
+func (x *GetWorkspaceUsageResponse) GetMemoryLimitBytes() int64 {
+	if x != nil {
+		return x.MemoryLimitBytes
+	}
+	return 0
+}
+
 type ListTablesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -905,7 +1046,7 @@ type ListTablesRequest struct {
 
 func (x *ListTablesRequest) Reset() {
 	*x = ListTablesRequest{}
-	mi := &file_workbench_v1_workspace_proto_msgTypes[17]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -917,7 +1058,7 @@ func (x *ListTablesRequest) String() string {
 func (*ListTablesRequest) ProtoMessage() {}
 
 func (x *ListTablesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workspace_proto_msgTypes[17]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -930,7 +1071,7 @@ func (x *ListTablesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTablesRequest.ProtoReflect.Descriptor instead.
 func (*ListTablesRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{17}
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListTablesRequest) GetWorkspaceId() int64 {
@@ -949,7 +1090,7 @@ type ListTablesResponse struct {
 
 func (x *ListTablesResponse) Reset() {
 	*x = ListTablesResponse{}
-	mi := &file_workbench_v1_workspace_proto_msgTypes[18]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -961,7 +1102,7 @@ func (x *ListTablesResponse) String() string {
 func (*ListTablesResponse) ProtoMessage() {}
 
 func (x *ListTablesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workspace_proto_msgTypes[18]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -974,7 +1115,7 @@ func (x *ListTablesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTablesResponse.ProtoReflect.Descriptor instead.
 func (*ListTablesResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{18}
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListTablesResponse) GetTables() []*TableInfo {
@@ -993,7 +1134,7 @@ type WatchWorkspaceRequest struct {
 
 func (x *WatchWorkspaceRequest) Reset() {
 	*x = WatchWorkspaceRequest{}
-	mi := &file_workbench_v1_workspace_proto_msgTypes[19]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1005,7 +1146,7 @@ func (x *WatchWorkspaceRequest) String() string {
 func (*WatchWorkspaceRequest) ProtoMessage() {}
 
 func (x *WatchWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workspace_proto_msgTypes[19]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1018,7 +1159,7 @@ func (x *WatchWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*WatchWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{19}
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *WatchWorkspaceRequest) GetWorkspaceId() int64 {
@@ -1042,7 +1183,7 @@ type WorkspaceChange struct {
 
 func (x *WorkspaceChange) Reset() {
 	*x = WorkspaceChange{}
-	mi := &file_workbench_v1_workspace_proto_msgTypes[20]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1054,7 +1195,7 @@ func (x *WorkspaceChange) String() string {
 func (*WorkspaceChange) ProtoMessage() {}
 
 func (x *WorkspaceChange) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workspace_proto_msgTypes[20]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1067,7 +1208,7 @@ func (x *WorkspaceChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceChange.ProtoReflect.Descriptor instead.
 func (*WorkspaceChange) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{20}
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *WorkspaceChange) GetTopics() []WorkspaceTopic {
@@ -1111,7 +1252,7 @@ type WatchWorkspaceResponse struct {
 
 func (x *WatchWorkspaceResponse) Reset() {
 	*x = WatchWorkspaceResponse{}
-	mi := &file_workbench_v1_workspace_proto_msgTypes[21]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1123,7 +1264,7 @@ func (x *WatchWorkspaceResponse) String() string {
 func (*WatchWorkspaceResponse) ProtoMessage() {}
 
 func (x *WatchWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_workspace_proto_msgTypes[21]
+	mi := &file_workbench_v1_workspace_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1136,7 +1277,7 @@ func (x *WatchWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*WatchWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{21}
+	return file_workbench_v1_workspace_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *WatchWorkspaceResponse) GetEvent() isWatchWorkspaceResponse_Event {
@@ -1227,7 +1368,22 @@ const file_workbench_v1_workspace_proto_rawDesc = "" +
 	"\x13RemoveMemberRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\x03R\x06userId\"\x16\n" +
-	"\x14RemoveMemberResponse\"6\n" +
+	"\x14RemoveMemberResponse\"=\n" +
+	"\x18GetWorkspaceUsageRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\"\xab\x02\n" +
+	"\x19GetWorkspaceUsageResponse\x12%\n" +
+	"\x0edatabase_bytes\x18\x01 \x01(\x03R\rdatabaseBytes\x12\x1f\n" +
+	"\vfiles_bytes\x18\x02 \x01(\x03R\n" +
+	"filesBytes\x12\x1d\n" +
+	"\n" +
+	"temp_bytes\x18\x03 \x01(\x03R\ttempBytes\x12\x1f\n" +
+	"\vother_bytes\x18\x04 \x01(\x03R\n" +
+	"otherBytes\x12\x1f\n" +
+	"\vtotal_bytes\x18\x05 \x01(\x03R\n" +
+	"totalBytes\x12&\n" +
+	"\fmemory_bytes\x18\x06 \x01(\x03H\x00R\vmemoryBytes\x88\x01\x01\x12,\n" +
+	"\x12memory_limit_bytes\x18\a \x01(\x03R\x10memoryLimitBytesB\x0f\n" +
+	"\r_memory_bytes\"6\n" +
 	"\x11ListTablesRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\"E\n" +
 	"\x12ListTablesResponse\x12/\n" +
@@ -1257,7 +1413,7 @@ const file_workbench_v1_workspace_proto_rawDesc = "" +
 	"\x1bWORKSPACE_TOPIC_CONNECTIONS\x10\x06\x12\x1d\n" +
 	"\x19WORKSPACE_TOPIC_WORKSPACE\x10\a\x12\x1d\n" +
 	"\x19WORKSPACE_TOPIC_ASSISTANT\x10\b\x12\x1b\n" +
-	"\x17WORKSPACE_TOPIC_RESULTS\x10\t2\xa6\a\n" +
+	"\x17WORKSPACE_TOPIC_RESULTS\x10\t2\x91\b\n" +
 	"\x10WorkspaceService\x12`\n" +
 	"\x0eListWorkspaces\x12#.workbench.v1.ListWorkspacesRequest\x1a$.workbench.v1.ListWorkspacesResponse\"\x03\x90\x02\x01\x12^\n" +
 	"\x0fCreateWorkspace\x12$.workbench.v1.CreateWorkspaceRequest\x1a%.workbench.v1.CreateWorkspaceResponse\x12^\n" +
@@ -1266,7 +1422,8 @@ const file_workbench_v1_workspace_proto_rawDesc = "" +
 	"\vListMembers\x12 .workbench.v1.ListMembersRequest\x1a!.workbench.v1.ListMembersResponse\"\x03\x90\x02\x01\x12L\n" +
 	"\tAddMember\x12\x1e.workbench.v1.AddMemberRequest\x1a\x1f.workbench.v1.AddMemberResponse\x12X\n" +
 	"\rSetMemberRole\x12\".workbench.v1.SetMemberRoleRequest\x1a#.workbench.v1.SetMemberRoleResponse\x12U\n" +
-	"\fRemoveMember\x12!.workbench.v1.RemoveMemberRequest\x1a\".workbench.v1.RemoveMemberResponse\x12T\n" +
+	"\fRemoveMember\x12!.workbench.v1.RemoveMemberRequest\x1a\".workbench.v1.RemoveMemberResponse\x12i\n" +
+	"\x11GetWorkspaceUsage\x12&.workbench.v1.GetWorkspaceUsageRequest\x1a'.workbench.v1.GetWorkspaceUsageResponse\"\x03\x90\x02\x01\x12T\n" +
 	"\n" +
 	"ListTables\x12\x1f.workbench.v1.ListTablesRequest\x1a .workbench.v1.ListTablesResponse\"\x03\x90\x02\x01\x12b\n" +
 	"\x0eWatchWorkspace\x12#.workbench.v1.WatchWorkspaceRequest\x1a$.workbench.v1.WatchWorkspaceResponse\"\x03\x90\x02\x010\x01B7Z5github.com/IEP/workbench/gen/workbench/v1;workbenchv1b\x06proto3"
@@ -1284,50 +1441,52 @@ func file_workbench_v1_workspace_proto_rawDescGZIP() []byte {
 }
 
 var file_workbench_v1_workspace_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_workbench_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_workbench_v1_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_workbench_v1_workspace_proto_goTypes = []any{
-	(WorkspaceTopic)(0),             // 0: workbench.v1.WorkspaceTopic
-	(*ListWorkspacesRequest)(nil),   // 1: workbench.v1.ListWorkspacesRequest
-	(*ListWorkspacesResponse)(nil),  // 2: workbench.v1.ListWorkspacesResponse
-	(*CreateWorkspaceRequest)(nil),  // 3: workbench.v1.CreateWorkspaceRequest
-	(*CreateWorkspaceResponse)(nil), // 4: workbench.v1.CreateWorkspaceResponse
-	(*RenameWorkspaceRequest)(nil),  // 5: workbench.v1.RenameWorkspaceRequest
-	(*RenameWorkspaceResponse)(nil), // 6: workbench.v1.RenameWorkspaceResponse
-	(*DeleteWorkspaceRequest)(nil),  // 7: workbench.v1.DeleteWorkspaceRequest
-	(*DeleteWorkspaceResponse)(nil), // 8: workbench.v1.DeleteWorkspaceResponse
-	(*Member)(nil),                  // 9: workbench.v1.Member
-	(*ListMembersRequest)(nil),      // 10: workbench.v1.ListMembersRequest
-	(*ListMembersResponse)(nil),     // 11: workbench.v1.ListMembersResponse
-	(*AddMemberRequest)(nil),        // 12: workbench.v1.AddMemberRequest
-	(*AddMemberResponse)(nil),       // 13: workbench.v1.AddMemberResponse
-	(*SetMemberRoleRequest)(nil),    // 14: workbench.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),   // 15: workbench.v1.SetMemberRoleResponse
-	(*RemoveMemberRequest)(nil),     // 16: workbench.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),    // 17: workbench.v1.RemoveMemberResponse
-	(*ListTablesRequest)(nil),       // 18: workbench.v1.ListTablesRequest
-	(*ListTablesResponse)(nil),      // 19: workbench.v1.ListTablesResponse
-	(*WatchWorkspaceRequest)(nil),   // 20: workbench.v1.WatchWorkspaceRequest
-	(*WorkspaceChange)(nil),         // 21: workbench.v1.WorkspaceChange
-	(*WatchWorkspaceResponse)(nil),  // 22: workbench.v1.WatchWorkspaceResponse
-	(*Workspace)(nil),               // 23: workbench.v1.Workspace
-	(Role)(0),                       // 24: workbench.v1.Role
-	(*TableInfo)(nil),               // 25: workbench.v1.TableInfo
-	(*emptypb.Empty)(nil),           // 26: google.protobuf.Empty
+	(WorkspaceTopic)(0),               // 0: workbench.v1.WorkspaceTopic
+	(*ListWorkspacesRequest)(nil),     // 1: workbench.v1.ListWorkspacesRequest
+	(*ListWorkspacesResponse)(nil),    // 2: workbench.v1.ListWorkspacesResponse
+	(*CreateWorkspaceRequest)(nil),    // 3: workbench.v1.CreateWorkspaceRequest
+	(*CreateWorkspaceResponse)(nil),   // 4: workbench.v1.CreateWorkspaceResponse
+	(*RenameWorkspaceRequest)(nil),    // 5: workbench.v1.RenameWorkspaceRequest
+	(*RenameWorkspaceResponse)(nil),   // 6: workbench.v1.RenameWorkspaceResponse
+	(*DeleteWorkspaceRequest)(nil),    // 7: workbench.v1.DeleteWorkspaceRequest
+	(*DeleteWorkspaceResponse)(nil),   // 8: workbench.v1.DeleteWorkspaceResponse
+	(*Member)(nil),                    // 9: workbench.v1.Member
+	(*ListMembersRequest)(nil),        // 10: workbench.v1.ListMembersRequest
+	(*ListMembersResponse)(nil),       // 11: workbench.v1.ListMembersResponse
+	(*AddMemberRequest)(nil),          // 12: workbench.v1.AddMemberRequest
+	(*AddMemberResponse)(nil),         // 13: workbench.v1.AddMemberResponse
+	(*SetMemberRoleRequest)(nil),      // 14: workbench.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),     // 15: workbench.v1.SetMemberRoleResponse
+	(*RemoveMemberRequest)(nil),       // 16: workbench.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),      // 17: workbench.v1.RemoveMemberResponse
+	(*GetWorkspaceUsageRequest)(nil),  // 18: workbench.v1.GetWorkspaceUsageRequest
+	(*GetWorkspaceUsageResponse)(nil), // 19: workbench.v1.GetWorkspaceUsageResponse
+	(*ListTablesRequest)(nil),         // 20: workbench.v1.ListTablesRequest
+	(*ListTablesResponse)(nil),        // 21: workbench.v1.ListTablesResponse
+	(*WatchWorkspaceRequest)(nil),     // 22: workbench.v1.WatchWorkspaceRequest
+	(*WorkspaceChange)(nil),           // 23: workbench.v1.WorkspaceChange
+	(*WatchWorkspaceResponse)(nil),    // 24: workbench.v1.WatchWorkspaceResponse
+	(*Workspace)(nil),                 // 25: workbench.v1.Workspace
+	(Role)(0),                         // 26: workbench.v1.Role
+	(*TableInfo)(nil),                 // 27: workbench.v1.TableInfo
+	(*emptypb.Empty)(nil),             // 28: google.protobuf.Empty
 }
 var file_workbench_v1_workspace_proto_depIdxs = []int32{
-	23, // 0: workbench.v1.ListWorkspacesResponse.workspaces:type_name -> workbench.v1.Workspace
-	23, // 1: workbench.v1.CreateWorkspaceResponse.workspace:type_name -> workbench.v1.Workspace
-	23, // 2: workbench.v1.RenameWorkspaceResponse.workspace:type_name -> workbench.v1.Workspace
-	24, // 3: workbench.v1.Member.role:type_name -> workbench.v1.Role
+	25, // 0: workbench.v1.ListWorkspacesResponse.workspaces:type_name -> workbench.v1.Workspace
+	25, // 1: workbench.v1.CreateWorkspaceResponse.workspace:type_name -> workbench.v1.Workspace
+	25, // 2: workbench.v1.RenameWorkspaceResponse.workspace:type_name -> workbench.v1.Workspace
+	26, // 3: workbench.v1.Member.role:type_name -> workbench.v1.Role
 	9,  // 4: workbench.v1.ListMembersResponse.members:type_name -> workbench.v1.Member
-	24, // 5: workbench.v1.AddMemberRequest.role:type_name -> workbench.v1.Role
+	26, // 5: workbench.v1.AddMemberRequest.role:type_name -> workbench.v1.Role
 	9,  // 6: workbench.v1.AddMemberResponse.member:type_name -> workbench.v1.Member
-	24, // 7: workbench.v1.SetMemberRoleRequest.role:type_name -> workbench.v1.Role
+	26, // 7: workbench.v1.SetMemberRoleRequest.role:type_name -> workbench.v1.Role
 	9,  // 8: workbench.v1.SetMemberRoleResponse.member:type_name -> workbench.v1.Member
-	25, // 9: workbench.v1.ListTablesResponse.tables:type_name -> workbench.v1.TableInfo
+	27, // 9: workbench.v1.ListTablesResponse.tables:type_name -> workbench.v1.TableInfo
 	0,  // 10: workbench.v1.WorkspaceChange.topics:type_name -> workbench.v1.WorkspaceTopic
-	21, // 11: workbench.v1.WatchWorkspaceResponse.change:type_name -> workbench.v1.WorkspaceChange
-	26, // 12: workbench.v1.WatchWorkspaceResponse.heartbeat:type_name -> google.protobuf.Empty
+	23, // 11: workbench.v1.WatchWorkspaceResponse.change:type_name -> workbench.v1.WorkspaceChange
+	28, // 12: workbench.v1.WatchWorkspaceResponse.heartbeat:type_name -> google.protobuf.Empty
 	1,  // 13: workbench.v1.WorkspaceService.ListWorkspaces:input_type -> workbench.v1.ListWorkspacesRequest
 	3,  // 14: workbench.v1.WorkspaceService.CreateWorkspace:input_type -> workbench.v1.CreateWorkspaceRequest
 	5,  // 15: workbench.v1.WorkspaceService.RenameWorkspace:input_type -> workbench.v1.RenameWorkspaceRequest
@@ -1336,20 +1495,22 @@ var file_workbench_v1_workspace_proto_depIdxs = []int32{
 	12, // 18: workbench.v1.WorkspaceService.AddMember:input_type -> workbench.v1.AddMemberRequest
 	14, // 19: workbench.v1.WorkspaceService.SetMemberRole:input_type -> workbench.v1.SetMemberRoleRequest
 	16, // 20: workbench.v1.WorkspaceService.RemoveMember:input_type -> workbench.v1.RemoveMemberRequest
-	18, // 21: workbench.v1.WorkspaceService.ListTables:input_type -> workbench.v1.ListTablesRequest
-	20, // 22: workbench.v1.WorkspaceService.WatchWorkspace:input_type -> workbench.v1.WatchWorkspaceRequest
-	2,  // 23: workbench.v1.WorkspaceService.ListWorkspaces:output_type -> workbench.v1.ListWorkspacesResponse
-	4,  // 24: workbench.v1.WorkspaceService.CreateWorkspace:output_type -> workbench.v1.CreateWorkspaceResponse
-	6,  // 25: workbench.v1.WorkspaceService.RenameWorkspace:output_type -> workbench.v1.RenameWorkspaceResponse
-	8,  // 26: workbench.v1.WorkspaceService.DeleteWorkspace:output_type -> workbench.v1.DeleteWorkspaceResponse
-	11, // 27: workbench.v1.WorkspaceService.ListMembers:output_type -> workbench.v1.ListMembersResponse
-	13, // 28: workbench.v1.WorkspaceService.AddMember:output_type -> workbench.v1.AddMemberResponse
-	15, // 29: workbench.v1.WorkspaceService.SetMemberRole:output_type -> workbench.v1.SetMemberRoleResponse
-	17, // 30: workbench.v1.WorkspaceService.RemoveMember:output_type -> workbench.v1.RemoveMemberResponse
-	19, // 31: workbench.v1.WorkspaceService.ListTables:output_type -> workbench.v1.ListTablesResponse
-	22, // 32: workbench.v1.WorkspaceService.WatchWorkspace:output_type -> workbench.v1.WatchWorkspaceResponse
-	23, // [23:33] is the sub-list for method output_type
-	13, // [13:23] is the sub-list for method input_type
+	18, // 21: workbench.v1.WorkspaceService.GetWorkspaceUsage:input_type -> workbench.v1.GetWorkspaceUsageRequest
+	20, // 22: workbench.v1.WorkspaceService.ListTables:input_type -> workbench.v1.ListTablesRequest
+	22, // 23: workbench.v1.WorkspaceService.WatchWorkspace:input_type -> workbench.v1.WatchWorkspaceRequest
+	2,  // 24: workbench.v1.WorkspaceService.ListWorkspaces:output_type -> workbench.v1.ListWorkspacesResponse
+	4,  // 25: workbench.v1.WorkspaceService.CreateWorkspace:output_type -> workbench.v1.CreateWorkspaceResponse
+	6,  // 26: workbench.v1.WorkspaceService.RenameWorkspace:output_type -> workbench.v1.RenameWorkspaceResponse
+	8,  // 27: workbench.v1.WorkspaceService.DeleteWorkspace:output_type -> workbench.v1.DeleteWorkspaceResponse
+	11, // 28: workbench.v1.WorkspaceService.ListMembers:output_type -> workbench.v1.ListMembersResponse
+	13, // 29: workbench.v1.WorkspaceService.AddMember:output_type -> workbench.v1.AddMemberResponse
+	15, // 30: workbench.v1.WorkspaceService.SetMemberRole:output_type -> workbench.v1.SetMemberRoleResponse
+	17, // 31: workbench.v1.WorkspaceService.RemoveMember:output_type -> workbench.v1.RemoveMemberResponse
+	19, // 32: workbench.v1.WorkspaceService.GetWorkspaceUsage:output_type -> workbench.v1.GetWorkspaceUsageResponse
+	21, // 33: workbench.v1.WorkspaceService.ListTables:output_type -> workbench.v1.ListTablesResponse
+	24, // 34: workbench.v1.WorkspaceService.WatchWorkspace:output_type -> workbench.v1.WatchWorkspaceResponse
+	24, // [24:35] is the sub-list for method output_type
+	13, // [13:24] is the sub-list for method input_type
 	13, // [13:13] is the sub-list for extension type_name
 	13, // [13:13] is the sub-list for extension extendee
 	0,  // [0:13] is the sub-list for field type_name
@@ -1361,8 +1522,9 @@ func file_workbench_v1_workspace_proto_init() {
 		return
 	}
 	file_workbench_v1_common_proto_init()
-	file_workbench_v1_workspace_proto_msgTypes[20].OneofWrappers = []any{}
-	file_workbench_v1_workspace_proto_msgTypes[21].OneofWrappers = []any{
+	file_workbench_v1_workspace_proto_msgTypes[18].OneofWrappers = []any{}
+	file_workbench_v1_workspace_proto_msgTypes[22].OneofWrappers = []any{}
+	file_workbench_v1_workspace_proto_msgTypes[23].OneofWrappers = []any{
 		(*WatchWorkspaceResponse_Change)(nil),
 		(*WatchWorkspaceResponse_Heartbeat)(nil),
 	}
@@ -1372,7 +1534,7 @@ func file_workbench_v1_workspace_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_workspace_proto_rawDesc), len(file_workbench_v1_workspace_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   22,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

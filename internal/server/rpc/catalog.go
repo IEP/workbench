@@ -23,15 +23,55 @@ type CatalogHandler struct {
 	refresher *refresh.Refresher
 	sources   domain.DataSourceRepo
 	imports   refresh.SourceRefresher
+	macros    *analysis.MacroLibrary
 }
 
 var _ workbenchv1connect.CatalogServiceHandler = (*CatalogHandler)(nil)
 
 // NewCatalogHandler builds the handler; imports refreshes snapshot sources.
 func NewCatalogHandler(access *Access, catalog *analysis.Catalog, profiler *analysis.Profiler, refresher *refresh.Refresher,
-	sources domain.DataSourceRepo, imports refresh.SourceRefresher,
+	sources domain.DataSourceRepo, imports refresh.SourceRefresher, macros *analysis.MacroLibrary,
 ) *CatalogHandler {
-	return &CatalogHandler{access: access, catalog: catalog, profiler: profiler, refresher: refresher, sources: sources, imports: imports}
+	return &CatalogHandler{
+		access: access, catalog: catalog, profiler: profiler, refresher: refresher, sources: sources, imports: imports,
+		macros: macros,
+	}
+}
+
+func (h *CatalogHandler) ListMacros(ctx context.Context, req *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	all, err := h.macros.List(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.ListMacrosResponse{Macros: make([]*v1.Macro, len(all))}
+	for i, m := range all {
+		out.Macros[i] = macroToProto(m)
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *CatalogHandler) SetMacroNote(ctx context.Context, req *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error) {
+	a, err := h.access.Editor(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	m, err := h.macros.SetNote(ctx, a, req.Msg.Name, req.Msg.Description)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.SetMacroNoteResponse{Macro: macroToProto(m)}), nil
+}
+
+func macroToProto(m analysis.Macro) *v1.Macro {
+	p := &v1.Macro{Name: m.Name, Description: m.Description, UsedBy: m.UsedBy, Notebooks: m.Notebooks, Signatures: make([]*v1.MacroSignature, len(m.Signatures))}
+	for i, s := range m.Signatures {
+		p.Signatures[i] = &v1.MacroSignature{Params: s.Params, Definition: s.Definition}
+	}
+	return p
 }
 
 func (h *CatalogHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -114,6 +154,7 @@ func tableDetailToProto(t analysis.Table) *v1.TableDetail {
 		d.Analysis = &v1.AnalysisRef{
 			Id: an.ID, Materialization: materializationToProto(an.Materialization), Sql: an.SQL,
 			RefreshedAt: tsNull(an.RefreshedAt), Params: analysis.Params(an.SQL),
+			Status: analysisStatusToProto(an.Trust.Status), StatusNote: an.Trust.Note.Ptr(),
 		}
 	}
 	// Only refreshable tables have a schedule: table analyses and remote imports.
@@ -201,7 +242,10 @@ func (h *CatalogHandler) GetLineage(ctx context.Context, req *connect.Request[v1
 	}
 	out := &v1.GetLineageResponse{Nodes: make([]*v1.LineageNode, len(l.Nodes)), Edges: make([]*v1.LineageEdge, len(l.Edges))}
 	for i, n := range l.Nodes {
-		p := &v1.LineageNode{Id: n.ID, Kind: n.Kind, Label: n.Label, Broken: n.Broken, Rows: n.Rows.Ptr()}
+		p := &v1.LineageNode{
+			Id: n.ID, Kind: n.Kind, Label: n.Label, Broken: n.Broken, Rows: n.Rows.Ptr(),
+			Status: analysisStatusToProto(n.Status),
+		}
 		if n.Detail != "" {
 			p.Detail = &n.Detail
 		}
