@@ -226,6 +226,21 @@ func (p *plan) spansEntities(cube string) bool {
 	return true
 }
 
+// NonAdditive reports whether measure name of model m reads a non-additive panel measure.
+func NonAdditive(m *Model, name string) bool {
+	s := Schema{m.Name: m}
+	for _, base := range s.measureRefs(m.Name, name, map[string]bool{}) {
+		c, n := splitMember(m.Name, base)
+		if c != m.Name {
+			continue
+		}
+		if x, ok := m.lookupMeasure(n); ok && x.Panel.NonAdditive {
+			return true
+		}
+	}
+	return false
+}
+
 // checkAdditive refuses a non-additive panel measure combined over several entities.
 func (p *plan) checkAdditive() error {
 	need := append([]selected(nil), p.measures...)

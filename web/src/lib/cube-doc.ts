@@ -34,7 +34,11 @@ export type Item = {
 }
 
 export type CubeDoc =
-  | { ok: true; name: string; title: string; description: string; sqlTable: string | null; sql: string | null; items: Record<Section, Item[]> }
+  | {
+    ok: true; name: string; title: string; description: string; sqlTable: string | null; sql: string | null; items: Record<Section, Item[]>
+    /** The panel block's measure names, when the cube is a panel (its entity, year and measures come from that block). */
+    panel: string[] | null
+  }
   | { ok: false; error: string }
 
 type Doc = Document.Parsed<ParsedNode>
@@ -157,7 +161,10 @@ export function readCube(yaml: string): CubeDoc {
   }
   const sqlTable = doc.get('sql_table')
   const sql = doc.get('sql')
+  const panelNode = doc.get('panel', true)
+  const panelMeasures = isMap(panelNode) ? panelNode.get('measures', true) : null
   return {
+    panel: doc.has('panel') ? (isMap(panelMeasures) ? panelMeasures.items.map((p) => String(isScalar(p.key) ? p.key.value : p.key)) : []) : null,
     ok: true, name: str('name'), title: str('title'), description: str('description'),
     sqlTable: typeof sqlTable === 'string' && sqlTable ? sqlTable : null,
     sql: typeof sql === 'string' && sql ? sql : null,

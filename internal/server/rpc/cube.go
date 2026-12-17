@@ -211,7 +211,7 @@ func cubeToProto(in cube.Info) *v1.Cube {
 	for _, x := range m.Measures {
 		p.Measures = append(p.Measures, &v1.CubeMember{
 			Name: name + "." + x.Name, Title: cube.TitleOr(x.Title, x.Name), Description: x.Description, Type: x.Type, Format: x.Format,
-			Unit: x.Unit,
+			Unit: x.Unit, NonAdditive: cube.NonAdditive(&m, x.Name),
 		})
 	}
 	for _, s := range m.Segments {

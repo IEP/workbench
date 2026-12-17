@@ -4,9 +4,10 @@ import {
 } from 'lucide-react'
 import type { Cube, CubeFilter, CubeOperator, CubeQuery, Granularity } from '@/lib/api'
 import {
-  DEFAULT_GRANULARITY, GRANULARITIES, OPERATOR_LABELS, type MemberInfo, filterText, isSelected, memberIndex, memberLabel, operatorsFor,
-  outputKeys, pruneOrder, setGranularity, setSelected, shortName as short, toggleIn as toggle, valueArity,
+  DEFAULT_GRANULARITY, GRANULARITIES, OPERATOR_LABELS, type MemberInfo, baseMeasure, filterText, isSelected, memberIndex, memberLabel, operatorsFor,
+  outputKeys, pruneOrder, replaceMeasure, setGranularity, setSelected, shortName as short, takesModifiers, toggleIn as toggle, valueArity,
 } from '@/lib/cube'
+import { ModifierPicker } from '@/components/cube/modifier-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -139,6 +140,7 @@ export function QueryControls({ cubes, value, onChange, disabled, showSelection 
   const remove = (name: string) => {
     const m = index.get(name)
     if (m) return onChange(setSelected(value, m, false))
+    if (baseMeasure(name) !== name) return onChange(pruneOrder({ ...value, measures: value.measures.filter((x) => x !== name) }))
     // A member no cube has any more: drop it wherever it is.
     onChange(pruneOrder({ ...value, measures: toggle(value.measures, name, false), dimensions: toggle(value.dimensions, name, false), segments: toggle(value.segments, name, false) }))
   }
@@ -148,12 +150,15 @@ export function QueryControls({ cubes, value, onChange, disabled, showSelection 
       {showSelection && (
         <Row label="Show">
           {selection.map((name) => {
-            const m = index.get(name)
+            const m = index.get(name) ?? (value.measures.includes(name) ? index.get(baseMeasure(name)) : undefined)
             const Icon = m ? KIND_ICON[m.kind] : TagIcon
             return (
               <Chip key={name} title={m?.description || name} onRemove={disabled ? undefined : () => remove(name)} invalid={!m}>
                 <Icon className={cn('size-3', m?.kind === 'measure' ? 'text-run' : 'text-muted-foreground')} />
                 {memberLabel(index, name)}
+                {value.measures.includes(name) && takesModifiers(m) && (
+                  <ModifierPicker index={index} measure={name} disabled={disabled} onChange={(next) => onChange(replaceMeasure(value, name, next))} />
+                )}
               </Chip>
             )
           })}

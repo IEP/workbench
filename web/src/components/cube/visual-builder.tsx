@@ -240,6 +240,13 @@ function Builder({ wsId, yaml, cube, onChange, canEdit, isNew, problems }: {
 
       <div className="min-w-0 flex-1 overflow-y-auto">
         <CubeHeader yaml={yaml} cube={cube} canEdit={canEdit} isNew={isNew} onChange={onChange} />
+        {cube.panel && (
+          <div className="mx-4 mt-3 rounded-md border border-run/40 bg-run/5 px-3 py-2 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">A panel.</span> Its dimensions entity and year, and its measures
+            {cube.panel.length ? ` (${cube.panel.slice(0, 6).join(', ')}${cube.panel.length > 6 ? `, +${cube.panel.length - 6}` : ''})` : ''}, come from
+            the panel block: edit that in YAML. Members added here come on top.
+          </div>
+        )}
         <div className="grid gap-3 p-4">
           {ZONES.map((z) => (
             <Zone

@@ -269,7 +269,10 @@ type CubeMember struct {
 	Format     string `protobuf:"bytes,5,opt,name=format,proto3" json:"format,omitempty"`
 	PrimaryKey bool   `protobuf:"varint,6,opt,name=primary_key,json=primaryKey,proto3" json:"primary_key,omitempty"`
 	// A panel measure's unit, if given.
-	Unit          string `protobuf:"bytes,7,opt,name=unit,proto3" json:"unit,omitempty"`
+	Unit string `protobuf:"bytes,7,opt,name=unit,proto3" json:"unit,omitempty"`
+	// A panel measure marked additive: false (or a number measure using one): it can't be combined over
+	// several entities, so a query must group by the entity or filter it to one.
+	NonAdditive   bool `protobuf:"varint,8,opt,name=non_additive,json=nonAdditive,proto3" json:"non_additive,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -351,6 +354,13 @@ func (x *CubeMember) GetUnit() string {
 		return x.Unit
 	}
 	return ""
+}
+
+func (x *CubeMember) GetNonAdditive() bool {
+	if x != nil {
+		return x.NonAdditive
+	}
+	return false
 }
 
 type PreAggregation struct {
@@ -1836,7 +1846,7 @@ const file_workbench_v1_cube_proto_rawDesc = "" +
 	"\x06_panel\"]\n" +
 	"\tCubePanel\x12)\n" +
 	"\x10entity_dimension\x18\x01 \x01(\tR\x0fentityDimension\x12%\n" +
-	"\x0eyear_dimension\x18\x02 \x01(\tR\ryearDimension\"\xb9\x01\n" +
+	"\x0eyear_dimension\x18\x02 \x01(\tR\ryearDimension\"\xdc\x01\n" +
 	"\n" +
 	"CubeMember\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
@@ -1846,7 +1856,8 @@ const file_workbench_v1_cube_proto_rawDesc = "" +
 	"\x06format\x18\x05 \x01(\tR\x06format\x12\x1f\n" +
 	"\vprimary_key\x18\x06 \x01(\bR\n" +
 	"primaryKey\x12\x12\n" +
-	"\x04unit\x18\a \x01(\tR\x04unit\"\xa3\x03\n" +
+	"\x04unit\x18\a \x01(\tR\x04unit\x12!\n" +
+	"\fnon_additive\x18\b \x01(\bR\vnonAdditive\"\xa3\x03\n" +
 	"\x0ePreAggregation\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05table\x18\x02 \x01(\tR\x05table\x12\x1a\n" +

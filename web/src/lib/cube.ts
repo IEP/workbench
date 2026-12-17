@@ -120,7 +120,9 @@ export const DEFAULT_GRANULARITY: Granularity = 'month'
 export const shortName = (name: string) => name.slice(name.indexOf('.') + 1)
 
 /** A member's display name: its title, else its name without the cube. */
-export function memberLabel(index: Map<string, MemberInfo>, name: string) {
+export function memberLabel(index: Map<string, MemberInfo>, name: string): string {
+  const mod = parseModifier(name)
+  if (mod) return `${memberLabel(index, mod.base)} (${modifierTitle(index, mod)})`
   const m = index.get(name)
   if (m) return m.title || shortName(name)
   // An output key of a time dimension: cube.member.granularity.
@@ -344,3 +346,76 @@ export function useBuilderMode(): [BuilderMode, (m: BuilderMode) => void] {
   }
   return [mode, set]
 }
+
+// ---- panel modifiers ----------------------------------------------------------
+
+/**
+ * A panel's measures take a modifier after a colon in the query's measures (ei.co2:yoy,
+ * ei.co2:cagr(2015,2025)): time operations the server compiles to window functions. The key, without
+ * spaces, is also the result column's name and what `order` refers to.
+ */
+export type ModifierArgs = 'none' | 'year' | 'years' | 'number' | 'numbers' | 'measure'
+export type ModifierDef = { name: string; label: string; perEntity: boolean; args: ModifierArgs; help: string }
+
+export const MODIFIERS: ModifierDef[] = [
+  { name: 'yoy', label: 'Change from previous year, %', perEntity: false, args: 'none', help: 'Needs the year dimension; empty after a missing year.' },
+  { name: 'diff', label: 'Change from previous year', perEntity: false, args: 'none', help: "In the measure's unit. Needs the year dimension." },
+  { name: 'index', label: 'Index to a base year', perEntity: false, args: 'year', help: 'Value ÷ the base year\'s × 100. Needs the year dimension.' },
+  { name: 'share_of', label: 'Share of another measure, %', perEntity: false, args: 'measure', help: 'Value ÷ the other measure × 100.' },
+  { name: 'rank', label: 'Rank among entities', perEntity: false, args: 'none', help: '1 = largest, per year. Needs the entity dimension.' },
+  { name: 'cagr', label: 'Annual growth (CAGR), %', perEntity: true, args: 'years', help: 'One row per entity.' },
+  { name: 'peak', label: 'Peak value', perEntity: true, args: 'none', help: 'One row per entity.' },
+  { name: 'peak_year', label: 'Peak year', perEntity: true, args: 'none', help: 'One row per entity; the first year on a tie.' },
+  { name: 'first_year_above', label: 'First year above…', perEntity: true, args: 'number', help: 'One row per entity.' },
+  { name: 'years_between', label: 'Years from one threshold to another', perEntity: true, args: 'numbers', help: 'One row per entity.' },
+]
+
+export type Modifier = { base: string; name: string; args: string[] }
+
+/** A query measure's modifier, if it has one. */
+export function parseModifier(key: string): Modifier | null {
+  const colon = key.indexOf(':')
+  if (colon < 0) return null
+  const base = key.slice(0, colon)
+  const rest = key.slice(colon + 1).trim()
+  const open = rest.indexOf('(')
+  if (open < 0) return { base, name: rest, args: [] }
+  return { base, name: rest.slice(0, open).trim(), args: rest.slice(open + 1).replace(/\)\s*$/, '').split(',').map((a) => a.trim()) }
+}
+
+/** The measure a query measure reads: itself, or the one its modifier applies to. */
+export const baseMeasure = (key: string) => (key.includes(':') ? key.slice(0, key.indexOf(':')) : key)
+
+/** A modifier as the query writes it, in the server's canonical form (no spaces). */
+export const modifierKey = (m: Modifier) => `${m.base}:${m.name}${m.args.length ? `(${m.args.join(',')})` : ''}`
+
+export const modifierDef = (name: string) => MODIFIERS.find((d) => d.name === name)
+
+/** Short words for a modifier, as the server titles its column: "YoY %", "index, 1990 = 100". */
+export function modifierTitle(index: Map<string, MemberInfo>, m: Modifier): string {
+  const [a = '…', b = '…'] = m.args
+  switch (m.name) {
+    case 'yoy': return 'YoY %'
+    case 'diff': return 'change'
+    case 'index': return `index, ${a} = 100`
+    case 'share_of': return `% of ${memberLabel(index, a.includes('.') ? a : `${m.base.slice(0, m.base.indexOf('.'))}.${a}`)}`
+    case 'rank': return 'rank'
+    case 'cagr': return `CAGR ${a}–${b}, %`
+    case 'peak': return 'peak'
+    case 'peak_year': return 'peak year'
+    case 'first_year_above': return `first year above ${a}`
+    case 'years_between': return `years from ${a} to ${b}`
+  }
+  return m.name
+}
+
+/** Replaces the query measure `from` with `to` (a modifier added, changed or removed); a sort on it follows. */
+export function replaceMeasure(q: CubeQuery, from: string, to: string): CubeQuery {
+  if (from === to) return q
+  const measures = q.measures.includes(to) ? q.measures.filter((x) => x !== from) : q.measures.map((x) => (x === from ? to : x))
+  const order = q.order.map((o) => (o.member === from ? { ...o, member: to } : o))
+  return pruneOrder({ ...q, measures, order })
+}
+
+/** Whether a member is a panel's measure: it takes modifiers. */
+export const takesModifiers = (m: MemberInfo | undefined) => m?.kind === 'measure' && !!m.cube.panel

@@ -333,7 +333,7 @@ func (p *plan) compileModifiers(opts Options) (Compiled, error) {
 			var expr string
 			switch md.name {
 			case "yoy":
-				expr = "CASE WHEN " + prevYear + " THEN 100.0 * (" + m + " / nullif(lag(" + m + ") OVER " + w + ", 0) - 1) END"
+				expr = "CASE WHEN " + prevYear + " THEN 100.0 * (" + m + " - lag(" + m + ") OVER " + w + ") / nullif(lag(" + m + ") OVER " + w + ", 0) END"
 			case "diff":
 				expr = "CASE WHEN " + prevYear + " THEN " + m + " - lag(" + m + ") OVER " + w + " END"
 			case "index":

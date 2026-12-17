@@ -148,7 +148,7 @@ func TestCompilePerRowModifiers(t *testing.T) {
 series AS (
   SELECT
     base.*,
-    CASE WHEN lag("ei.year") OVER (PARTITION BY "ei.entity" ORDER BY "ei.year") = "ei.year" - 1 THEN 100.0 * ("ei.co2" / nullif(lag("ei.co2") OVER (PARTITION BY "ei.entity" ORDER BY "ei.year"), 0) - 1) END AS "ei.co2:yoy",
+    CASE WHEN lag("ei.year") OVER (PARTITION BY "ei.entity" ORDER BY "ei.year") = "ei.year" - 1 THEN 100.0 * ("ei.co2" - lag("ei.co2") OVER (PARTITION BY "ei.entity" ORDER BY "ei.year")) / nullif(lag("ei.co2") OVER (PARTITION BY "ei.entity" ORDER BY "ei.year"), 0) END AS "ei.co2:yoy",
     100.0 * "ei.co2" / nullif(max("ei.co2") FILTER (WHERE "ei.year" = 1990) OVER (PARTITION BY "ei.entity"), 0) AS "ei.co2:index(1990)"
   FROM base
 )

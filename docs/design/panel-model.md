@@ -1,6 +1,7 @@
 # Panel model and entity registry
 
-Status: proposal, not built. Covers ideas 2.1 (panel model) and 2.2 (entity registry) from the energy-research
+Status: build steps 1–3 built (the panel block, per-row and per-entity modifiers; `internal/cube/panel.go`,
+`internal/cube/modifier.go`). Step 4 (entity registry) and step 5 (units, events) are not built yet. Covers ideas 2.1 (panel model) and 2.2 (entity registry) from the energy-research
 review, and leaves room for 2.3 (units) and 2.4 (events and series breaks).
 
 The counts below come from the review. Sheet names, measure names and SQL in the examples are reconstructed to show
@@ -260,18 +261,38 @@ name spellings plus an `IN (…)` list of six countries. With the registry it be
 `-m ei.co2 -d ei.year --filter 'ei.group equals sea6'`, and the World Bank panel answers the same filter with the
 same six codes.
 
-## Open questions
+## Decisions
 
-1. **Modifier syntax vs. a new `Query` field.** The colon form is chosen for CLI ergonomics and compatibility with
-   old clients. It means member names can never contain `:`, which today's identifier rules already guarantee.
-   Is the colon form acceptable for the visual query builder, which would show modifiers as a per-measure menu?
-2. **Registry scope.** Per workspace (proposed: simple isolation, matching everything else) or site-wide with
-   per-workspace overrides (less duplication across workspaces)?
-3. **Where entity matching happens.** At query time through the alias join (proposed: imports stay untouched and
-   aliases can be fixed later), or by writing a `code` column at import time (faster, but a fixed alias needs a
-   re-import)?
-4. **Non-annual panels.** Quarterly or monthly panels would need `time` to stay a time dimension. Defer until a
-   workspace needs it?
+Taken on 2026-12-17, replacing the open questions:
+
+1. **Modifier syntax.** The colon form (`ei.co2:yoy`) in the query's `measures`, with no new `Query` field. The
+   visual query builder shows it as a per-measure modifier menu. The output column is the modifier in canonical
+   form, without spaces (`ei.co2:cagr(2015,2025)`); an `order` entry may be written with spaces and is
+   normalized the same way.
+2. **Registry scope.** Per workspace, like everything else; not site-wide.
+3. **Where entity matching happens.** At query time, through the alias join. Imports stay untouched, so a
+   fixed alias needs no re-import.
+4. **Non-annual panels.** Yearly panels only for now; quarterly and monthly panels are deferred until a workspace
+   needs them.
+
+Details settled while building steps 1–3:
+
+- `additive` defaults to true. Measure values not listed are reachable by slug, computed in SQL
+  (`lower`, runs of other characters as `_`, a leading digit prefixed with `_`); `cubes scaffold --panel`
+  uses the same slug.
+- A non-additive measure combined over several entities (no `entity` dimension and no `equals` filter on one
+  entity) is refused with an error naming it. A pre-aggregation of one must include `entity`. The registry's
+  `kind` guard (§5) goes in the same check (`plan.spansEntities`).
+- `entities: registry` is parsed and refused until the registry exists.
+- `yoy`, `diff` and `index` need `year` among the dimensions. `share_of` doesn't (as the table says).
+  `rank` needs `entity` and ranks within every other dimension; ties share a rank (`rank()`: 1, 1, 3) and a
+  NULL value has no rank.
+- Per-entity modifiers can't be mixed with plain measures (a plain measure has a value per year). Year filters
+  apply before the per-entity reduction, so `peak_year` with `year >= 2000` is the peak since 2000. `peak_year`
+  takes the first year on a tie; `cagr` is NULL when the start value isn't positive.
+- Modifiers apply to one panel per query, and can't be filtered on.
+- Units are carried as member and column metadata (`CubeMember.unit`, `CubeColumn.unit`); `panel.unit` names
+  the unit column scaffold reads.
 
 ## Build plan
 
