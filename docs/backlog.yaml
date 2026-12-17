@@ -229,3 +229,20 @@
   category: [modeling, self-service, governance]
   priority: high
   done: true
+
+- name: Email alerts for data checks
+  description: >-
+    Data checks alert by webhook only: the server has no mail sender. Add SMTP settings and send a check's status
+    changes by email to chosen workspace members, alongside the webhook.
+  category: [data-quality, operations]
+  priority: medium
+  done: false
+
+- name: Panel units and events
+  description: >-
+    Step 5 of docs/design/panel-model.md: unit conversion as a modifier (ei.tes:to(TWh)), refusing sums across
+    units, and panel events and series breaks drawn on panel charts, with a warning when a per-entity modifier spans
+    a break.
+  category: [modeling]
+  priority: low
+  done: false
