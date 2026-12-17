@@ -15,6 +15,10 @@ Tailwind), and doubles as the command-line client agents and scripts use.
 - **Panels**: cubes over entity × year × measure data whose measures are addressed by name and take time
   modifiers (YoY, change, index, rank, share, CAGR, peak year, first year above a threshold) instead of
   hand-written pivots and window functions; `workbench cubes scaffold TABLE --panel` writes one.
+- **Entity registry**: the workspace's countries, regions and aggregates by code, the names each source gives them,
+  and groups with year-bounded members (EU-27 without the UK from 2020), seeded from ISO 3166. Panels resolve
+  names through it at query time, group by `group`, and add up only countries across entities; a match report
+  lists a column's unknown names with near-miss suggestions (Entities page, `workbench entities`).
 - **Reference tables**: small hand-kept tables (mappings, overrides, targets, alias lists) edited cell by cell in a
   grid, with a paste of a spreadsheet block, conflict checks between editors and a revertible change history.
 - **Workspace search** across notebooks, cell SQL and markdown, analyses, cubes, macros, tables, columns and notes
@@ -336,7 +340,13 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   measure = …)` measure per measure value (`max` and never combined over entities when `additive: false`); values
   not listed resolve by slug in SQL. Measure **modifiers** (`modifier.go`, `ei.co2:yoy`) wrap the ordinary query
   as stage 1 (still served by pre-aggregations) in a CTE: per-row windows partitioned by every dimension but the
-  year, with NULL across a missing year, then year filters, order and limit; or a per-entity GROUP BY. Design:
+  year, with NULL across a missing year, then year filters, order and limit; or a per-entity GROUP BY. With
+  `entities: registry` (`registry.go`) the cube's rows are a subquery joining the **entity registry**
+  (`internal/registry`, SQLite tables from `0010_entity_registry.sql`) through its copies in the workspace database
+  (`registry_entities`, `registry_aliases`, `registry_group_members`, reserved names, rebuilt when the registry's
+  trigger-kept revision changes or the copy goes missing): `entity` becomes the code, unknown names keep their raw
+  text, `group` fans out by year-bounded membership (a group filter alone is a semi-join), and a sum over several
+  entities keeps `kind = 'country'` rows with a note in the compiled query. Design:
   [docs/design/panel-model.md](docs/design/panel-model.md).
 - **Search** (`internal/search`, `CatalogService.SearchWorkspace`): an SQLite FTS5 index with the trigram tokenizer
   over notebook titles, cells, analyses, cubes and macro notes, kept current by triggers, so a quoted phrase is a

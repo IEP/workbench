@@ -1,7 +1,8 @@
 # Panel model and entity registry
 
-Status: build steps 1–3 built (the panel block, per-row and per-entity modifiers; `internal/cube/panel.go`,
-`internal/cube/modifier.go`). Step 4 (entity registry) and step 5 (units, events) are not built yet. Covers ideas 2.1 (panel model) and 2.2 (entity registry) from the energy-research
+Status: build steps 1–4 built (the panel block, per-row and per-entity modifiers in `internal/cube/panel.go` and
+`internal/cube/modifier.go`; the entity registry and double-counting guard in `internal/registry` and
+`internal/cube/registry.go`). Step 5 (units, events) is not built yet. Covers ideas 2.1 (panel model) and 2.2 (entity registry) from the energy-research
 review, and leaves room for 2.3 (units) and 2.4 (events and series breaks).
 
 The counts below come from the review. Sheet names, measure names and SQL in the examples are reconstructed to show
@@ -283,7 +284,6 @@ Details settled while building steps 1–3:
 - A non-additive measure combined over several entities (no `entity` dimension and no `equals` filter on one
   entity) is refused with an error naming it. A pre-aggregation of one must include `entity`. The registry's
   `kind` guard (§5) goes in the same check (`plan.spansEntities`).
-- `entities: registry` is parsed and refused until the registry exists.
 - `yoy`, `diff` and `index` need `year` among the dimensions. `share_of` doesn't (as the table says).
   `rank` needs `entity` and ranks within every other dimension; ties share a rank (`rank()`: 1, 1, 3) and a
   NULL value has no rank.
@@ -299,6 +299,39 @@ Details settled while building steps 1–3:
   non-finite numbers are refused.
 - Units are carried as member and column metadata (`CubeMember.unit`, `CubeColumn.unit`); `panel.unit` names
   the unit column scaffold reads.
+
+Details settled while building step 4:
+
+- **Seeding is explicit**: `workbench entities seed` (or "Load ISO countries" on the Entities page) adds the
+  built-in list (249 ISO 3166 countries with CLDR names and common data spellings, a World aggregate, the EU and
+  ASEAN with accession years) where the registry lacks it, and never overwrites. Nothing is seeded behind the
+  user's back.
+- **Matching** ignores case and surrounding space only; the match report's near misses also ignore accents,
+  punctuation, "&"/"and" and a leading "the", or allow one or two letters' difference in longer names. Each
+  entity's code and name are aliases for any source; an alias may be limited to one source (a cube or table
+  name), and wins there over an alias for any source. The join takes at most one code per name, so a bad
+  registry can't multiply rows.
+- **Unknown names stay**: an unmatched row keeps its raw name as `entity`, with no `entity_name` or kind, so it
+  shows in per-entity results. The guard leaves it out of sums (it has no kind), and the note says so; an import
+  into a registry panel's table warns with the count and examples.
+- **Dimensions** of a registry panel: `entity` (the code), `entity_name`, `entity_kind`, `group`. `group` joins
+  memberships (`LEFT JOIN`, so countries in no group show as NULL) only when it is a dimension; a `group` filter
+  without it is an `EXISTS` semi-join, so a country in two picked groups counts once. A code's spans in one group
+  can't overlap.
+- **The guard** applies when a query sums an additive panel measure over several entities (no `entity` or
+  `entity_name` dimension or single-value filter) and doesn't group or filter by `entity_kind`. With the registry,
+  stage 1 keeps `entity_kind = 'country'` and `Compiled.Notes` (CompileCubeQueryResponse.notes) says so; with a
+  `kind_column:` and no registry the query is refused. A pre-aggregation serves a query only when both or neither
+  are guarded, and one with `group` only queries by `group`. A registry change reaches pre-aggregations at their
+  next build.
+- **The copies** in the workspace database are rebuilt in one transaction when the registry's revision (bumped by
+  triggers) differs from the stamp on `registry_entities`, or a table is missing: checked once per data version.
+  The names are reserved (new tables, drops, editable tables refuse them); the server rewrites them, so writes
+  with SQL don't stick.
+- **Two sources** are joined on `(entity, year)` in SQL over two panel queries: two long panels can't be one
+  cube join.
+- **Search** indexes one document per entity (kind code 6 in `search_doc`): its name, with its code, aliases and
+  groups' titles.
 
 ## Build plan
 

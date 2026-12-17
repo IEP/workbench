@@ -257,6 +257,29 @@ workbench cubes query -m 'ei.share_solar:years_between(1,10)' -d ei.entity
 - Per-row and per-entity modifiers go in separate queries; per-entity ones can't sit next to plain measures. Modifiers can't be filtered on; order by them with their full name. The result column is the measure with its modifier (`ei.co2:yoy`).
 - A measure marked `additive: false` is refused when a row would combine several entities: group by `ei.entity` or filter it to one entity.
 
+### Entity registry
+
+The workspace keeps one list of entities (countries by ISO 3166 alpha-3 code, regions, aggregates), the names sources give them, and groups with year-bounded members. A panel with `entities: registry` resolves its entity names through it when queried, so two sources spelling a country differently share one code:
+
+```sh
+workbench entities seed                                   # ISO countries with common aliases (Viet Nam, Türkiye/Turkey, Burma…), World, EU, ASEAN; safe to rerun
+workbench entities match ei_series --column country       # names the registry doesn't know, with near-miss suggestions
+workbench entities match ei_series --column country --add # accept each single suggestion as an alias
+workbench entities alias add COD Congo --source wb_pop    # an alias for one cube or table only
+workbench entities add EI_APAC "Asia Pacific (EI)" --kind region
+workbench entities group add sea6 --title SEA-6
+workbench entities group join eu GBR --from 1973 --to 2019   # years included; leave one out for open-ended
+workbench entities import sea6.csv                        # header code,alias[,source] | group,code,from_year,to_year[,title] | code,name[,kind]
+workbench entities show VNM
+workbench cubes query -m ei.co2 -d ei.year --filter ei.group=sea6
+```
+
+- In a registry panel `entity` is the code; `entity_name`, `entity_kind` (country, region, aggregate) and `group` are dimensions too. A name the registry doesn't know keeps its raw text, with no name or kind.
+- Summing over several entities (no `entity` dimension, or by `group`) keeps only countries, and the result says so in a note (stderr in the CLI). Group or filter by `entity_kind` to choose kinds yourself.
+- Without the registry, a panel may name a `kind_column:`; such a sum is then refused unless the query groups or filters by `entity_kind` or `entity`.
+- Plain SQL can join the read-only copies `registry_entities`, `registry_aliases` (every code and name too) and `registry_group_members`; changes go through `workbench entities`, never SQL.
+- Join two registry panels in SQL on `(entity, year)`: their entities are the same codes.
+
 ## Imports
 
 ```sh

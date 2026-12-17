@@ -27,7 +27,7 @@
     time-bounded group memberships.
   category: [modeling, authoring]
   priority: high
-  done: false
+  done: true
 
 - name: Editable reference tables
   description: >-
