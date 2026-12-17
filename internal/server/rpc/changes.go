@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
+	"github.com/IEP/workbench/internal/checks"
 	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/live"
 	"github.com/IEP/workbench/internal/refresh"
@@ -68,6 +69,14 @@ var changeTopics = map[string][]live.Topic{
 	workbenchv1connect.CatalogServiceEditReferenceTableProcedure:   {live.Catalog},
 	workbenchv1connect.CatalogServiceAddReferenceColumnProcedure:   {live.Catalog},
 	workbenchv1connect.CatalogServiceRevertReferenceEditProcedure:  {live.Catalog},
+
+	// Checks and their results show on table pages and lineage; the webhook on the settings page.
+	workbenchv1connect.CheckServiceAddCheckProcedure:         {live.Catalog},
+	workbenchv1connect.CheckServiceUpdateCheckProcedure:      {live.Catalog},
+	workbenchv1connect.CheckServiceRemoveCheckProcedure:      {live.Catalog},
+	workbenchv1connect.CheckServiceRunChecksProcedure:        {live.Catalog},
+	workbenchv1connect.CheckServiceSetCheckWebhookProcedure:  {live.Workspace},
+	workbenchv1connect.CheckServiceTestCheckWebhookProcedure: {live.Workspace},
 
 	workbenchv1connect.CubeServiceCreateCubeProcedure:             {live.Cubes, live.Catalog},
 	workbenchv1connect.CubeServiceUpdateCubeProcedure:             {live.Cubes, live.Catalog},
@@ -196,8 +205,12 @@ func cleanOrigin(s string) string {
 }
 
 // publishDataChanges reports every write to a workspace's database, from wherever it came (SQL a person
-// ran, an import, a refresh, a cube build), and each scheduled refresh once its outcome is recorded.
-func publishDataChanges(hub *live.Hub, engine *duck.Engine, refresher *refresh.Refresher) {
+// ran, an import, a refresh, a cube build), each scheduled refresh once its outcome is recorded, and
+// checks' results and webhook deliveries, which a refresh or a delivery in the background records.
+func publishDataChanges(hub *live.Hub, engine *duck.Engine, refresher *refresh.Refresher, checks *checks.Service) {
+	checks.OnChange(func(ws int64) {
+		hub.Publish(live.Change{WorkspaceID: ws, Topics: []live.Topic{live.Catalog, live.Workspace}})
+	})
 	engine.OnDataChange(func(ws int64) {
 		hub.Publish(live.Change{WorkspaceID: ws, Topics: []live.Topic{live.Data}})
 	})

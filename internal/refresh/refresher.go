@@ -146,6 +146,28 @@ func (r *Refresher) checked(ctx context.Context, access entities.WorkspaceAccess
 	return result, err
 }
 
+// Guard runs a rebuild of table made outside Refresh (one that returns what it rebuilt rather than a
+// line): refused while a failing check upstream holds the table back, followed by the table's checks.
+// Nothing is recorded on the schedule, as before.
+func (r *Refresher) Guard(ctx context.Context, access entities.WorkspaceAccess, table string, work func() error) error {
+	c := r.checks.Load()
+	if c == nil {
+		return work()
+	}
+	why, err := (*c).HeldBack(ctx, access, table)
+	if err != nil {
+		return err
+	}
+	if why != "" {
+		return apperr.Invalid("%s", why)
+	}
+	err = work()
+	if attempted(ctx, err) {
+		(*c).AfterRefresh(ctx, access, table, entities.TriggerRefresh)
+	}
+	return err
+}
+
 // attempted says whether a rebuild that ended with err counts as an attempt: a conflict (another
 // rebuild of the table is running) doesn't, and neither does being stopped by shutdown.
 func attempted(ctx context.Context, err error) bool {

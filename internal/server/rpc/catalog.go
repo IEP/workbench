@@ -143,8 +143,15 @@ func (h *CatalogHandler) RefreshSource(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	s, err := h.imports.RefreshSource(ctx, a, req.Msg.SourceId)
+	d, err := h.sources.Get(ctx, a.WorkspaceID(), req.Msg.SourceId)
 	if err != nil {
+		return nil, err
+	}
+	var s entities.DataSource
+	if err := h.refresher.Guard(ctx, a, d.TableName, func() error {
+		s, err = h.imports.RefreshSource(ctx, a, d.ID)
+		return err
+	}); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&v1.RefreshSourceResponse{Source: SourceToProto(s)}), nil
