@@ -26,6 +26,7 @@ export function invalidateCatalog(qc: QueryClient, ws: number) {
 }
 export const authStatusQuery = queryOptions({ queryKey: ['auth-status'], queryFn: api.authStatus, staleTime: 60_000 })
 export const macrosQuery = (ws: number) => queryOptions({ queryKey: ['macros', ws], queryFn: () => api.macros(ws) })
+export const entityRegistryQuery = (ws: number) => queryOptions({ queryKey: ['entities', ws], queryFn: () => api.entityRegistry(ws) })
 export const workspaceUsageQuery = (ws: number) => queryOptions({ queryKey: ['usage', ws], queryFn: () => api.workspaceUsage(ws) })
 export const membersQuery = (ws: number) => queryOptions({ queryKey: ['members', ws], queryFn: () => api.members(ws) })
 export const adminUsersQuery = queryOptions({ queryKey: ['admin-users'], queryFn: api.adminUsers })

@@ -17,6 +17,7 @@ import * as authPb from '@/gen/workbench/v1/auth_pb'
 import * as catalogPb from '@/gen/workbench/v1/catalog_pb'
 import * as commonPb from '@/gen/workbench/v1/common_pb'
 import * as cubePb from '@/gen/workbench/v1/cube_pb'
+import * as entityPb from '@/gen/workbench/v1/entity_pb'
 import * as importPb from '@/gen/workbench/v1/import_pb'
 import * as notebookPb from '@/gen/workbench/v1/notebook_pb'
 import * as queryPb from '@/gen/workbench/v1/query_pb'
@@ -30,7 +31,7 @@ export type Materialization = 'view' | 'table'
 /** Certified: reviewed by an owner, safe to build on. Deprecated: kept for what reads it; building on it warns. */
 export type AnalysisStatus = 'certified' | 'deprecated' | null
 export type CellKind = 'sql' | 'chart' | 'markdown' | 'ai' | 'cube'
-export type SearchHitKind = 'notebook' | 'cell' | 'analysis' | 'cube' | 'macro' | 'table' | 'column'
+export type SearchHitKind = 'notebook' | 'cell' | 'analysis' | 'cube' | 'macro' | 'table' | 'column' | 'entity'
 export type WorkspaceTopic = 'all' | 'data' | 'catalog' | 'notebooks' | 'cubes' | 'connections' | 'workspace' | 'assistant' | 'results'
 
 // Full tables over every proto enum value, so a new enum member fails to compile until it is mapped.
@@ -87,6 +88,7 @@ const SEARCH_HIT_KINDS: Record<catalogPb.SearchHitKind, SearchHitKind> = {
   [catalogPb.SearchHitKind.MACRO]: 'macro',
   [catalogPb.SearchHitKind.TABLE]: 'table',
   [catalogPb.SearchHitKind.COLUMN]: 'column',
+  [catalogPb.SearchHitKind.ENTITY]: 'entity',
 }
 const ENUMS: Record<string, Record<number, unknown>> = {
   [commonPb.RoleSchema.typeName]: ROLES,
@@ -185,7 +187,7 @@ type Plain<T> = {
 
 const registry = createRegistry(
   analysisPb.file_workbench_v1_analysis, assistantPb.file_workbench_v1_assistant, authPb.file_workbench_v1_auth,
-  catalogPb.file_workbench_v1_catalog, commonPb.file_workbench_v1_common, cubePb.file_workbench_v1_cube,
+  catalogPb.file_workbench_v1_catalog, commonPb.file_workbench_v1_common, cubePb.file_workbench_v1_cube, entityPb.file_workbench_v1_entity,
   importPb.file_workbench_v1_import, notebookPb.file_workbench_v1_notebook, queryPb.file_workbench_v1_query,
   workspacePb.file_workbench_v1_workspace,
 )
@@ -305,6 +307,13 @@ export type CubeProblem = Plain<cubePb.CubeProblem>
 export type Cube = Plain<cubePb.Cube>
 export type CubeColumn = Plain<cubePb.CubeColumn>
 export type CompiledCubeQuery = Plain<cubePb.CompileCubeQueryResponse>
+export type EntityRegistry = Plain<entityPb.GetEntityRegistryResponse>
+export type RegistryEntity = Plain<entityPb.Entity>
+export type EntityGroup = Plain<entityPb.EntityGroup>
+export type GroupMember = Plain<entityPb.GroupMember>
+export type EntityCounts = Plain<entityPb.EntityCounts>
+export type EntityMatch = Plain<entityPb.MatchEntitiesResponse>
+export type EntityKind = 'country' | 'region' | 'aggregate'
 
 // Imports. ImportOptions is also sent back, so every field is optional.
 export type ImportOptions = {
@@ -536,6 +545,7 @@ const rpc = {
   query: service(queryPb.QueryService),
   assistant: service(assistantPb.AssistantService),
   cube: service(cubePb.CubeService),
+  entity: service(entityPb.EntityService),
 }
 
 // ---- requests and what plain() can't map -------------------------------------
@@ -1003,4 +1013,31 @@ export const api = {
       query: typeof query === 'string' ? { case: 'json', value: query } : { case: 'cubeQuery', value: fromCubeQuery(query) },
       draftYaml,
     }),
+
+  entityRegistry: async (wsId: number): Promise<EntityRegistry> => rpc.entity.getEntityRegistry(W(wsId)),
+  /** Editors: the built-in ISO countries, aliases, EU and ASEAN, where missing. */
+  seedEntities: async (wsId: number) => must((await rpc.entity.seedEntities(W(wsId))).added, 'added'),
+  putEntity: async (wsId: number, code: string, name: string, kind: EntityKind) =>
+    must((await rpc.entity.putEntity({ ...W(wsId), code, name, kind })).entity, 'entity'),
+  deleteEntity: async (wsId: number, code: string) => void (await rpc.entity.deleteEntity({ ...W(wsId), code })),
+  /** source: the cube or table the alias holds for; null for any source. */
+  addEntityAlias: async (wsId: number, code: string, alias: string, source: string | null = null) =>
+    void (await rpc.entity.addEntityAlias({ ...W(wsId), code, alias, source: und(source) })),
+  deleteEntityAlias: async (wsId: number, alias: string, source: string | null = null) =>
+    void (await rpc.entity.deleteEntityAlias({ ...W(wsId), alias, source: und(source) })),
+  putEntityGroup: async (wsId: number, name: string, title: string) =>
+    must((await rpc.entity.putEntityGroup({ ...W(wsId), name, title })).group, 'group'),
+  deleteEntityGroup: async (wsId: number, name: string) => void (await rpc.entity.deleteEntityGroup({ ...W(wsId), name })),
+  /** Years are inclusive; null is open-ended. */
+  addGroupMember: async (wsId: number, group: string, code: string, fromYear: number | null, toYear: number | null) =>
+    void (await rpc.entity.addGroupMember({ ...W(wsId), group, code, fromYear: und(fromYear), toYear: und(toYear) })),
+  removeGroupMember: async (wsId: number, group: string, code: string) =>
+    void (await rpc.entity.removeGroupMember({ ...W(wsId), group, code })),
+  importEntities: async (wsId: number, csv: string) => {
+    const r = await rpc.entity.importEntities({ ...W(wsId), csv })
+    return { shape: r.shape, added: must(r.added, 'added') }
+  },
+  /** The names in table.column the registry doesn't resolve, with suggestions; add (editors) accepts single suggestions. */
+  matchEntities: async (wsId: number, table: string, column: string, add = false): Promise<EntityMatch> =>
+    rpc.entity.matchEntities({ ...W(wsId), table, column, add }),
 }

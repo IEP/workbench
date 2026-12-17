@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
-  BoxIcon, ColumnsIcon, FileTextIcon, NotebookPenIcon, SquareFunctionIcon, TableIcon, WorkflowIcon, type LucideIcon,
+  BoxIcon, ColumnsIcon, FileTextIcon, GlobeIcon, NotebookPenIcon, SquareFunctionIcon, TableIcon, WorkflowIcon, type LucideIcon,
 } from 'lucide-react'
 import { api, type SearchHit, type SearchHitKind } from '@/lib/api'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -25,6 +25,7 @@ const GROUPS: { heading: string; kinds: SearchHitKind[] }[] = [
   { heading: 'Analyses', kinds: ['analysis'] },
   { heading: 'Semantic models', kinds: ['cube'] },
   { heading: 'Macros', kinds: ['macro'] },
+  { heading: 'Entities', kinds: ['entity'] },
 ]
 
 const ICONS: Record<SearchHitKind, LucideIcon> = {
@@ -35,6 +36,7 @@ const ICONS: Record<SearchHitKind, LucideIcon> = {
   analysis: WorkflowIcon,
   cube: BoxIcon,
   macro: SquareFunctionIcon,
+  entity: GlobeIcon,
 }
 
 /**
@@ -84,6 +86,8 @@ export function SearchDialog({ wsId, open, onOpenChange }: { wsId: number; open:
         return void navigate({ to: '/w/$ws/cubes/$cube', params: { ws, cube: h.title } })
       case 'macro':
         return void navigate({ to: '/w/$ws/macros', params: { ws } })
+      case 'entity':
+        return void navigate({ to: '/w/$ws/entities', params: { ws }, search: { q: h.title } })
       default:
         return void navigate({ to: '/w/$ws/t/$table', params: { ws, table: h.table || h.title } })
     }

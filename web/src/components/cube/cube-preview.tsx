@@ -5,7 +5,7 @@ import type { Cube, CubeQuery, Granularity } from '@/lib/api'
 import { cubeQueryJson, EMPTY_QUERY, GRANULARITIES, runCubeQuery, useCompiled } from '@/lib/cube'
 import { cancelQuery, useQueryResult } from '@/lib/query-runner'
 import { ResultGrid } from '@/components/result-grid'
-import { PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
+import { CubeNotes, PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -89,6 +89,7 @@ export function CubePreview({ wsId, cube, yaml, draft, ready }: {
         </button>
         {draft && <span className="text-[11px] text-muted-foreground">of the unsaved model</span>}
         {open && compiledTotals && <PreAggregationBadge compiled={compiledTotals} />}
+        {open && compiledTotals && <CubeNotes compiled={compiledTotals} />}
         {open && stale && !running && <span className="text-[11px] text-amber-600 dark:text-amber-400">The model changed: refresh to see it</span>}
         <div className="ml-auto flex items-center gap-1">
           {open && (running ? (
