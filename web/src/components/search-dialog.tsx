@@ -94,6 +94,16 @@ export function SearchDialog({ wsId, open, onOpenChange }: { wsId: number; open:
   }
 
   const shown = searchable ? (hits ?? []) : []
+  // cmdk keeps the selected value across result changes; results arrive after the input changed, so the old
+  // selection is gone and Enter would do nothing. Select the first hit whenever the hits change.
+  const first = GROUPS.flatMap((g) => shown.filter((h) => g.kinds.includes(h.kind)))[0]
+  const firstValue = first ? hitValue(first) : ''
+  const [selected, setSelected] = useState('')
+  const [selectedIn, setSelectedIn] = useState(hits)
+  if (selectedIn !== hits) {
+    setSelectedIn(hits)
+    setSelected(firstValue)
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="overflow-hidden p-0 sm:max-w-2xl" showCloseButton={false}>
@@ -101,7 +111,7 @@ export function SearchDialog({ wsId, open, onOpenChange }: { wsId: number; open:
           <DialogTitle>Search the workspace</DialogTitle>
           <DialogDescription>Notebooks, cells, analyses, semantic models, macros, tables, columns and notes.</DialogDescription>
         </DialogHeader>
-        <Command shouldFilter={false} className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2">
+        <Command shouldFilter={false} value={selected} onValueChange={setSelected} className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2">
           <CommandInput
             value={input}
             onValueChange={setInput}
@@ -124,7 +134,7 @@ export function SearchDialog({ wsId, open, onOpenChange }: { wsId: number; open:
               return (
                 <CommandGroup key={g.heading} heading={g.heading}>
                   {items.map((h) => (
-                    <SearchItem key={`${h.kind}:${h.id}:${h.title}`} hit={h} phrases={phrases} onSelect={() => go(h)} />
+                    <SearchItem key={hitValue(h)} hit={h} phrases={phrases} onSelect={() => go(h)} />
                   ))}
                 </CommandGroup>
               )
@@ -134,6 +144,10 @@ export function SearchDialog({ wsId, open, onOpenChange }: { wsId: number; open:
       </DialogContent>
     </Dialog>
   )
+}
+
+function hitValue(h: SearchHit): string {
+  return `${h.kind}:${h.id}:${h.title}`
 }
 
 function SearchItem({ hit, phrases, onSelect }: { hit: SearchHit; phrases: string[]; onSelect: () => void }) {
@@ -147,7 +161,7 @@ function SearchItem({ hit, phrases, onSelect }: { hit: SearchHit; phrases: strin
     place = 'analysis'
   }
   return (
-    <CommandItem value={`${hit.kind}:${hit.id}:${hit.title}`} onSelect={onSelect} className="items-start py-2">
+    <CommandItem value={hitValue(hit)} onSelect={onSelect} className="items-start py-2">
       <Icon className="mt-0.5 text-muted-foreground" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
