@@ -36,11 +36,11 @@ Each [release](https://github.com/IEP/workbench/releases) has two builds, with `
 
 | Archive | What | Platforms |
 | --- | --- | --- |
-| `workbench_<version>_<os>_<arch>.tar.gz` | `workbench`: the server (`workbench serve`, with the UI and DuckDB extensions built in) and the CLI | Linux, macOS (amd64, arm64) |
+| `workbench_<version>_<os>_<arch>.tar.gz` | `workbench`: the server (`workbench serve`, with the UI and DuckDB extensions built in) and the CLI | Linux (amd64, arm64) |
 | `workbench-client_<version>_<os>_<arch>.tar.gz` / `.zip` | `workbench-client`: the CLI alone, every command but `serve` | Linux, macOS, Windows (amd64, arm64) |
 
-The Linux server needs glibc 2.35 or later (Ubuntu 22.04, Debian 12). There is no Windows server: run it in Docker, or
-on Linux or macOS, and use `workbench-client` on Windows. The image is `ghcr.io/iep/workbench:<version>` (also
+The Linux server needs glibc 2.35 or later (Ubuntu 22.04, Debian 12). There is no macOS or Windows server binary: run
+the server in Docker there (or build it from source, below), and use `workbench-client` for the CLI. The image is `ghcr.io/iep/workbench:<version>` (also
 `:latest`, and `:main` for the main branch). `workbench --version` and `workbench-client --version` print the release.
 
 ## Run (development)

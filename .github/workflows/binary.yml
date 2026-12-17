@@ -1,6 +1,7 @@
 # Builds the release binaries and, when a v* tag is pushed, attaches them to the GitHub release:
-# - workbench, the server and CLI (web UI and DuckDB extensions embedded), for Linux and macOS. It is a cgo build
-#   (DuckDB's C++ library), so each platform builds on its own native runner instead of cross-compiling.
+# - workbench, the server and CLI (web UI and DuckDB extensions embedded), for Linux only. It is a cgo build
+#   (DuckDB's C++ library), so each platform builds on its own native runner instead of cross-compiling. macOS
+#   runs the server in Docker (image.yml) or builds it from source: macOS runners are scarce and slow to start.
 # - workbench-client, the CLI without the server: no cgo, so one job cross-compiles it for Linux, macOS and Windows.
 # Pull requests and main build and upload workflow artifacts only.
 name: binary
@@ -30,10 +31,6 @@ jobs:
             runner: ubuntu-22.04
           - target: linux_arm64
             runner: ubuntu-22.04-arm
-          - target: darwin_amd64
-            runner: macos-15-intel
-          - target: darwin_arm64
-            runner: macos-15
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
