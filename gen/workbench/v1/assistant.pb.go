@@ -30,7 +30,8 @@ const (
 	AssistantMode_ASSISTANT_MODE_UNSPECIFIED AssistantMode = 0
 	// Every read-only tool (tables, SQL, cubes) and cells proposed for the notebook.
 	AssistantMode_ASSISTANT_MODE_NOTEBOOK AssistantMode = 1
-	// Only list_cubes and query_cube, enforced by the server; nothing proposed. Viewers always get it.
+	// Only the cube and registry tools (list_cubes, describe_cube, entities, query_cube), enforced by the
+	// server; nothing proposed. Viewers always get it.
 	AssistantMode_ASSISTANT_MODE_CUBES AssistantMode = 2
 )
 

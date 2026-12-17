@@ -474,7 +474,8 @@ export enum AssistantMode {
   NOTEBOOK = 1,
 
   /**
-   * Only list_cubes and query_cube, enforced by the server; nothing proposed. Viewers always get it.
+   * Only the cube and registry tools (list_cubes, describe_cube, entities, query_cube), enforced by the
+   * server; nothing proposed. Viewers always get it.
    *
    * @generated from enum value: ASSISTANT_MODE_CUBES = 2;
    */
@@ -490,7 +491,7 @@ export const AssistantModeSchema: GenEnum<AssistantMode> = /*@__PURE__*/
 /**
  * The AI assistant, with the caller's own provider key. Its SQL runs read-only (SELECT only, rolled
  * back) and it never changes anything itself: it proposes cells for the user to add. In cube-only mode
- * (always, for viewers) it may only list and query cubes, and proposes nothing.
+ * (always, for viewers) it may only read cubes and the entity registry, and proposes nothing.
  *
  * @generated from service workbench.v1.AssistantService
  */

@@ -115,7 +115,7 @@ func TestToolsStreamAndSurviveAProviderSwitch(t *testing.T) {
 		} `json:"tools"`
 	}
 	_ = json.Unmarshal(calls[0].body, &first)
-	if first.Model != "local-model" || !first.Stream || len(first.Tools) != 5 {
+	if first.Model != "local-model" || !first.Stream || len(first.Tools) != 7 {
 		t.Errorf("first request: %s", calls[0].body)
 	}
 	// The tool results went back to the model: the count, and the refusal of the write.

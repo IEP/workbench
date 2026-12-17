@@ -49,6 +49,20 @@ var Modifiers = map[string]modifierInfo{
 // ModifierNames are the modifiers, per-row ones first.
 var ModifierNames = []string{"yoy", "diff", "index", "share_of", "rank", "cagr", "peak", "peak_year", "first_year_above", "years_between"}
 
+// ModifierHelp is one line per modifier: its name, what it computes and whether it gives one row per
+// entity.
+func ModifierHelp() []string {
+	out := make([]string, len(ModifierNames))
+	for i, n := range ModifierNames {
+		info := Modifiers[n]
+		out[i] = n + ": " + info.doc
+		if info.perEntity {
+			out[i] += " (one row per entity)"
+		}
+	}
+	return out
+}
+
 // modifier is a measure with a modifier, resolved.
 type modifier struct {
 	key   string // the output column: cube.member:name(args), without spaces

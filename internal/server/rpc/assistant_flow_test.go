@@ -101,7 +101,7 @@ func TestAssistantOverConnect(t *testing.T) {
 	notebooks := notebook.NewService(db.Tx(), store.NewNotebookRepo(db), store.NewCellRepo(db), store.NewRevisionRepo(db),
 		store.NewFolderRepo(db), users)
 	// A sql proposal never reaches the database.
-	svc := assistant.NewService(db.Tx(), store.NewAIThreadRepo(db), notebooks, nil, keys, assistant.NewTools(nil, nil, nil, nil), cfg)
+	svc := assistant.NewService(db.Tx(), store.NewAIThreadRepo(db), notebooks, nil, keys, assistant.NewTools(nil, nil, nil, nil, nil, nil, nil), cfg)
 	access := NewAccess(workspace.NewService(db.Tx(), wsRepo, users, nil, slog.New(slog.DiscardHandler)))
 
 	mux := http.NewServeMux()

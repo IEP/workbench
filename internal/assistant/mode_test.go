@@ -34,8 +34,8 @@ func TestModeFor(t *testing.T) {
 	}
 }
 
-// TestCubeModeRunsOnlyCubeTools: a viewer's reply offers only the cube tools, and a call to any other
-// tool the model makes anyway is refused without running.
+// TestCubeModeRunsOnlyCubeTools: a viewer's reply offers only the cube tools (and the registry), and a
+// call to any other tool the model makes anyway, search and lineage included, is refused without running.
 func TestCubeModeRunsOnlyCubeTools(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
@@ -57,6 +57,10 @@ func TestCubeModeRunsOnlyCubeTools(t *testing.T) {
 			toolDelta(1, "c2", "propose_cell", `{"kind": "sql", "content": "SELECT 1"}`),
 			toolDelta(2, "c3", "list_cubes", `{}`),
 			toolDelta(3, "c4", "query_cube", `{"measures": ["orders.revenue"], "dimensions": ["orders.region"]}`),
+			toolDelta(4, "c5", "search_workspace", `{"query": "orders"}`),
+			toolDelta(5, "c6", "lineage", `{"name": "orders"}`),
+			toolDelta(6, "c7", "describe_cube", `{"cube": "orders"}`),
+			toolDelta(7, "c8", "entities", `{"query": "IDN"}`),
 			finishTools, "[DONE]"),
 		sse(textDelta("North sold 10.", "stop"), "[DONE]"),
 	)
@@ -86,7 +90,7 @@ func TestCubeModeRunsOnlyCubeTools(t *testing.T) {
 	for _, tl := range first.Tools {
 		offered = append(offered, tl.Function.Name)
 	}
-	if got := strings.Join(offered, ","); got != "list_cubes,query_cube" {
+	if got := strings.Join(offered, ","); got != "entities,list_cubes,describe_cube,query_cube" {
 		t.Errorf("offered: %s", got)
 	}
 	msgs := messagesOf(t, calls[0].body)
@@ -97,10 +101,10 @@ func TestCubeModeRunsOnlyCubeTools(t *testing.T) {
 	for _, c := range e.tools.calls {
 		ranNames = append(ranNames, c.Name)
 	}
-	if got := strings.Join(ranNames, ","); got != "list_cubes,query_cube" {
+	if got := strings.Join(ranNames, ","); got != "list_cubes,query_cube,describe_cube,entities" {
 		t.Errorf("ran: %s", got)
 	}
-	if got := fmt.Sprint(ev.ok); got != "[false false true true]" {
+	if got := fmt.Sprint(ev.ok); got != "[false false true true false false true true]" {
 		t.Errorf("ok = %s", got)
 	}
 	if len(ev.prop) != 0 || len(ev.cube) != 1 || ev.cube[0] != ran {
@@ -108,7 +112,7 @@ func TestCubeModeRunsOnlyCubeTools(t *testing.T) {
 	}
 	// The model was told why.
 	for _, m := range messagesOf(t, calls[1].body) {
-		if m["tool_call_id"] == "c1" && !strings.Contains(m["content"].(string), "Not available: only list_cubes and query_cube") {
+		if (m["tool_call_id"] == "c1" || m["tool_call_id"] == "c5" || m["tool_call_id"] == "c6") && !strings.Contains(m["content"].(string), "Not available: only list_cubes, describe_cube, entities, query_cube can be used here.") {
 			t.Errorf("refusal: %v", m)
 		}
 	}
@@ -121,7 +125,7 @@ func TestCubeModeRunsOnlyCubeTools(t *testing.T) {
 		t.Fatalf("thread: %+v", th)
 	}
 	tools := th.Messages[1].Tools
-	if len(tools) != 4 || tools[3].CubeQuery.String != ran || tools[2].CubeQuery.Valid || tools[0].OK.Bool {
+	if len(tools) != 8 || tools[3].CubeQuery.String != ran || tools[2].CubeQuery.Valid || tools[0].OK.Bool {
 		t.Errorf("recorded tools: %+v", tools)
 	}
 }

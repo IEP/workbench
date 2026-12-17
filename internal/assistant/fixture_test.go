@@ -22,6 +22,8 @@ import (
 	"github.com/IEP/workbench/internal/cube"
 	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/notebook"
+	"github.com/IEP/workbench/internal/registry"
+	"github.com/IEP/workbench/internal/search"
 	"github.com/IEP/workbench/internal/store"
 )
 
@@ -127,9 +129,9 @@ type fakeTools struct {
 
 func (f *fakeTools) Specs() []ToolSpec {
 	if f.cubes {
-		return (&Tools{cubes: &cube.Service{}}).Specs()
+		return (&Tools{cubes: &cube.Service{}, search: &search.Service{}, registry: &registry.Service{}}).Specs()
 	}
-	return (&Tools{}).Specs()
+	return (&Tools{search: &search.Service{}}).Specs()
 }
 
 func (f *fakeTools) HasCubes(context.Context, entities.WorkspaceAccess) (bool, error) {

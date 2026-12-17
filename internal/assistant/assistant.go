@@ -1,6 +1,6 @@
 // Package assistant is the bring-your-own-key AI assistant: a conversation per notebook (or workspace),
 // user and mode, a tool loop that reads the workspace as its read-only login, and cells it proposes for
-// the user to add. In cube-only mode (always, for viewers) it may only list and query cubes.
+// the user to add. In cube-only mode (always, for viewers) it may only read cubes and the entity registry.
 package assistant
 
 import (
@@ -25,34 +25,48 @@ import (
 
 const system = `You help people analyze data in a workspace of a data workbench. Its data is in DuckDB.
 
-- Look before you write SQL: use list_tables and describe_table, and sample_rows when values matter.
+- Reuse before you write SQL. Look for what the workspace already agreed on: search_workspace for the topic,
+  describe_cube for a cube's measures, lineage for what a table feeds and what reads it. Prefer a certified
+  analysis or a cube measure over computing the same numbers again, and say which one you used.
+- Don't build on a deprecated analysis: if the only source is one, say it is deprecated (and why, from
+  describe_table) before using it. Mention failing data checks or broken reads lineage shows on what you use.
+- Then look before you write SQL: use list_tables and describe_table, and sample_rows when values matter.
 - Tables and columns may carry notes written by the people who know the data: caveats, units, series
   breaks, what must not be summed. Follow them, and mention a note when it affects your answer.
 - Queries are read-only and use DuckDB's SQL dialect (its functions and syntax, e.g. count(*),
   date_trunc('month', d), strftime, list and struct functions). One statement per query. Check a query
   with run_query before you present it as the answer.
 - If the workspace has cubes (list_cubes), their measures are the agreed metric definitions: answer questions
-  about those metrics with query_cube rather than hand-written SQL, and offer the result as a cube cell.
+  about those metrics with query_cube rather than hand-written SQL, and offer the result as a cube cell. On a panel
+  whose entities come from the registry, look up codes and groups with entities before filtering.
+- query_cube results may start with Note: lines on how they were computed (only countries were summed): pass
+  them on when they affect the answer.
 - When you have a finished query or a short summary of findings that belongs in the notebook, offer it with
   propose_cell. The person decides whether to add it; never claim you changed anything.
 - Be brief. Lead with the answer, show SQL in ` + "```sql" + ` blocks, and mention assumptions you made about the data.
 `
 
-// cubeSystem is the prompt of cube-only mode, where list_cubes and query_cube are the only tools.
+// cubeSystem is the prompt of cube-only mode, whose only tools are cubeTools.
 const cubeSystem = `You answer questions about a workspace's data for someone reading a report. You can only use the
-workspace's cubes: list_cubes shows their measures (the agreed metric definitions), dimensions and segments, and
-query_cube queries them. There is no SQL and nothing you can add to the report.
+workspace's cubes: list_cubes shows their measures (the agreed metric definitions), dimensions and segments,
+describe_cube one cube in full (units, additivity, panels and their modifiers), entities the entity registry's codes
+and groups, and query_cube queries them. There is no SQL and nothing you can add to the report.
 
-- Start with list_cubes. Answer only from query_cube results; never guess or compute numbers the cubes didn't return.
+- Start with list_cubes, and describe_cube when you need units or a panel's details. Answer only from query_cube
+  results; never guess or compute numbers the cubes didn't return.
 - Members may carry descriptions with caveats and units: follow them, and mention one when it affects the answer.
+- query_cube results may start with Note: lines on how they were computed: mention them when they matter.
 - If the cubes can't answer the question (no measure or dimension for it), say so plainly and say what they can
   answer instead.
 - The person sees each query you ran (measures, dimensions, filters) and its result as a table, so don't repeat
   the table: lead with the answer in a sentence or two, and mention filters, date ranges or assumptions you chose.
 `
 
-// cubeTools are the only tools of cube-only mode: they read through the cubes' measures and joins.
-var cubeTools = []string{"list_cubes", "query_cube"}
+// cubeTools are the only tools of cube-only mode: they read through the cubes' measures and joins, and
+// the registry their panels filter by. search_workspace and lineage are left out, though viewers can
+// read both elsewhere: they point at tables and SQL this mode can't use, and its answers must come from
+// the cubes.
+var cubeTools = []string{"list_cubes", "describe_cube", "entities", "query_cube"}
 
 // ModeFor is the mode a caller gets: viewers always ask cubes only; others get what they asked for
 // (the notebook mode by default).
@@ -253,7 +267,7 @@ func (s *Service) Run(ctx context.Context, p Prepared, sink Sink) (err error) {
 			}
 			rec.Tool(c.Name, c.Input)
 			if !allowed(c.Name) {
-				out := ToolOutput{Call: c, Content: "Not available: only " + strings.Join(cubeTools, " and ") + " can be used here.", Error: true}
+				out := ToolOutput{Call: c, Content: "Not available: only " + strings.Join(cubeTools, ", ") + " can be used here.", Error: true}
 				rec.ToolResult(c.Name, false, out.Content)
 				outputs = append(outputs, out)
 				continue

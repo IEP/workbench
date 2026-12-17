@@ -235,14 +235,23 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
   OpenAI-compatible endpoint) or any **OpenAI-compatible** server (Ollama, vLLM, LM Studio…: give the base URL up to
   `/v1`). For providers other than Anthropic, type the model id.
 - Open **Assistant** in a notebook. It sees the notebook's cells and can list and describe tables, sample rows and run
-  SELECTs, always **read-only** (like a viewer), whatever your role. It never changes anything
+  SELECTs, always **read-only** (like a viewer), whatever your role.
+- **It reuses what the workspace agreed on before writing SQL.** `search_workspace` searches notebooks, analyses, cubes,
+  macros, entities and table notes; `lineage` shows what a table, analysis or cube reads and what reads it, with
+  certified and deprecated analyses, broken reads, failing data checks and the notebook cells that mention it;
+  `describe_cube` gives one cube in full (titles, descriptions, units, additivity, a panel's entity and year
+  dimensions and its modifiers, joins); `entities` resolves a name or alias to its registry code and lists a group's
+  members with their years. It is told to prefer a certified analysis or a cube measure over new SQL, and to say so
+  when the only source is deprecated. `query_cube` results carry the double-counting guard's notes ("added up over
+  countries only"), which the assistant passes on. It never changes anything
   itself: it suggests cells (SQL, notes, or a query with a chart of its result, its columns checked against the query),
   and you click *Add to notebook*. The conversation is kept per notebook and user; switching to another key carries a
   summary of it over.
 - **Questions over cubes in reports.** Under a report, *Ask about this data* answers in **cube-only mode**: the
-  assistant may only list the workspace's cubes and query them (`list_cubes`, `query_cube`), so answers stay inside
-  the agreed measures and joins instead of free SQL, and nothing is proposed. The server enforces it: only those two
-  tools are offered to the model, and any other call it makes anyway is refused without running. Each answer shows
+  assistant may only read the workspace's cubes and its entity registry (`list_cubes`, `describe_cube`, `entities`,
+  `query_cube`), so answers stay inside the agreed measures and joins instead of free SQL, and nothing is proposed.
+  `search_workspace` and `lineage` are left out: they point at tables and SQL this mode can't use. The server
+  enforces it: only those tools are offered to the model, and any other call it makes anyway is refused without running. Each answer shows
   the cube queries it came from (measures, dimensions, filters, date ranges) with their results as a table or chart,
   so it can be checked. **Viewers always get cube-only mode**, in the report and in the notebook's assistant panel;
   editors get it in the report and keep the full assistant in the notebook. Each mode keeps its own conversation per

@@ -228,4 +228,4 @@
     instead of writing SQL again.
   category: [modeling, self-service, governance]
   priority: high
-  done: false
+  done: true
