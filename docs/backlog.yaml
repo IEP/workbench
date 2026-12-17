@@ -246,3 +246,12 @@
   category: [modeling]
   priority: low
   done: false
+
+- name: Shared workspace provider key for viewer questions
+  description: >-
+    Report questions are paid with the asker's own provider key, so most viewers can't use them. Let an owner share
+    one of their keys with the workspace: members without a key, viewers included, use it for cube-only questions
+    only (never the full assistant), with the person's own key preferred, and per-workspace rate or token limits.
+  category: [self-service, governance]
+  priority: high
+  done: false
