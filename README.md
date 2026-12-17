@@ -23,7 +23,8 @@ Tailwind), and doubles as the command-line client agents and scripts use.
   grid, with a paste of a spreadsheet block, conflict checks between editors and a revertible change history.
 - **Workspace search** across notebooks, cell SQL and markdown, analyses, cubes, macros, tables, columns and notes
   (Ctrl/⌘ K in the UI, `workbench search` in the CLI).
-- **AI assistant** with your own provider key; **CLI and agent skill** for the same operations.
+- **AI assistant** with your own provider key, and plain-language questions in reports answered only from cubes (the only
+  mode viewers get); **CLI and agent skill** for the same operations.
 
 ## Install
 
@@ -234,6 +235,15 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
   itself: it suggests cells (SQL, notes, or a query with a chart of its result, its columns checked against the query),
   and you click *Add to notebook*. The conversation is kept per notebook and user; switching to another key carries a
   summary of it over.
+- **Questions over cubes in reports.** Under a report, *Ask about this data* answers in **cube-only mode**: the
+  assistant may only list the workspace's cubes and query them (`list_cubes`, `query_cube`), so answers stay inside
+  the agreed measures and joins instead of free SQL, and nothing is proposed. The server enforces it: only those two
+  tools are offered to the model, and any other call it makes anyway is refused without running. Each answer shows
+  the cube queries it came from (measures, dimensions, filters, date ranges) with their results as a table or chart,
+  so it can be checked. **Viewers always get cube-only mode**, in the report and in the notebook's assistant panel;
+  editors get it in the report and keep the full assistant in the notebook. Each mode keeps its own conversation per
+  report and user. A workspace with no cubes says so instead of offering the box. The asker's own provider key pays:
+  a viewer adds one in their account settings like anyone else (there are no shared workspace keys).
 - Keys are encrypted with AES-256-GCM under the server's secret key (`secret_key`, or a file generated at
   `<data_dir>/secret.key`), as are connection passwords and S3 secret keys. **Back it up**: without it stored keys and
   connections can't be decrypted and must be entered again. Keys are

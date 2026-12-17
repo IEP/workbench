@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { CheckIcon, PlusIcon, RotateCcwIcon, SendIcon, SquareIcon, WrenchIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, askAssistant, type AssistantEntry, type ProposedCell } from '@/lib/api'
-import { assistantThreadQuery, llmKeysQuery } from '@/lib/queries'
+import { api, type AssistantMode, type ProposedCell } from '@/lib/api'
 import { cellKey, runQuery } from '@/lib/query-runner'
 import { describeCubeQuery, parseCubeQuery, runCubeQuery } from '@/lib/cube'
 import { cn } from '@/lib/utils'
@@ -17,15 +15,13 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { NO_IMAGES, useAssistant, type Reply } from './use-assistant'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 
-type Reply = Extract<AssistantEntry, { role: 'assistant' }>
-const KEY_STORAGE = 'wb.assistant.key'
-// Model output can be steered by data it read: an image URL would leak whatever it embeds the moment it renders.
-const NO_IMAGES = ['img']
-const emptyReply = (): Reply => ({ role: 'assistant', text: '', tools: [], proposals: [], notices: [] })
-
-/** The notebook's assistant: answers stream in; proposed cells are added only when the user says so. */
+/**
+ * The notebook's assistant: answers stream in; proposed cells are added only when the user says so. Viewers get the
+ * cube-only mode (the server enforces it): answers from the workspace's cubes, nothing proposed.
+ */
 export function AssistantPanel({ wsId, notebookId, canEdit, onClose, onAdded }: {
   wsId: number
   notebookId: number
@@ -33,60 +29,20 @@ export function AssistantPanel({ wsId, notebookId, canEdit, onClose, onAdded }: 
   onClose: () => void
   onAdded: () => void
 }) {
-  const qc = useQueryClient()
-  const { data: keys = [], isPending: keysLoading } = useQuery(llmKeysQuery)
-  const { data: thread } = useQuery(assistantThreadQuery(wsId, notebookId))
-  const [keyId, setKeyId] = useState<string>(() => localStorage.getItem(KEY_STORAGE) ?? '')
+  const mode: AssistantMode = canEdit ? 'notebook' : 'cubes'
+  const { keys, keysLoading, activeKey, chooseKey, thread, messages, pending, busy, send, reset: resetThread, stop } = useAssistant(wsId, notebookId, mode)
   const [draft, setDraft] = useState('')
-  const [pending, setPending] = useState<{ question: string; reply: Reply; error?: string } | null>(null)
-  const abort = useRef<AbortController | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
-
-  const activeKey = keys.find((k) => String(k.id) === keyId) ?? keys[0]
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new message is what scrolls
   }, [thread, pending])
-  useEffect(() => {
-    // Leaving the page stops a running reply.
-    return () => abort.current?.abort()
-  }, [])
 
-  const send = async () => {
+  const submit = () => {
     const message = draft.trim()
-    if (!message || !activeKey || pending) return
-    setDraft('')
-    const reply = emptyReply()
-    const update = () => setPending((p) => (p ? { ...p, reply: { ...reply } } : p))
-    setPending({ question: message, reply })
-    const controller = new AbortController()
-    abort.current = controller
-    let failed = false
-    try {
-      await askAssistant(wsId, { keyId: activeKey.id, message, notebookId }, (e) => {
-        switch (e.type) {
-          case 'text': reply.text += e.text; break
-          case 'tool': reply.tools = [...reply.tools, { name: e.name, input: e.input }]; break
-          case 'tool_result': reply.tools = reply.tools.map((t, i) => (i === reply.tools.length - 1 ? { ...t, ok: e.ok, summary: e.summary } : t)); break
-          case 'proposal': reply.proposals = [...reply.proposals, e.cell]; break
-          case 'notice': reply.notices = [...reply.notices, e.text]; break
-          case 'error':
-            failed = true
-            setPending((p) => (p ? { ...p, error: e.message } : p))
-            return
-          case 'done': break
-        }
-        update()
-      }, controller.signal)
-    } catch (e) {
-      if (!controller.signal.aborted) {
-        failed = true
-        setPending((p) => (p ? { ...p, error: (e as Error).message } : p))
-      }
-    } finally {
-      abort.current = null
-      // Swap the live reply for the saved one only once it's loaded, so nothing flickers.
-      await qc.invalidateQueries({ queryKey: ['assistant', wsId, notebookId] })
-      if (!failed) setPending(null)
+    if (message && !pending) {
+      setDraft('')
+      void send(message)
     }
   }
 
@@ -95,10 +51,7 @@ export function AssistantPanel({ wsId, notebookId, canEdit, onClose, onAdded }: 
   const reset = async () => {
     setResetting(true)
     try {
-      abort.current?.abort()
-      await api.resetAssistant(wsId, notebookId)
-      setPending(null)
-      await qc.invalidateQueries({ queryKey: ['assistant', wsId, notebookId] })
+      await resetThread()
       setConfirmReset(false)
     } catch (e) {
       toast.error((e as Error).message)
@@ -107,15 +60,12 @@ export function AssistantPanel({ wsId, notebookId, canEdit, onClose, onAdded }: 
     }
   }
 
-  const messages = thread?.messages ?? []
-  const busy = !!pending && !pending.error
-
   return (
     <aside className="fixed inset-y-0 right-0 z-30 flex w-[400px] flex-col border-l bg-background shadow-xl" aria-label="Assistant">
       <div className="flex h-12 items-center gap-2 border-b px-3">
         <span className="text-sm font-semibold">Assistant</span>
         {keys.length > 0 && (
-          <Select value={activeKey ? String(activeKey.id) : ''} onValueChange={(v) => { setKeyId(v); localStorage.setItem(KEY_STORAGE, v) }}>
+          <Select value={activeKey ? String(activeKey.id) : ''} onValueChange={chooseKey}>
             <SelectTrigger size="sm" className="ml-1 max-w-[190px] text-xs data-[size=sm]:h-7" aria-label="Model"><SelectValue /></SelectTrigger>
             <SelectContent>{keys.map((k) => <SelectItem key={k.id} value={String(k.id)}>{k.label}</SelectItem>)}</SelectContent>
           </Select>
@@ -157,12 +107,17 @@ export function AssistantPanel({ wsId, notebookId, canEdit, onClose, onAdded }: 
             </EmptyHeader>
           </Empty>
         )}
-        {keys.length > 0 && !messages.length && !pending && (
+        {keys.length > 0 && !messages.length && !pending && (mode === 'cubes' ? (
+          <p className="text-muted-foreground">
+            Ask about the workspace's metrics: “which regions grew fastest?”. As a viewer, you get answers from the
+            workspace's cubes only, with the query each answer came from.
+          </p>
+        ) : (
           <p className="text-muted-foreground">
             Ask about your data: “which regions grew fastest?”, “find duplicates in orders”. The assistant looks at your
             tables with read-only access and can suggest cells for this notebook.
           </p>
-        )}
+        ))}
         {messages.map((m, i) =>
           m.role === 'user'
             ? <UserBubble key={i} text={m.text} />
@@ -186,7 +141,7 @@ export function AssistantPanel({ wsId, notebookId, canEdit, onClose, onAdded }: 
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault()
-                void send()
+                submit()
               }
             }}
             placeholder={activeKey ? 'Ask about your data…' : 'Add a provider key first'}
@@ -196,8 +151,8 @@ export function AssistantPanel({ wsId, notebookId, canEdit, onClose, onAdded }: 
             aria-label="Message to the assistant"
           />
           {busy
-            ? <Button size="icon-sm" variant="outline" className="absolute right-2 bottom-2" aria-label="Stop" onClick={() => abort.current?.abort()}><SquareIcon /></Button>
-            : <Button size="icon-sm" className="absolute right-2 bottom-2" aria-label="Send" onClick={() => void send()} disabled={!draft.trim() || !activeKey}><SendIcon /></Button>}
+            ? <Button size="icon-sm" variant="outline" className="absolute right-2 bottom-2" aria-label="Stop" onClick={stop}><SquareIcon /></Button>
+            : <Button size="icon-sm" className="absolute right-2 bottom-2" aria-label="Send" onClick={submit} disabled={!draft.trim() || !activeKey}><SendIcon /></Button>}
         </div>
         <div className="mt-1.5 text-[11px] text-muted-foreground">Enter to send · Shift+Enter for a new line · uses your own provider key</div>
       </div>
@@ -205,7 +160,7 @@ export function AssistantPanel({ wsId, notebookId, canEdit, onClose, onAdded }: 
   )
 }
 
-function UserBubble({ text }: { text: string }) {
+export function UserBubble({ text }: { text: string }) {
   return <div className="ml-8 rounded-lg bg-accent px-3 py-2 whitespace-pre-wrap">{text}</div>
 }
 
@@ -285,8 +240,8 @@ function Proposal({ cell, canEdit, wsId, notebookId, onAdded }: {
   )
 }
 
-/** A proposed cube query: what it shows and by what, then its filters; the JSON on request. */
-function CubeProposal({ json }: { json: string }) {
+/** A cube query (proposed, or one an answer came from): what it shows and by what, then its filters; the JSON on request. */
+export function CubeProposal({ json }: { json: string }) {
   const q = parseCubeQuery(json)
   const rows: [string, string[]][] = [
     ['Measures', q.measures],

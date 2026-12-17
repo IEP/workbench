@@ -22,6 +22,59 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// What the assistant may do in a conversation; each mode keeps its own thread.
+type AssistantMode int32
+
+const (
+	// The notebook mode, unless the caller is a viewer.
+	AssistantMode_ASSISTANT_MODE_UNSPECIFIED AssistantMode = 0
+	// Every read-only tool (tables, SQL, cubes) and cells proposed for the notebook.
+	AssistantMode_ASSISTANT_MODE_NOTEBOOK AssistantMode = 1
+	// Only list_cubes and query_cube, enforced by the server; nothing proposed. Viewers always get it.
+	AssistantMode_ASSISTANT_MODE_CUBES AssistantMode = 2
+)
+
+// Enum value maps for AssistantMode.
+var (
+	AssistantMode_name = map[int32]string{
+		0: "ASSISTANT_MODE_UNSPECIFIED",
+		1: "ASSISTANT_MODE_NOTEBOOK",
+		2: "ASSISTANT_MODE_CUBES",
+	}
+	AssistantMode_value = map[string]int32{
+		"ASSISTANT_MODE_UNSPECIFIED": 0,
+		"ASSISTANT_MODE_NOTEBOOK":    1,
+		"ASSISTANT_MODE_CUBES":       2,
+	}
+)
+
+func (x AssistantMode) Enum() *AssistantMode {
+	p := new(AssistantMode)
+	*p = x
+	return p
+}
+
+func (x AssistantMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AssistantMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_assistant_proto_enumTypes[0].Descriptor()
+}
+
+func (AssistantMode) Type() protoreflect.EnumType {
+	return &file_workbench_v1_assistant_proto_enumTypes[0]
+}
+
+func (x AssistantMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AssistantMode.Descriptor instead.
+func (AssistantMode) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_assistant_proto_rawDescGZIP(), []int{0}
+}
+
 type ChartSpec struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// bar, line, area, scatter, pie, combo, histogram, heatmap or kpi
@@ -179,11 +232,13 @@ func (x *ProposedCell) GetChart() *ChartSpec {
 }
 
 type ToolUse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Input         *structpb.Value        `protobuf:"bytes,2,opt,name=input,proto3" json:"input,omitempty"`
-	Ok            *bool                  `protobuf:"varint,3,opt,name=ok,proto3,oneof" json:"ok,omitempty"`
-	Summary       *string                `protobuf:"bytes,4,opt,name=summary,proto3,oneof" json:"summary,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Input   *structpb.Value        `protobuf:"bytes,2,opt,name=input,proto3" json:"input,omitempty"`
+	Ok      *bool                  `protobuf:"varint,3,opt,name=ok,proto3,oneof" json:"ok,omitempty"`
+	Summary *string                `protobuf:"bytes,4,opt,name=summary,proto3,oneof" json:"summary,omitempty"`
+	// query_cube: the cube query that ran, as JSON with its row limit, for showing and re-running.
+	CubeQuery     *string `protobuf:"bytes,5,opt,name=cube_query,json=cubeQuery,proto3,oneof" json:"cube_query,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -242,6 +297,13 @@ func (x *ToolUse) GetOk() bool {
 func (x *ToolUse) GetSummary() string {
 	if x != nil && x.Summary != nil {
 		return *x.Summary
+	}
+	return ""
+}
+
+func (x *ToolUse) GetCubeQuery() string {
+	if x != nil && x.CubeQuery != nil {
+		return *x.CubeQuery
 	}
 	return ""
 }
@@ -324,10 +386,12 @@ func (x *AssistantEntry) GetNotices() []string {
 }
 
 type Thread struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	NotebookId    *int64                 `protobuf:"varint,2,opt,name=notebook_id,json=notebookId,proto3,oneof" json:"notebook_id,omitempty"`
-	Messages      []*AssistantEntry      `protobuf:"bytes,3,rep,name=messages,proto3" json:"messages,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	NotebookId *int64                 `protobuf:"varint,2,opt,name=notebook_id,json=notebookId,proto3,oneof" json:"notebook_id,omitempty"`
+	Messages   []*AssistantEntry      `protobuf:"bytes,3,rep,name=messages,proto3" json:"messages,omitempty"`
+	// The mode the server used (cubes for a viewer, whatever was asked).
+	Mode          AssistantMode `protobuf:"varint,4,opt,name=mode,proto3,enum=workbench.v1.AssistantMode" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -383,10 +447,18 @@ func (x *Thread) GetMessages() []*AssistantEntry {
 	return nil
 }
 
+func (x *Thread) GetMode() AssistantMode {
+	if x != nil {
+		return x.Mode
+	}
+	return AssistantMode_ASSISTANT_MODE_UNSPECIFIED
+}
+
 type GetThreadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	NotebookId    *int64                 `protobuf:"varint,2,opt,name=notebook_id,json=notebookId,proto3,oneof" json:"notebook_id,omitempty"`
+	Mode          AssistantMode          `protobuf:"varint,3,opt,name=mode,proto3,enum=workbench.v1.AssistantMode" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -433,6 +505,13 @@ func (x *GetThreadRequest) GetNotebookId() int64 {
 		return *x.NotebookId
 	}
 	return 0
+}
+
+func (x *GetThreadRequest) GetMode() AssistantMode {
+	if x != nil {
+		return x.Mode
+	}
+	return AssistantMode_ASSISTANT_MODE_UNSPECIFIED
 }
 
 type GetThreadResponse struct {
@@ -483,6 +562,7 @@ type ResetThreadRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	NotebookId    *int64                 `protobuf:"varint,2,opt,name=notebook_id,json=notebookId,proto3,oneof" json:"notebook_id,omitempty"`
+	Mode          AssistantMode          `protobuf:"varint,3,opt,name=mode,proto3,enum=workbench.v1.AssistantMode" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -531,6 +611,13 @@ func (x *ResetThreadRequest) GetNotebookId() int64 {
 	return 0
 }
 
+func (x *ResetThreadRequest) GetMode() AssistantMode {
+	if x != nil {
+		return x.Mode
+	}
+	return AssistantMode_ASSISTANT_MODE_UNSPECIFIED
+}
+
 type ResetThreadResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -571,9 +658,10 @@ type AskRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
 	// The provider key to use.
-	KeyId         int64  `protobuf:"varint,2,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
-	Message       string `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
-	NotebookId    *int64 `protobuf:"varint,4,opt,name=notebook_id,json=notebookId,proto3,oneof" json:"notebook_id,omitempty"`
+	KeyId         int64         `protobuf:"varint,2,opt,name=key_id,json=keyId,proto3" json:"key_id,omitempty"`
+	Message       string        `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	NotebookId    *int64        `protobuf:"varint,4,opt,name=notebook_id,json=notebookId,proto3,oneof" json:"notebook_id,omitempty"`
+	Mode          AssistantMode `protobuf:"varint,5,opt,name=mode,proto3,enum=workbench.v1.AssistantMode" json:"mode,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -634,6 +722,13 @@ func (x *AskRequest) GetNotebookId() int64 {
 		return *x.NotebookId
 	}
 	return 0
+}
+
+func (x *AskRequest) GetMode() AssistantMode {
+	if x != nil {
+		return x.Mode
+	}
+	return AssistantMode_ASSISTANT_MODE_UNSPECIFIED
 }
 
 type ToolCall struct {
@@ -759,6 +854,7 @@ type AskResponse struct {
 	//	*AskResponse_Notice
 	//	*AskResponse_Error
 	//	*AskResponse_Done
+	//	*AskResponse_CubeQuery
 	Event         isAskResponse_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -864,6 +960,15 @@ func (x *AskResponse) GetDone() bool {
 	return false
 }
 
+func (x *AskResponse) GetCubeQuery() string {
+	if x != nil {
+		if x, ok := x.Event.(*AskResponse_CubeQuery); ok {
+			return x.CubeQuery
+		}
+	}
+	return ""
+}
+
 type isAskResponse_Event interface {
 	isAskResponse_Event()
 }
@@ -899,6 +1004,11 @@ type AskResponse_Done struct {
 	Done bool `protobuf:"varint,7,opt,name=done,proto3,oneof"`
 }
 
+type AskResponse_CubeQuery struct {
+	// The cube query the last tool call ran, as JSON with its row limit.
+	CubeQuery string `protobuf:"bytes,8,opt,name=cube_query,json=cubeQuery,proto3,oneof"`
+}
+
 func (*AskResponse_Text) isAskResponse_Event() {}
 
 func (*AskResponse_Tool) isAskResponse_Event() {}
@@ -912,6 +1022,8 @@ func (*AskResponse_Notice) isAskResponse_Event() {}
 func (*AskResponse_Error) isAskResponse_Event() {}
 
 func (*AskResponse_Done) isAskResponse_Event() {}
+
+func (*AskResponse_CubeQuery) isAskResponse_Event() {}
 
 var File_workbench_v1_assistant_proto protoreflect.FileDescriptor
 
@@ -933,47 +1045,54 @@ const file_workbench_v1_assistant_proto_rawDesc = "" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x19\n" +
 	"\x05title\x18\x03 \x01(\tH\x00R\x05title\x88\x01\x01\x12-\n" +
 	"\x05chart\x18\x04 \x01(\v2\x17.workbench.v1.ChartSpecR\x05chartB\b\n" +
-	"\x06_title\"\x92\x01\n" +
+	"\x06_title\"\xc5\x01\n" +
 	"\aToolUse\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12,\n" +
 	"\x05input\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05input\x12\x13\n" +
 	"\x02ok\x18\x03 \x01(\bH\x00R\x02ok\x88\x01\x01\x12\x1d\n" +
-	"\asummary\x18\x04 \x01(\tH\x01R\asummary\x88\x01\x01B\x05\n" +
+	"\asummary\x18\x04 \x01(\tH\x01R\asummary\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"cube_query\x18\x05 \x01(\tH\x02R\tcubeQuery\x88\x01\x01B\x05\n" +
 	"\x03_okB\n" +
 	"\n" +
-	"\b_summary\"\xb9\x01\n" +
+	"\b_summaryB\r\n" +
+	"\v_cube_query\"\xb9\x01\n" +
 	"\x0eAssistantEntry\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12+\n" +
 	"\x05tools\x18\x03 \x03(\v2\x15.workbench.v1.ToolUseR\x05tools\x128\n" +
 	"\tproposals\x18\x04 \x03(\v2\x1a.workbench.v1.ProposedCellR\tproposals\x12\x18\n" +
-	"\anotices\x18\x05 \x03(\tR\anotices\"\x88\x01\n" +
+	"\anotices\x18\x05 \x03(\tR\anotices\"\xb9\x01\n" +
 	"\x06Thread\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12$\n" +
 	"\vnotebook_id\x18\x02 \x01(\x03H\x00R\n" +
 	"notebookId\x88\x01\x01\x128\n" +
-	"\bmessages\x18\x03 \x03(\v2\x1c.workbench.v1.AssistantEntryR\bmessagesB\x0e\n" +
-	"\f_notebook_id\"k\n" +
+	"\bmessages\x18\x03 \x03(\v2\x1c.workbench.v1.AssistantEntryR\bmessages\x12/\n" +
+	"\x04mode\x18\x04 \x01(\x0e2\x1b.workbench.v1.AssistantModeR\x04modeB\x0e\n" +
+	"\f_notebook_id\"\x9c\x01\n" +
 	"\x10GetThreadRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12$\n" +
 	"\vnotebook_id\x18\x02 \x01(\x03H\x00R\n" +
-	"notebookId\x88\x01\x01B\x0e\n" +
+	"notebookId\x88\x01\x01\x12/\n" +
+	"\x04mode\x18\x03 \x01(\x0e2\x1b.workbench.v1.AssistantModeR\x04modeB\x0e\n" +
 	"\f_notebook_id\"A\n" +
 	"\x11GetThreadResponse\x12,\n" +
-	"\x06thread\x18\x01 \x01(\v2\x14.workbench.v1.ThreadR\x06thread\"m\n" +
+	"\x06thread\x18\x01 \x01(\v2\x14.workbench.v1.ThreadR\x06thread\"\x9e\x01\n" +
 	"\x12ResetThreadRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12$\n" +
 	"\vnotebook_id\x18\x02 \x01(\x03H\x00R\n" +
-	"notebookId\x88\x01\x01B\x0e\n" +
+	"notebookId\x88\x01\x01\x12/\n" +
+	"\x04mode\x18\x03 \x01(\x0e2\x1b.workbench.v1.AssistantModeR\x04modeB\x0e\n" +
 	"\f_notebook_id\"\x15\n" +
-	"\x13ResetThreadResponse\"\x96\x01\n" +
+	"\x13ResetThreadResponse\"\xc7\x01\n" +
 	"\n" +
 	"AskRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x15\n" +
 	"\x06key_id\x18\x02 \x01(\x03R\x05keyId\x12\x18\n" +
 	"\amessage\x18\x03 \x01(\tR\amessage\x12$\n" +
 	"\vnotebook_id\x18\x04 \x01(\x03H\x00R\n" +
-	"notebookId\x88\x01\x01B\x0e\n" +
+	"notebookId\x88\x01\x01\x12/\n" +
+	"\x04mode\x18\x05 \x01(\x0e2\x1b.workbench.v1.AssistantModeR\x04modeB\x0e\n" +
 	"\f_notebook_id\"L\n" +
 	"\bToolCall\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12,\n" +
@@ -982,7 +1101,7 @@ const file_workbench_v1_assistant_proto_rawDesc = "" +
 	"ToolResult\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02ok\x18\x02 \x01(\bR\x02ok\x12\x18\n" +
-	"\asummary\x18\x03 \x01(\tR\asummary\"\x99\x02\n" +
+	"\asummary\x18\x03 \x01(\tR\asummary\"\xba\x02\n" +
 	"\vAskResponse\x12\x14\n" +
 	"\x04text\x18\x01 \x01(\tH\x00R\x04text\x12,\n" +
 	"\x04tool\x18\x02 \x01(\v2\x16.workbench.v1.ToolCallH\x00R\x04tool\x12;\n" +
@@ -991,8 +1110,14 @@ const file_workbench_v1_assistant_proto_rawDesc = "" +
 	"\bproposal\x18\x04 \x01(\v2\x1a.workbench.v1.ProposedCellH\x00R\bproposal\x12\x18\n" +
 	"\x06notice\x18\x05 \x01(\tH\x00R\x06notice\x12\x16\n" +
 	"\x05error\x18\x06 \x01(\tH\x00R\x05error\x12\x14\n" +
-	"\x04done\x18\a \x01(\bH\x00R\x04doneB\a\n" +
-	"\x05event2\xf7\x01\n" +
+	"\x04done\x18\a \x01(\bH\x00R\x04done\x12\x1f\n" +
+	"\n" +
+	"cube_query\x18\b \x01(\tH\x00R\tcubeQueryB\a\n" +
+	"\x05event*f\n" +
+	"\rAssistantMode\x12\x1e\n" +
+	"\x1aASSISTANT_MODE_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17ASSISTANT_MODE_NOTEBOOK\x10\x01\x12\x18\n" +
+	"\x14ASSISTANT_MODE_CUBES\x10\x022\xf7\x01\n" +
 	"\x10AssistantService\x12Q\n" +
 	"\tGetThread\x12\x1e.workbench.v1.GetThreadRequest\x1a\x1f.workbench.v1.GetThreadResponse\"\x03\x90\x02\x01\x12R\n" +
 	"\vResetThread\x12 .workbench.v1.ResetThreadRequest\x1a!.workbench.v1.ResetThreadResponse\x12<\n" +
@@ -1010,47 +1135,53 @@ func file_workbench_v1_assistant_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_assistant_proto_rawDescData
 }
 
+var file_workbench_v1_assistant_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_workbench_v1_assistant_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_workbench_v1_assistant_proto_goTypes = []any{
-	(*ChartSpec)(nil),           // 0: workbench.v1.ChartSpec
-	(*ProposedCell)(nil),        // 1: workbench.v1.ProposedCell
-	(*ToolUse)(nil),             // 2: workbench.v1.ToolUse
-	(*AssistantEntry)(nil),      // 3: workbench.v1.AssistantEntry
-	(*Thread)(nil),              // 4: workbench.v1.Thread
-	(*GetThreadRequest)(nil),    // 5: workbench.v1.GetThreadRequest
-	(*GetThreadResponse)(nil),   // 6: workbench.v1.GetThreadResponse
-	(*ResetThreadRequest)(nil),  // 7: workbench.v1.ResetThreadRequest
-	(*ResetThreadResponse)(nil), // 8: workbench.v1.ResetThreadResponse
-	(*AskRequest)(nil),          // 9: workbench.v1.AskRequest
-	(*ToolCall)(nil),            // 10: workbench.v1.ToolCall
-	(*ToolResult)(nil),          // 11: workbench.v1.ToolResult
-	(*AskResponse)(nil),         // 12: workbench.v1.AskResponse
-	nil,                         // 13: workbench.v1.ChartSpec.LabelsEntry
-	(*structpb.Value)(nil),      // 14: google.protobuf.Value
+	(AssistantMode)(0),          // 0: workbench.v1.AssistantMode
+	(*ChartSpec)(nil),           // 1: workbench.v1.ChartSpec
+	(*ProposedCell)(nil),        // 2: workbench.v1.ProposedCell
+	(*ToolUse)(nil),             // 3: workbench.v1.ToolUse
+	(*AssistantEntry)(nil),      // 4: workbench.v1.AssistantEntry
+	(*Thread)(nil),              // 5: workbench.v1.Thread
+	(*GetThreadRequest)(nil),    // 6: workbench.v1.GetThreadRequest
+	(*GetThreadResponse)(nil),   // 7: workbench.v1.GetThreadResponse
+	(*ResetThreadRequest)(nil),  // 8: workbench.v1.ResetThreadRequest
+	(*ResetThreadResponse)(nil), // 9: workbench.v1.ResetThreadResponse
+	(*AskRequest)(nil),          // 10: workbench.v1.AskRequest
+	(*ToolCall)(nil),            // 11: workbench.v1.ToolCall
+	(*ToolResult)(nil),          // 12: workbench.v1.ToolResult
+	(*AskResponse)(nil),         // 13: workbench.v1.AskResponse
+	nil,                         // 14: workbench.v1.ChartSpec.LabelsEntry
+	(*structpb.Value)(nil),      // 15: google.protobuf.Value
 }
 var file_workbench_v1_assistant_proto_depIdxs = []int32{
-	13, // 0: workbench.v1.ChartSpec.labels:type_name -> workbench.v1.ChartSpec.LabelsEntry
-	0,  // 1: workbench.v1.ProposedCell.chart:type_name -> workbench.v1.ChartSpec
-	14, // 2: workbench.v1.ToolUse.input:type_name -> google.protobuf.Value
-	2,  // 3: workbench.v1.AssistantEntry.tools:type_name -> workbench.v1.ToolUse
-	1,  // 4: workbench.v1.AssistantEntry.proposals:type_name -> workbench.v1.ProposedCell
-	3,  // 5: workbench.v1.Thread.messages:type_name -> workbench.v1.AssistantEntry
-	4,  // 6: workbench.v1.GetThreadResponse.thread:type_name -> workbench.v1.Thread
-	14, // 7: workbench.v1.ToolCall.input:type_name -> google.protobuf.Value
-	10, // 8: workbench.v1.AskResponse.tool:type_name -> workbench.v1.ToolCall
-	11, // 9: workbench.v1.AskResponse.tool_result:type_name -> workbench.v1.ToolResult
-	1,  // 10: workbench.v1.AskResponse.proposal:type_name -> workbench.v1.ProposedCell
-	5,  // 11: workbench.v1.AssistantService.GetThread:input_type -> workbench.v1.GetThreadRequest
-	7,  // 12: workbench.v1.AssistantService.ResetThread:input_type -> workbench.v1.ResetThreadRequest
-	9,  // 13: workbench.v1.AssistantService.Ask:input_type -> workbench.v1.AskRequest
-	6,  // 14: workbench.v1.AssistantService.GetThread:output_type -> workbench.v1.GetThreadResponse
-	8,  // 15: workbench.v1.AssistantService.ResetThread:output_type -> workbench.v1.ResetThreadResponse
-	12, // 16: workbench.v1.AssistantService.Ask:output_type -> workbench.v1.AskResponse
-	14, // [14:17] is the sub-list for method output_type
-	11, // [11:14] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	14, // 0: workbench.v1.ChartSpec.labels:type_name -> workbench.v1.ChartSpec.LabelsEntry
+	1,  // 1: workbench.v1.ProposedCell.chart:type_name -> workbench.v1.ChartSpec
+	15, // 2: workbench.v1.ToolUse.input:type_name -> google.protobuf.Value
+	3,  // 3: workbench.v1.AssistantEntry.tools:type_name -> workbench.v1.ToolUse
+	2,  // 4: workbench.v1.AssistantEntry.proposals:type_name -> workbench.v1.ProposedCell
+	4,  // 5: workbench.v1.Thread.messages:type_name -> workbench.v1.AssistantEntry
+	0,  // 6: workbench.v1.Thread.mode:type_name -> workbench.v1.AssistantMode
+	0,  // 7: workbench.v1.GetThreadRequest.mode:type_name -> workbench.v1.AssistantMode
+	5,  // 8: workbench.v1.GetThreadResponse.thread:type_name -> workbench.v1.Thread
+	0,  // 9: workbench.v1.ResetThreadRequest.mode:type_name -> workbench.v1.AssistantMode
+	0,  // 10: workbench.v1.AskRequest.mode:type_name -> workbench.v1.AssistantMode
+	15, // 11: workbench.v1.ToolCall.input:type_name -> google.protobuf.Value
+	11, // 12: workbench.v1.AskResponse.tool:type_name -> workbench.v1.ToolCall
+	12, // 13: workbench.v1.AskResponse.tool_result:type_name -> workbench.v1.ToolResult
+	2,  // 14: workbench.v1.AskResponse.proposal:type_name -> workbench.v1.ProposedCell
+	6,  // 15: workbench.v1.AssistantService.GetThread:input_type -> workbench.v1.GetThreadRequest
+	8,  // 16: workbench.v1.AssistantService.ResetThread:input_type -> workbench.v1.ResetThreadRequest
+	10, // 17: workbench.v1.AssistantService.Ask:input_type -> workbench.v1.AskRequest
+	7,  // 18: workbench.v1.AssistantService.GetThread:output_type -> workbench.v1.GetThreadResponse
+	9,  // 19: workbench.v1.AssistantService.ResetThread:output_type -> workbench.v1.ResetThreadResponse
+	13, // 20: workbench.v1.AssistantService.Ask:output_type -> workbench.v1.AskResponse
+	18, // [18:21] is the sub-list for method output_type
+	15, // [15:18] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_assistant_proto_init() }
@@ -1072,19 +1203,21 @@ func file_workbench_v1_assistant_proto_init() {
 		(*AskResponse_Notice)(nil),
 		(*AskResponse_Error)(nil),
 		(*AskResponse_Done)(nil),
+		(*AskResponse_CubeQuery)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_assistant_proto_rawDesc), len(file_workbench_v1_assistant_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_workbench_v1_assistant_proto_goTypes,
 		DependencyIndexes: file_workbench_v1_assistant_proto_depIdxs,
+		EnumInfos:         file_workbench_v1_assistant_proto_enumTypes,
 		MessageInfos:      file_workbench_v1_assistant_proto_msgTypes,
 	}.Build()
 	File_workbench_v1_assistant_proto = out.File

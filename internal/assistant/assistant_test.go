@@ -210,7 +210,7 @@ func TestToolsStreamAndSurviveAProviderSwitch(t *testing.T) {
 	}
 
 	// The transcript holds both exchanges; reset clears it.
-	th, err := e.svc.Thread(ctx, e.ws, null.Int{})
+	th, err := e.svc.Thread(ctx, e.ws, null.Int{}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,10 +218,10 @@ func TestToolsStreamAndSurviveAProviderSwitch(t *testing.T) {
 		th.Messages[1].Tools[1].OK.Bool {
 		t.Fatalf("transcript: %+v", th.Messages)
 	}
-	if err := e.svc.Reset(ctx, e.ws, null.Int{}); err != nil {
+	if err := e.svc.Reset(ctx, e.ws, null.Int{}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if th, _ := e.svc.Thread(ctx, e.ws, null.Int{}); len(th.Messages) != 0 {
+	if th, _ := e.svc.Thread(ctx, e.ws, null.Int{}, ""); len(th.Messages) != 0 {
 		t.Fatalf("after reset: %+v", th)
 	}
 
@@ -236,7 +236,7 @@ func TestToolsStreamAndSurviveAProviderSwitch(t *testing.T) {
 		t.Fatalf("provider error: %v", err)
 	}
 	// The failed exchange isn't recorded, and the thread is free again.
-	if th, _ := e.svc.Thread(ctx, e.ws, null.Int{}); len(th.Messages) != 0 {
+	if th, _ := e.svc.Thread(ctx, e.ws, null.Int{}, ""); len(th.Messages) != 0 {
 		t.Fatalf("failed exchange recorded: %+v", th.Messages)
 	}
 
@@ -351,30 +351,30 @@ func TestOneReplyAtATimePerThread(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	id := e.addKey(t, e.ann, NewKey{Provider: "anthropic", APIKey: "sk-ant-1"})
-	p, err := e.svc.Prepare(ctx, e.ws, null.Int{}, id, "hi")
+	p, err := e.svc.Prepare(ctx, e.ws, null.Int{}, "", id, "hi")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.Prepare(ctx, e.ws, null.Int{}, id, "hi"); apperr.KindOf(err) != apperr.KindConflict {
+	if _, err := e.svc.Prepare(ctx, e.ws, null.Int{}, "", id, "hi"); apperr.KindOf(err) != apperr.KindConflict {
 		t.Fatalf("second reply: %v", err)
 	}
 	// Another user's thread isn't blocked.
 	bob := e.ws
 	bob.UserID = e.bob
 	bobKey := e.addKey(t, e.bob, NewKey{Provider: "anthropic", APIKey: "sk-ant-2"})
-	if _, err := e.svc.Prepare(ctx, bob, null.Int{}, bobKey, "hi"); err != nil {
+	if _, err := e.svc.Prepare(ctx, bob, null.Int{}, "", bobKey, "hi"); err != nil {
 		t.Fatal(err)
 	}
 	// Nor can one use someone else's key.
-	if _, err := e.svc.Prepare(ctx, bob, null.Int{}, id, "hi"); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := e.svc.Prepare(ctx, bob, null.Int{}, "", id, "hi"); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("someone else's key: %v", err)
 	}
 	e.svc.Abandon(p)
-	if _, err := e.svc.Prepare(ctx, e.ws, null.Int{}, id, "hi"); err != nil {
+	if _, err := e.svc.Prepare(ctx, e.ws, null.Int{}, "", id, "hi"); err != nil {
 		t.Fatalf("after abandon: %v", err)
 	}
 	for _, msg := range []string{" ", strings.Repeat("x", 20_001)} {
-		if _, err := e.svc.Prepare(ctx, bob, null.Int{}, bobKey, msg); apperr.KindOf(err) != apperr.KindInvalid {
+		if _, err := e.svc.Prepare(ctx, bob, null.Int{}, "", bobKey, msg); apperr.KindOf(err) != apperr.KindInvalid {
 			t.Errorf("message %d chars: %v", len(msg), err)
 		}
 	}
@@ -426,7 +426,7 @@ func TestNotebookContext(t *testing.T) {
 	if got != want {
 		t.Fatalf("context:\n%s\nwant:\n%s", got, want)
 	}
-	if _, err := e.svc.Thread(ctx, e.ws, null.IntFrom(nb.ID+100)); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := e.svc.Thread(ctx, e.ws, null.IntFrom(nb.ID+100), ""); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("unknown notebook: %v", err)
 	}
 }

@@ -1,6 +1,6 @@
-// Package assistant is the bring-your-own-key AI assistant: a conversation per notebook (or workspace)
-// and user, a tool loop that reads the workspace as its read-only login, and cells it proposes for the
-// user to add.
+// Package assistant is the bring-your-own-key AI assistant: a conversation per notebook (or workspace),
+// user and mode, a tool loop that reads the workspace as its read-only login, and cells it proposes for
+// the user to add. In cube-only mode (always, for viewers) it may only list and query cubes.
 package assistant
 
 import (
@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -37,6 +38,31 @@ const system = `You help people analyze data in a workspace of a data workbench.
 - Be brief. Lead with the answer, show SQL in ` + "```sql" + ` blocks, and mention assumptions you made about the data.
 `
 
+// cubeSystem is the prompt of cube-only mode, where list_cubes and query_cube are the only tools.
+const cubeSystem = `You answer questions about a workspace's data for someone reading a report. You can only use the
+workspace's cubes: list_cubes shows their measures (the agreed metric definitions), dimensions and segments, and
+query_cube queries them. There is no SQL and nothing you can add to the report.
+
+- Start with list_cubes. Answer only from query_cube results; never guess or compute numbers the cubes didn't return.
+- Members may carry descriptions with caveats and units: follow them, and mention one when it affects the answer.
+- If the cubes can't answer the question (no measure or dimension for it), say so plainly and say what they can
+  answer instead.
+- The person sees each query you ran (measures, dimensions, filters) and its result as a table, so don't repeat
+  the table: lead with the answer in a sentence or two, and mention filters, date ranges or assumptions you chose.
+`
+
+// cubeTools are the only tools of cube-only mode: they read through the cubes' measures and joins.
+var cubeTools = []string{"list_cubes", "query_cube"}
+
+// ModeFor is the mode a caller gets: viewers always ask cubes only; others get what they asked for
+// (the notebook mode by default).
+func ModeFor(access entities.WorkspaceAccess, requested entities.AIMode) entities.AIMode {
+	if !access.Role.AtLeast(entities.RoleEditor) || requested == entities.AIModeCubes {
+		return entities.AIModeCubes
+	}
+	return entities.AIModeNotebook
+}
+
 const (
 	maxMessage = 20_000
 	// A thread whose reply started longer ago than this is treated as abandoned.
@@ -47,6 +73,7 @@ const (
 type toolRunner interface {
 	Specs() []ToolSpec
 	Run(ctx context.Context, access entities.WorkspaceAccess, call ToolCall, sink Sink) (ToolOutput, error)
+	HasCubes(ctx context.Context, access entities.WorkspaceAccess) (bool, error)
 }
 
 // Service runs conversations.
@@ -70,17 +97,17 @@ func NewService(tx tx.Runner, threads domain.AIThreadRepo, notebooks *notebook.S
 	return &Service{tx: tx, threads: threads, notebooks: notebooks, chains: chains, keys: keys, tools: tools, cfg: cfg, busy: map[int64]time.Time{}}
 }
 
-// Thread is the caller's conversation for the notebook (null: the free-standing one), created when
-// missing.
-func (s *Service) Thread(ctx context.Context, access entities.WorkspaceAccess, notebookID null.Int) (Thread, error) {
-	t, err := s.thread(ctx, access, notebookID)
+// Thread is the caller's conversation for the notebook (null: the free-standing one) in the mode
+// they get (ModeFor), created when missing.
+func (s *Service) Thread(ctx context.Context, access entities.WorkspaceAccess, notebookID null.Int, mode entities.AIMode) (Thread, error) {
+	t, err := s.thread(ctx, access, notebookID, ModeFor(access, mode))
 	if err != nil {
 		return Thread{}, err
 	}
 	return threadOf(t)
 }
 
-func (s *Service) thread(ctx context.Context, access entities.WorkspaceAccess, notebookID null.Int) (entities.AIThread, error) {
+func (s *Service) thread(ctx context.Context, access entities.WorkspaceAccess, notebookID null.Int, mode entities.AIMode) (entities.AIThread, error) {
 	if notebookID.Valid {
 		if _, err := s.notebooks.Get(ctx, access, notebookID.Int64); err != nil {
 			return entities.AIThread{}, err
@@ -89,13 +116,13 @@ func (s *Service) thread(ctx context.Context, access entities.WorkspaceAccess, n
 	var t entities.AIThread
 	err := s.tx.Execute(ctx, func(ctx context.Context) error {
 		var err error
-		t, err = s.threads.Find(ctx, access.WorkspaceID(), notebookID, access.UserID)
+		t, err = s.threads.Find(ctx, access.WorkspaceID(), notebookID, access.UserID, mode)
 		if !errors.Is(err, entities.ErrNotFound) {
 			return err
 		}
 		now := time.Now().UTC()
 		t = entities.AIThread{
-			WorkspaceID: access.WorkspaceID(), NotebookID: notebookID, UserID: access.UserID, Transcript: []byte("[]"),
+			WorkspaceID: access.WorkspaceID(), NotebookID: notebookID, UserID: access.UserID, Mode: mode, Transcript: []byte("[]"),
 			CreatedAt: now, UpdatedAt: now,
 		}
 		t.ID, err = s.threads.Create(ctx, t)
@@ -104,9 +131,9 @@ func (s *Service) thread(ctx context.Context, access entities.WorkspaceAccess, n
 	return t, err
 }
 
-// Reset forgets the conversation.
-func (s *Service) Reset(ctx context.Context, access entities.WorkspaceAccess, notebookID null.Int) error {
-	t, err := s.thread(ctx, access, notebookID)
+// Reset forgets the conversation (in the mode the caller gets).
+func (s *Service) Reset(ctx context.Context, access entities.WorkspaceAccess, notebookID null.Int, mode entities.AIMode) error {
+	t, err := s.thread(ctx, access, notebookID, ModeFor(access, mode))
 	if err != nil {
 		return err
 	}
@@ -117,24 +144,36 @@ func (s *Service) Reset(ctx context.Context, access entities.WorkspaceAccess, no
 type Prepared struct {
 	access     entities.WorkspaceAccess
 	notebookID null.Int
+	mode       entities.AIMode
 	key        Resolved
 	thread     entities.AIThread
 	text       string
 }
 
 // Prepare checks everything that can fail before a reply starts, so the caller gets an ordinary error.
-func (s *Service) Prepare(ctx context.Context, access entities.WorkspaceAccess, notebookID null.Int, keyID int64, text string) (Prepared, error) {
+// The mode is the one the caller gets (ModeFor), not necessarily the one asked for.
+func (s *Service) Prepare(ctx context.Context, access entities.WorkspaceAccess, notebookID null.Int, mode entities.AIMode, keyID int64, text string) (Prepared, error) {
 	if strings.TrimSpace(text) == "" {
 		return Prepared{}, apperr.Invalid("Say something")
 	}
 	if len([]rune(text)) > maxMessage {
 		return Prepared{}, apperr.Invalid("Message too long")
 	}
+	mode = ModeFor(access, mode)
+	if mode == entities.AIModeCubes {
+		has, err := s.tools.HasCubes(ctx, access)
+		if err != nil {
+			return Prepared{}, err
+		}
+		if !has {
+			return Prepared{}, apperr.Invalid("This workspace has no cubes yet, so there is nothing to answer questions from")
+		}
+	}
 	key, err := s.keys.Resolve(ctx, access.UserID, keyID)
 	if err != nil {
 		return Prepared{}, err
 	}
-	t, err := s.thread(ctx, access, notebookID)
+	t, err := s.thread(ctx, access, notebookID, mode)
 	if err != nil {
 		return Prepared{}, err
 	}
@@ -145,7 +184,7 @@ func (s *Service) Prepare(ctx context.Context, access entities.WorkspaceAccess, 
 		return Prepared{}, apperr.Conflict("The assistant is still answering in this thread")
 	}
 	s.busy[t.ID] = now
-	return Prepared{access: access, notebookID: notebookID, key: key, thread: t, text: text}, nil
+	return Prepared{access: access, notebookID: notebookID, mode: mode, key: key, thread: t, text: text}, nil
 }
 
 // Abandon releases a prepared request that won't run.
@@ -180,20 +219,24 @@ func (s *Service) Run(ctx context.Context, p Prepared, sink Sink) (err error) {
 		}
 		h = rebuild(step, transcript)
 	}
-	user, err := s.withContext(ctx, p.access, p.notebookID, p.text)
-	if err != nil {
+	prompt, specs, allowed := system, s.tools.Specs(), func(string) bool { return true }
+	user := p.text
+	if p.mode == entities.AIModeCubes {
+		// The tools offered and the tools run are both limited: a model asking for another one is refused.
+		prompt, allowed = cubeSystem, func(name string) bool { return slices.Contains(cubeTools, name) }
+		specs = slices.DeleteFunc(specs, func(t ToolSpec) bool { return !allowed(t.Name) })
+	} else if user, err = s.withContext(ctx, p.access, p.notebookID, p.text); err != nil {
 		return err
 	}
 	h = step.appendUser(h, user)
 
 	rec := &recorder{out: sink, entry: Entry{Role: "assistant"}}
-	specs := s.tools.Specs()
 	rounds := s.cfg.LLM.MaxToolRounds
 	finished := false
 	var runErr error
 	for round := 0; round < rounds && ctx.Err() == nil; round++ {
 		var r StepResult
-		h, r, runErr = step.step(ctx, h, system, specs, rec)
+		h, r, runErr = step.step(ctx, h, prompt, specs, rec)
 		if runErr != nil {
 			break
 		}
@@ -209,6 +252,12 @@ func (s *Service) Run(ctx context.Context, p Prepared, sink Sink) (err error) {
 				continue
 			}
 			rec.Tool(c.Name, c.Input)
+			if !allowed(c.Name) {
+				out := ToolOutput{Call: c, Content: "Not available: only " + strings.Join(cubeTools, " and ") + " can be used here.", Error: true}
+				rec.ToolResult(c.Name, false, out.Content)
+				outputs = append(outputs, out)
+				continue
+			}
 			out, err := s.tools.Run(ctx, p.access, c, rec)
 			if err != nil {
 				if ctx.Err() == nil {

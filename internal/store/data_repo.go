@@ -251,7 +251,7 @@ func NewAIThreadRepo(db *DB) *AIThreadRepo { return &AIThreadRepo{db: db} }
 
 func toAIThread(r sqlcdb.AiThread) entities.AIThread {
 	t := entities.AIThread{
-		ID: r.ID, WorkspaceID: r.WorkspaceID, NotebookID: r.NotebookID, UserID: r.UserID,
+		ID: r.ID, WorkspaceID: r.WorkspaceID, NotebookID: r.NotebookID, UserID: r.UserID, Mode: entities.AIMode(r.Mode),
 		Transcript: []byte(r.Transcript), NativeFor: r.NativeFor, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 	if r.Native.Valid {
@@ -260,9 +260,9 @@ func toAIThread(r sqlcdb.AiThread) entities.AIThread {
 	return t
 }
 
-func (r *AIThreadRepo) Find(ctx context.Context, workspaceID int64, notebookID null.Int, userID int64) (entities.AIThread, error) {
+func (r *AIThreadRepo) Find(ctx context.Context, workspaceID int64, notebookID null.Int, userID int64, mode entities.AIMode) (entities.AIThread, error) {
 	row, err := queries.FindAIThread(ctx, r.db.conn(ctx), sqlcdb.FindAIThreadParams{
-		WorkspaceID: workspaceID, UserID: userID, NotebookID: notebookID,
+		WorkspaceID: workspaceID, UserID: userID, NotebookID: notebookID, Mode: string(mode),
 	})
 	return one(row, err, toAIThread)
 }
@@ -274,7 +274,7 @@ func (r *AIThreadRepo) Get(ctx context.Context, id int64) (entities.AIThread, er
 
 func (r *AIThreadRepo) Create(ctx context.Context, t entities.AIThread) (int64, error) {
 	return queries.CreateAIThread(ctx, r.db.conn(ctx), sqlcdb.CreateAIThreadParams{
-		WorkspaceID: t.WorkspaceID, NotebookID: t.NotebookID, UserID: t.UserID, Transcript: transcript(t.Transcript),
+		WorkspaceID: t.WorkspaceID, NotebookID: t.NotebookID, UserID: t.UserID, Mode: string(t.Mode), Transcript: transcript(t.Transcript),
 		Native: null.NewString(string(t.Native), t.Native != nil), NativeFor: t.NativeFor, CreatedAt: t.CreatedAt,
 		UpdatedAt: t.UpdatedAt,
 	})

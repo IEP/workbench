@@ -20,6 +20,7 @@ type AiThread struct {
 	NativeFor   null.String
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Mode        string
 }
 
 type Analysis struct {

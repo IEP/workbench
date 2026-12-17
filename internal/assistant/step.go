@@ -80,6 +80,8 @@ type Sink interface {
 	Proposal(p Proposal)
 	// Notice is something the user should know that isn't the model's text (a refusal, a cut-off answer).
 	Notice(text string)
+	// CubeQuery is the cube query the current tool call ran, as JSON with its row limit.
+	CubeQuery(query string)
 }
 
 // mustJSON marshals a message this package built (maps of strings and JSON values, SDK params).

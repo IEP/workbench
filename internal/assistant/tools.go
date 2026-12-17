@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -237,7 +238,7 @@ func (t *Tools) run(ctx context.Context, access entities.WorkspaceAccess, call T
 		}
 	case "query_cube":
 		if t.cubes != nil {
-			return t.queryCube(ctx, access, in)
+			return t.queryCube(ctx, access, in, sink)
 		}
 	}
 	return "", badInput("Unknown tool %s", call.Name)
@@ -482,6 +483,18 @@ func limitArg(in map[string]any, def int) int {
 
 func clamp(v, lo, hi int) int { return max(lo, min(hi, v)) }
 
+// HasCubes reports whether the workspace has a cube to ask (one whose YAML still validates).
+func (t *Tools) HasCubes(ctx context.Context, access entities.WorkspaceAccess) (bool, error) {
+	if t.cubes == nil {
+		return false, nil
+	}
+	all, err := t.cubes.List(ctx, access)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(all, func(in cube.Info) bool { return in.Model.Name != "" }), nil
+}
+
 // listCubes describes each cube: its members with their types and descriptions.
 func (t *Tools) listCubes(ctx context.Context, access entities.WorkspaceAccess) (string, error) {
 	all, err := t.cubes.List(ctx, access)
@@ -561,7 +574,7 @@ func notedColumns(cols []analysis.Column) int {
 }
 
 // queryCube compiles the query and runs it read-only.
-func (t *Tools) queryCube(ctx context.Context, access entities.WorkspaceAccess, in map[string]any) (string, error) {
+func (t *Tools) queryCube(ctx context.Context, access entities.WorkspaceAccess, in map[string]any, sink Sink) (string, error) {
 	limit := clamp(limitArg(in, 50), 1, 200)
 	args := maps.Clone(in)
 	delete(args, "limit")
@@ -581,11 +594,14 @@ func (t *Tools) queryCube(ctx context.Context, access entities.WorkspaceAccess, 
 	if err != nil {
 		return "", err
 	}
+	ran := q
+	ran.Limit = int64(limit)
+	sink.CubeQuery(ran.JSON())
 	var sb strings.Builder
 	sb.WriteString(rows)
 	if c.PreAggregation != "" {
 		fmt.Fprintf(&sb, "\n(served from pre-aggregation %s, built %s)", c.PreAggregation, c.RefreshedAt.UTC().Format(time.RFC3339))
 	}
-	fmt.Fprintf(&sb, "\nQuery as JSON (for propose_cell kind cube): %s", q.JSON())
+	fmt.Fprintf(&sb, "\nThe query that ran, as JSON: %s", q.JSON())
 	return sb.String(), nil
 }

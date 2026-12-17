@@ -1,6 +1,6 @@
 import { type QueryClient, keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { redirect } from '@tanstack/react-router'
-import { ApiError, api, type Cell } from './api'
+import { ApiError, api, type AssistantMode, type Cell } from './api'
 
 export const sessionQuery = queryOptions({ queryKey: ['session'], queryFn: api.session, staleTime: 60_000 })
 export const tablesQuery = (ws: number) => queryOptions({ queryKey: ['tables', ws], queryFn: () => api.tables(ws) })
@@ -44,8 +44,8 @@ export async function requireSession(qc: QueryClient, next?: string) {
 }
 export const tokensQuery = queryOptions({ queryKey: ['tokens'], queryFn: api.tokens })
 export const llmKeysQuery = queryOptions({ queryKey: ['llm-keys'], queryFn: api.llmKeys })
-export const assistantThreadQuery = (wsId: number, notebookId?: number) =>
-  queryOptions({ queryKey: ['assistant', wsId, notebookId ?? null], queryFn: () => api.assistantThread(wsId, notebookId) })
+export const assistantThreadQuery = (wsId: number, notebookId?: number, mode?: AssistantMode) =>
+  queryOptions({ queryKey: ['assistant', wsId, notebookId ?? null, mode ?? null], queryFn: () => api.assistantThread(wsId, notebookId, mode) })
 export const cubesQuery = (ws: number) =>
   queryOptions({
     queryKey: ['cubes', ws],

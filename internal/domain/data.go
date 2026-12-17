@@ -93,7 +93,7 @@ type CubeRepo interface {
 
 // AIThreadRepo stores assistant conversations.
 type AIThreadRepo interface {
-	Find(ctx context.Context, workspaceID int64, notebookID null.Int, userID int64) (entities.AIThread, error)
+	Find(ctx context.Context, workspaceID int64, notebookID null.Int, userID int64, mode entities.AIMode) (entities.AIThread, error)
 	Get(ctx context.Context, id int64) (entities.AIThread, error)
 	Create(ctx context.Context, t entities.AIThread) (int64, error)
 	Update(ctx context.Context, t entities.AIThread) error

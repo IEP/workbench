@@ -296,7 +296,8 @@ export type AdminUser = Plain<authPb.AdminUser>
 export type AuthStatus = Plain<authPb.GetAuthStatusResponse>
 export type QueryEstimate = Plain<queryPb.EstimateQueryResponse>
 export type QueryProblem = Plain<queryPb.QueryProblem>
-export type ToolUse = { name: string; input: unknown; ok?: boolean; summary?: string }
+/** A tool the assistant called; query_cube carries the cube query that ran (JSON, with its row limit). */
+export type ToolUse = { name: string; input: unknown; ok?: boolean; summary?: string; cubeQuery?: string }
 
 // Cubes (the semantic layer).
 /** A dimension, measure or segment; `name` is cube.member. */
@@ -369,12 +370,15 @@ export type ProposedCell =
 export type AssistantEntry =
   | { role: 'user'; text: string }
   | { role: 'assistant'; text: string; tools: ToolUse[]; proposals: ProposedCell[]; notices: string[] }
-export type AssistantThread = { id: number; notebookId: number | null; messages: AssistantEntry[] }
+/** notebook: every read-only tool, cells proposed. cubes: only cube queries, nothing proposed (viewers always). */
+export type AssistantMode = 'notebook' | 'cubes'
+export type AssistantThread = { id: number; notebookId: number | null; mode: AssistantMode; messages: AssistantEntry[] }
 export type AssistantEvent =
   | { type: 'text'; text: string }
   | { type: 'tool'; name: string; input: unknown }
   | { type: 'tool_result'; name: string; ok: boolean; summary: string }
   | { type: 'proposal'; cell: ProposedCell }
+  | { type: 'cube_query'; query: string }
   | { type: 'notice'; text: string }
   | { type: 'error'; message: string }
   | { type: 'done' }
@@ -638,7 +642,10 @@ function toProposedCell(p: Plain<assistantPb.ProposedCell>): ProposedCell {
 const toAssistantEntry = (e: Plain<assistantPb.AssistantEntry>): AssistantEntry =>
   e.role === 'user'
     ? { role: 'user', text: e.text }
-    : { role: 'assistant', text: e.text, tools: e.tools.map((t) => ({ ...t, ok: und(t.ok), summary: und(t.summary) })), proposals: e.proposals.map(toProposedCell), notices: e.notices }
+    : { role: 'assistant', text: e.text, tools: e.tools.map((t) => ({ ...t, ok: und(t.ok), summary: und(t.summary), cubeQuery: und(t.cubeQuery) })), proposals: e.proposals.map(toProposedCell), notices: e.notices }
+
+const toMode = (m?: AssistantMode) =>
+  m === 'cubes' ? assistantPb.AssistantMode.CUBES : m === 'notebook' ? assistantPb.AssistantMode.NOTEBOOK : assistantPb.AssistantMode.UNSPECIFIED
 
 function toAssistantEvent(e: assistantPb.AskResponse['event']): AssistantEvent | null {
   switch (e.case) {
@@ -646,6 +653,7 @@ function toAssistantEvent(e: assistantPb.AskResponse['event']): AssistantEvent |
     case 'tool': return { type: 'tool', name: e.value.name, input: plain(e.value).input }
     case 'toolResult': return { type: 'tool_result', name: e.value.name, ok: e.value.ok, summary: e.value.summary }
     case 'proposal': return { type: 'proposal', cell: toProposedCell(plain(e.value)) }
+    case 'cubeQuery': return { type: 'cube_query', query: e.value }
     case 'notice': return { type: 'notice', text: e.value }
     case 'error': return { type: 'error', message: e.value }
     case 'done': return { type: 'done' }
@@ -742,12 +750,12 @@ export async function downloadExport(wsId: number, sql: string, format: ExportFo
 /** Streams the assistant's reply, one event per message. */
 export async function askAssistant(
   wsId: number,
-  body: { keyId: number; message: string; notebookId?: number },
+  body: { keyId: number; message: string; notebookId?: number; mode?: AssistantMode },
   onEvent: (e: AssistantEvent) => void,
   signal: AbortSignal,
 ) {
   const messages = rpc.assistant.ask(
-    { workspaceId: big(wsId), keyId: big(body.keyId), message: body.message, notebookId: optBig(body.notebookId) },
+    { workspaceId: big(wsId), keyId: big(body.keyId), message: body.message, notebookId: optBig(body.notebookId), mode: toMode(body.mode) },
     { signal },
   )
   for await (const m of stream(messages)) {
@@ -786,14 +794,17 @@ export const api = {
   addLlmKey: async (k: { provider: Provider; label?: string; model?: string; baseUrl?: string; apiKey: string }) =>
     must((await rpc.account.addProviderKey(k)).key, 'key'),
   deleteLlmKey: async (id: number) => void (await rpc.account.deleteProviderKey({ id: big(id) })),
-  assistantThread: async (wsId: number, notebookId?: number): Promise<AssistantThread> => {
-    const { thread } = await rpc.assistant.getThread({ ...W(wsId), notebookId: optBig(notebookId) })
+  assistantThread: async (wsId: number, notebookId?: number, mode?: AssistantMode): Promise<AssistantThread> => {
+    const { thread } = await rpc.assistant.getThread({ ...W(wsId), notebookId: optBig(notebookId), mode: toMode(mode) })
     return thread
-      ? { id: thread.id, notebookId: thread.notebookId, messages: thread.messages.map(toAssistantEntry) }
-      : { id: 0, notebookId: notebookId ?? null, messages: [] }
+      ? {
+          id: thread.id, notebookId: thread.notebookId, messages: thread.messages.map(toAssistantEntry),
+          mode: thread.mode === assistantPb.AssistantMode.CUBES ? 'cubes' : 'notebook',
+        }
+      : { id: 0, notebookId: notebookId ?? null, mode: mode ?? 'notebook', messages: [] }
   },
-  resetAssistant: async (wsId: number, notebookId?: number) =>
-    void (await rpc.assistant.resetThread({ ...W(wsId), notebookId: optBig(notebookId) })),
+  resetAssistant: async (wsId: number, notebookId?: number, mode?: AssistantMode) =>
+    void (await rpc.assistant.resetThread({ ...W(wsId), notebookId: optBig(notebookId), mode: toMode(mode) })),
 
   adminUsers: async () => (await rpc.admin.listUsers({})).users,
   createUser: async (u: { username: string; displayName?: string; password: string; admin: boolean }) =>

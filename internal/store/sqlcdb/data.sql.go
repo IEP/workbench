@@ -24,8 +24,8 @@ func (q *Queries) CountDataSourcesUsingConnection(ctx context.Context, db DBTX, 
 }
 
 const createAIThread = `-- name: CreateAIThread :one
-INSERT INTO ai_thread (workspace_id, notebook_id, user_id, transcript, native, native_for, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO ai_thread (workspace_id, notebook_id, user_id, mode, transcript, native, native_for, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id
 `
 
@@ -33,6 +33,7 @@ type CreateAIThreadParams struct {
 	WorkspaceID int64
 	NotebookID  null.Int
 	UserID      int64
+	Mode        string
 	Transcript  string
 	Native      null.String
 	NativeFor   null.String
@@ -45,6 +46,7 @@ func (q *Queries) CreateAIThread(ctx context.Context, db DBTX, arg CreateAIThrea
 		arg.WorkspaceID,
 		arg.NotebookID,
 		arg.UserID,
+		arg.Mode,
 		arg.Transcript,
 		arg.Native,
 		arg.NativeFor,
@@ -267,9 +269,9 @@ func (q *Queries) DeleteImportDraft(ctx context.Context, db DBTX, id string) err
 }
 
 const findAIThread = `-- name: FindAIThread :one
-SELECT id, workspace_id, notebook_id, user_id, transcript, native, native_for, created_at, updated_at FROM ai_thread
+SELECT id, workspace_id, notebook_id, user_id, transcript, native, native_for, created_at, updated_at, mode FROM ai_thread
 WHERE workspace_id = ?1 AND user_id = ?2
-  AND notebook_id IS ?3
+  AND notebook_id IS ?3 AND mode = ?4
 ORDER BY id LIMIT 1
 `
 
@@ -277,10 +279,16 @@ type FindAIThreadParams struct {
 	WorkspaceID int64
 	UserID      int64
 	NotebookID  null.Int
+	Mode        string
 }
 
 func (q *Queries) FindAIThread(ctx context.Context, db DBTX, arg FindAIThreadParams) (AiThread, error) {
-	row := db.QueryRowContext(ctx, findAIThread, arg.WorkspaceID, arg.UserID, arg.NotebookID)
+	row := db.QueryRowContext(ctx, findAIThread,
+		arg.WorkspaceID,
+		arg.UserID,
+		arg.NotebookID,
+		arg.Mode,
+	)
 	var i AiThread
 	err := row.Scan(
 		&i.ID,
@@ -292,12 +300,13 @@ func (q *Queries) FindAIThread(ctx context.Context, db DBTX, arg FindAIThreadPar
 		&i.NativeFor,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Mode,
 	)
 	return i, err
 }
 
 const getAIThread = `-- name: GetAIThread :one
-SELECT id, workspace_id, notebook_id, user_id, transcript, native, native_for, created_at, updated_at FROM ai_thread WHERE id = ?
+SELECT id, workspace_id, notebook_id, user_id, transcript, native, native_for, created_at, updated_at, mode FROM ai_thread WHERE id = ?
 `
 
 func (q *Queries) GetAIThread(ctx context.Context, db DBTX, id int64) (AiThread, error) {
@@ -313,6 +322,7 @@ func (q *Queries) GetAIThread(ctx context.Context, db DBTX, id int64) (AiThread,
 		&i.NativeFor,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Mode,
 	)
 	return i, err
 }

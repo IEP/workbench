@@ -93,12 +93,12 @@ SELECT * FROM analysis WHERE refresh_every_minutes IS NOT NULL ORDER BY id;
 -- name: FindAIThread :one
 SELECT * FROM ai_thread
 WHERE workspace_id = sqlc.arg(workspace_id) AND user_id = sqlc.arg(user_id)
-  AND notebook_id IS sqlc.narg(notebook_id)
+  AND notebook_id IS sqlc.narg(notebook_id) AND mode = sqlc.arg(mode)
 ORDER BY id LIMIT 1;
 
 -- name: CreateAIThread :one
-INSERT INTO ai_thread (workspace_id, notebook_id, user_id, transcript, native, native_for, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO ai_thread (workspace_id, notebook_id, user_id, mode, transcript, native, native_for, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id;
 
 -- name: UpdateAIThread :exec

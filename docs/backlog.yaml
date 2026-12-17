@@ -139,7 +139,7 @@
     semantic layer's measures and joins instead of free SQL.
   category: [self-service, modeling]
   priority: medium
-  done: false
+  done: true
 
 - name: Chart annotations and series breaks
   description: >-
