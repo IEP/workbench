@@ -449,7 +449,9 @@ type TableDetail struct {
 	// The table's note; empty when it has none.
 	Description string `protobuf:"bytes,13,opt,name=description,proto3" json:"description,omitempty"`
 	// A reference table: edited cell by cell (GetReferenceRows, EditReferenceTable).
-	Editable      bool `protobuf:"varint,14,opt,name=editable,proto3" json:"editable,omitempty"`
+	Editable bool `protobuf:"varint,14,opt,name=editable,proto3" json:"editable,omitempty"`
+	// A system table: the entity registry's copy, rebuilt by the server (change the registry instead).
+	System        bool `protobuf:"varint,15,opt,name=system,proto3" json:"system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -578,6 +580,13 @@ func (x *TableDetail) GetDescription() string {
 func (x *TableDetail) GetEditable() bool {
 	if x != nil {
 		return x.Editable
+	}
+	return false
+}
+
+func (x *TableDetail) GetSystem() bool {
+	if x != nil {
+		return x.System
 	}
 	return false
 }
@@ -3597,7 +3606,7 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0e\n" +
-	"\f_status_note\"\x95\x04\n" +
+	"\f_status_note\"\xad\x04\n" +
 	"\vTableDetail\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.workbench.v1.TableKindR\x04kind\x12\x16\n" +
@@ -3614,7 +3623,8 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\bschedule\x18\v \x01(\v2\x1d.workbench.v1.RefreshScheduleR\bschedule\x12\x17\n" +
 	"\x04cube\x18\f \x01(\tH\x02R\x04cube\x88\x01\x01\x12 \n" +
 	"\vdescription\x18\r \x01(\tR\vdescription\x12\x1a\n" +
-	"\beditable\x18\x0e \x01(\bR\beditableB\a\n" +
+	"\beditable\x18\x0e \x01(\bR\beditable\x12\x16\n" +
+	"\x06system\x18\x0f \x01(\bR\x06systemB\a\n" +
 	"\x05_rowsB\b\n" +
 	"\x06_bytesB\a\n" +
 	"\x05_cube\"H\n" +

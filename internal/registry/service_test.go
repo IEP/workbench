@@ -376,6 +376,15 @@ func TestUsersTableKept(t *testing.T) {
 			t.Fatalf("%s isn't a system table: %v", name, err)
 		}
 	}
+	list, err := e.catalog.List(e.ctx, e.access)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tbl := range list {
+		if tbl.System != (tbl.Name != "my_aliases") {
+			t.Errorf("listed %s with system %v", tbl.Name, tbl.System)
+		}
+	}
 	if _, err := e.catalog.Delete(e.ctx, e.access, "registry_aliases", false); apperr.KindOf(err) != apperr.KindConflict {
 		t.Fatalf("dropping the copy: %v", err)
 	}

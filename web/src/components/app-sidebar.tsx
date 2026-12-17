@@ -7,7 +7,7 @@ import {
   TerminalSquareIcon, TriangleAlertIcon, UploadIcon, UsersIcon, WorkflowIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type NotebookSummary, type Session, type TableInfo, type Workspace } from '@/lib/api'
+import { api, type NotebookSummary, type Session, type TableInfo, type Workspace, userTables } from '@/lib/api'
 import { cubesQuery, tablesQuery } from '@/lib/queries'
 import type { FolderNode } from '@/lib/folders'
 import { FolderMenuContent, NotebookMenuContent } from '@/components/notebook/folders'
@@ -237,7 +237,8 @@ function SemanticModels({ wsId, canEdit }: { wsId: number; canEdit: boolean }) {
 const TABLE_ICON = { source: DatabaseIcon, analysis: WorkflowIcon, view: EyeIcon, table: TableIcon } as const
 
 function Tables({ wsId }: { wsId: number }) {
-  const { data = [], isSuccess } = useQuery(tablesQuery(wsId))
+  const { data: all = [], isSuccess } = useQuery(tablesQuery(wsId))
+  const data = userTables(all)
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel>Tables</SidebarGroupLabel>

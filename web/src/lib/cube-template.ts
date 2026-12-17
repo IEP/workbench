@@ -1,4 +1,4 @@
-import type { Cube, TableInfo } from './api'
+import { type Cube, type TableInfo, userTables } from './api'
 import { isNumericType, isTemporalType } from './query-runner'
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/
@@ -50,7 +50,7 @@ export type CubeSpec = {
 const isKey = (c: string) => /(^id$|_id$|^id_)/i.test(c)
 
 /** Tables a cube can be built on: not a cube's own rollup, not a parameterized analysis, with columns. */
-export const cubeSourceTables = (tables: TableInfo[]) => tables.filter((t) => !t.cube && t.engine !== 'Macro' && t.columns.length > 0)
+export const cubeSourceTables = (tables: TableInfo[]) => userTables(tables).filter((t) => !t.cube && t.engine !== 'Macro' && t.columns.length > 0)
 
 /** A unique cube name for table (not taken by a cube, and not "new", the editor's own address). */
 export function cubeNameFor(table: string, taken: string[]) {

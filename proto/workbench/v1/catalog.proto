@@ -138,6 +138,8 @@ message TableDetail {
   string description = 13;
   // A reference table: edited cell by cell (GetReferenceRows, EditReferenceTable).
   bool editable = 14;
+  // A system table: the entity registry's copy, rebuilt by the server (change the registry instead).
+  bool system = 15;
 }
 
 message GetTableRequest {

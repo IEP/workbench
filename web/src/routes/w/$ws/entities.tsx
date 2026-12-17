@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertCircleIcon, DownloadIcon, GlobeIcon, PlusIcon, SearchCheckIcon, Trash2Icon, UploadIcon, XIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type EntityCounts, type EntityGroup, type EntityKind, type EntityMatch, type EntityRegistry, type GroupMember } from '@/lib/api'
+import { api, type EntityCounts, type EntityGroup, type EntityKind, type EntityMatch, type EntityRegistry, type GroupMember, userTables } from '@/lib/api'
 import { entityRegistryQuery, tablesQuery } from '@/lib/queries'
 import { formatCount } from '@/lib/utils'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -386,7 +386,7 @@ function MatchTab({ wsId, reg, canEdit, onChanged }: { wsId: number; reg: Entity
       <div className="flex flex-wrap items-center gap-2">
         <Select value={table} onValueChange={(t) => { setTable(t); setColumn(''); setReport(null) }}>
           <SelectTrigger className="w-60"><SelectValue placeholder="Table" /></SelectTrigger>
-          <SelectContent>{tables?.map((t) => <SelectItem key={t.name} value={t.name}>{t.name}</SelectItem>)}</SelectContent>
+          <SelectContent>{userTables(tables ?? []).map((t) => <SelectItem key={t.name} value={t.name}>{t.name}</SelectItem>)}</SelectContent>
         </Select>
         <Select value={column} onValueChange={(c) => { setColumn(c); setReport(null) }} disabled={!table}>
           <SelectTrigger className="w-48"><SelectValue placeholder="Column" /></SelectTrigger>

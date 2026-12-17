@@ -58,6 +58,9 @@ message TableInfo {
   optional string cube = 6;
   // The table's note; empty when it has none.
   string description = 7;
+  // A system table: the entity registry's copy, rebuilt by the server. Queryable, but table lists leave
+  // it out.
+  bool system = 8;
 }
 
 message Source {

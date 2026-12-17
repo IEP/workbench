@@ -247,6 +247,11 @@ export type Session = Omit<Plain<authPb.GetSessionResponse>, 'user'> & { user: P
 /** description is the column's note (a caveat, a unit, how it may be summed); '' when it has none. */
 export type Column = Plain<commonPb.Column>
 export type TableInfo = Plain<commonPb.TableInfo>
+/**
+ * The tables to browse and pick from: system tables (the entity registry's copy, rebuilt by the server) are left
+ * out. SQL completion, the table page and lineage keep them: they're still queryable.
+ */
+export const userTables = <T extends { system: boolean }>(tables: T[]) => tables.filter((t) => !t.system)
 /** A workspace macro (CREATE MACRO): a shared function such as yoy(a, b). One signature per overload. */
 export type Macro = Plain<catalogPb.Macro>
 /** What a workspace takes on disk, by part, and the memory its database holds now (null: not open). */

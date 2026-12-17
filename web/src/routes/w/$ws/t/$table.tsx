@@ -232,7 +232,7 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
   })
   // A reference table isn't rebuilt from its source: that would drop its edits.
   const canRefresh = canEdit && !detail.editable && ((an && an.materialization === 'table') || src?.refreshable)
-  const canMakeEditable = canEdit && !detail.editable && !an && !cube && detail.engine === 'Table'
+  const canMakeEditable = canEdit && !detail.editable && !an && !cube && !detail.system && detail.engine === 'Table'
   return (
     <div className="border-b px-6 pt-5 pb-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -240,6 +240,11 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
         <Badge variant="outline">{detail.kind}{an ? ` · ${an.materialization}` : ''}</Badge>
         {an && <AnalysisStatusBadge status={an.status} note={an.statusNote} />}
         {detail.editable && <Badge variant="secondary" title="Edited cell by cell; rows keyed by _row_id">reference · editable</Badge>}
+        {detail.system && (
+          <Badge variant="secondary" asChild title="The entity registry's copy, rebuilt by the server whenever the registry changes">
+            <Link to="/w/$ws/entities" params={{ ws: String(wsId) }}>system · entity registry</Link>
+          </Badge>
+        )}
         {cube && (
           <Badge variant="run" asChild>
             <Link to="/w/$ws/cubes/$cube" params={{ ws: String(wsId), cube }}>pre-aggregation of {cube}</Link>
@@ -272,7 +277,7 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
           <Button size="sm" variant="ghost" asChild>
             <Link to="/w/$ws/lineage" params={{ ws: String(wsId) }} search={{ focus: detail.name }}><GitForkIcon /> Lineage</Link>
           </Button>
-          {canEdit && !cube && <Button size="icon-sm" variant="ghost" onClick={() => setDeleting(true)} aria-label="Delete table"><Trash2Icon /></Button>}
+          {canEdit && !cube && !detail.system && <Button size="icon-sm" variant="ghost" onClick={() => setDeleting(true)} aria-label="Delete table"><Trash2Icon /></Button>}
         </div>
       </div>
       {detail.description && (

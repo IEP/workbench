@@ -194,7 +194,7 @@ func tableDetailToProto(t analysis.Table) *v1.TableDetail {
 	d := &v1.TableDetail{
 		Name: t.Name, Kind: tableKindToProto(t.Kind), Engine: t.Engine, Rows: t.Rows.Ptr(), Bytes: t.Bytes.Ptr(),
 		DependsOn: t.DependsOn, UsedBy: t.UsedBy, Description: t.Description, Columns: columnsToProto(t.Columns),
-		Editable: t.Editable,
+		Editable: t.Editable, System: t.System,
 	}
 	if t.Cube != "" {
 		d.Cube = &t.Cube
