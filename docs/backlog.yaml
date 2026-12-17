@@ -147,7 +147,7 @@
     series breaks" (2.4) from the panel-model design.
   category: [output, collaboration]
   priority: low
-  done: false
+  done: true
 
 - name: Comments on cells and charts
   description: >-

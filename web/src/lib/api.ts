@@ -129,7 +129,12 @@ export type CellKind = 'sql' | 'chart' | 'markdown' | 'ai' | 'cube'
 export type ChartType = 'bar' | 'line' | 'area' | 'scatter' | 'pie' | 'combo' | 'histogram' | 'heatmap' | 'kpi'
 /** Labels, when set, replace column names: axis titles, and value names (legend, tooltip, KPI caption) by y column. */
 export type ChartLabels = { xLabel?: string; yLabel?: string; labels?: Record<string, string> }
-export type ChartConfig = { sourceCellId?: number; type?: ChartType; x?: string; y?: string[] } & ChartLabels
+/**
+ * A date marked on a chart whose x axis is a date. An event is a dashed line with its label; a break is a solid
+ * line where the data's definition changes, and lines don't join across it.
+ */
+export type ChartAnnotation = { x: string; label: string; kind?: 'event' | 'break' }
+export type ChartConfig = { sourceCellId?: number; type?: ChartType; x?: string; y?: string[]; annotations?: ChartAnnotation[] } & ChartLabels
 export type Cell = {
   id: number
   position: number
