@@ -24,7 +24,7 @@ This server has **no MCP endpoint**. Agents use the `workbench` command-line cli
 - `workbench tables list`, `workbench tables describe <table>` — what data there is
 - `workbench query check "<sql>"` — does it parse, and do its tables, columns and functions exist (nothing runs; prints `LINE:COLUMN: Kind: message` and exits 1 on a problem)
 - `workbench query estimate "<sql>"`, then `workbench query run "<sql>" -n 100` — query with a row limit
-- `workbench cubes list`, `workbench cubes query -m <cube.measure> -d <cube.dimension>` — the workspace's agreed metrics, if it defines any
+- `workbench cubes list`, `workbench cubes query -m <cube.measure> -d <cube.dimension>` — the workspace's agreed metrics, if it defines any; on a panel (entity × year data) a measure takes a modifier after a colon instead of window SQL: `-m ei.co2:yoy -d ei.entity -d ei.year`, `-m 'ei.co2:cagr(2015,2025)' -d ei.entity` (also diff, index(Y), rank, share_of(m), peak, peak_year, first_year_above(x), years_between(a,b)); `workbench cubes scaffold TABLE --panel` writes a panel cube's YAML
 - `workbench notebooks list`, `workbench notebooks show <notebook> --markdown` — existing work
 - `workbench search <words or "a phrase">` — where text appears: notebooks, cell SQL, analyses, cubes, macros, tables, columns and notes (case-insensitive substrings; every word must match, a quoted argument is one phrase)
 - `workbench tables rows|set|add-row|history <table>` — edit a reference table (a small hand-kept table, made editable with `workbench tables editable <table>`) cell by cell, with a history

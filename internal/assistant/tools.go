@@ -126,14 +126,20 @@ func (t *Tools) Specs() []ToolSpec {
 		ToolSpec{
 			Name: "list_cubes",
 			Description: "The workspace's cubes: agreed metric definitions (measures) and the dimensions they can be broken down by. " +
-				"Members are named cube.member.",
+				"Members are named cube.member. Panels (entity × year × measure data) have entity and year dimensions, and their " +
+				"measures take modifiers in query_cube (cube.member:yoy).",
 		},
 		ToolSpec{
 			Name: "query_cube",
 			Description: "Query cubes by measures and dimensions; get the first rows as TSV with a header. " +
-				"Prefer it over hand-written SQL for metrics a cube defines.",
+				"Prefer it over hand-written SQL for metrics a cube defines. A panel's measures take a modifier after a colon " +
+				"instead of hand-written window functions: per row, by year (needs the panel's year dimension): " +
+				"yoy (change in %), diff, index(1990), rank (among entities, per year; needs entity), share_of(cube.measure) " +
+				"(no year needed); one row per entity: cagr(2015,2025), peak, peak_year, first_year_above(10), years_between(1,10). " +
+				"Year filters apply after the modifiers. Per-row and per-entity modifiers can't share a query, and per-entity " +
+				"ones can't sit next to plain measures. Order by a modified measure by its full name.",
 			Properties: []Property{
-				{Name: "measures", Schema: strs("Measures, as cube.member")},
+				{Name: "measures", Schema: strs("Measures, as cube.member; on a panel optionally with a modifier: cube.member:yoy")},
 				{Name: "dimensions", Schema: strs("Dimensions to group by, as cube.member")},
 				{Name: "time_dimensions", Schema: map[string]any{
 					"type": "array", "description": "Time dimensions: group by a granularity and/or filter to a date range",
@@ -506,11 +512,22 @@ func (t *Tools) listCubes(ctx context.Context, access entities.WorkspaceAccess) 
 			}
 			fmt.Fprintf(&sb, "  joins (its dimensions can be used with this cube's measures): %s\n", strings.Join(names, ", "))
 		}
+		if m.Panel.Defined() {
+			fmt.Fprintf(&sb, "  panel: one value per %s.entity and %s.year; its measures take modifiers (%s.<measure>:yoy), "+
+				"and unlisted measure values are reachable by their slug (\"Wind generation\" → %s.wind_generation)\n", m.Name, m.Name, m.Name, m.Name)
+		}
 		for _, d := range m.Dimensions {
 			fmt.Fprintf(&sb, "  dimension %s.%s %s%s\n", m.Name, d.Name, d.Type, describeMember(d.Title, d.Description))
 		}
 		for _, x := range m.Measures {
-			fmt.Fprintf(&sb, "  measure %s.%s (%s)%s\n", m.Name, x.Name, x.Type, describeMember(x.Title, x.Description))
+			unit := ""
+			if x.Unit != "" {
+				unit = " [" + x.Unit + "]"
+			}
+			if x.Panel.NonAdditive {
+				unit += " (not additive: group by entity or filter to one)"
+			}
+			fmt.Fprintf(&sb, "  measure %s.%s (%s)%s%s\n", m.Name, x.Name, x.Type, unit, describeMember(x.Title, x.Description))
 		}
 		for _, s := range m.Segments {
 			fmt.Fprintf(&sb, "  segment %s.%s%s\n", m.Name, s.Name, describeMember(s.Title, s.Description))

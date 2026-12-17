@@ -218,6 +218,45 @@ pre_aggregations:
 
 In `sql`, a bare column belongs to the cube. `{CUBE}` is the cube itself, `{member}` is another of its members, and `{customers}` or `{customers.country}` refer to a joined cube. A cube's name can't change. A cube can't be deleted from the CLI.
 
+### Panels and modifiers
+
+A panel is a cube over a long table with one value per entity, year and measure (country × year × sheet → value). Its `panel:` block derives the dimensions `entity` and `year` (an integer, never truncated to a date) and one measure per measure value, so you never pivot with `max(value) FILTER (WHERE sheet = …)` by hand:
+
+```sh
+workbench cubes scaffold ei_series --panel -o ei.yaml   # lists every measure value; guesses the columns unless given (--entity, --time, --measure, --value, --unit)
+workbench cubes apply -f ei.yaml
+```
+
+```yaml
+name: ei
+sql_table: ei_series
+panel:
+  entity: country      # columns of the table
+  time: year
+  measure: sheet
+  value: value
+  measures:            # optional: values not listed are reachable by slug ("Wind generation" → ei.wind_generation)
+    co2: { from: "CO2 from Energy", unit: Mt }
+    ci:  { from: "Carbon intensity", unit: t/TJ, additive: false }   # never summed: refused over several entities
+measures:
+  - {name: share_solar, type: number, sql: "100.0 * {solar_generation} / {electricity_generation}"}
+```
+
+A panel's measures take a modifier after a colon instead of hand-written window functions. Quote the ones with parentheses:
+
+```sh
+workbench cubes query -m ei.co2 -m ei.co2:yoy -d ei.entity -d ei.year --filter 'ei.year>=2000'
+workbench cubes query -m 'ei.co2:index(1990)' -m ei.co2:rank -d ei.entity -d ei.year
+workbench cubes query -m 'ei.co2:cagr(2015,2025)' -m ei.co2:peak_year -d ei.entity --order 'ei.co2:cagr(2015,2025):desc'
+workbench cubes query -m 'ei.share_solar:years_between(1,10)' -d ei.entity
+```
+
+- Per row, by year (needs `-d ei.year`): `yoy` (change from the previous year, %), `diff` (in the measure's unit), `index(1990)` (value ÷ 1990's × 100), `rank` (1 = largest among entities, per year; needs `-d ei.entity`), `share_of(ei.other)` (value ÷ another measure × 100; no year needed).
+- One row per entity: `cagr(2015,2025)` (%), `peak`, `peak_year` (the first on a tie), `first_year_above(10)`, `years_between(1,10)`.
+- Year filters apply after the modifiers, so a YoY for 2000 still compares with 1999 and `index(1990)` works with `ei.year>=2000`. A missing year gives NULL (no change across a gap), never a two-year change.
+- Per-row and per-entity modifiers go in separate queries; per-entity ones can't sit next to plain measures. Modifiers can't be filtered on; order by them with their full name. The result column is the measure with its modifier (`ei.co2:yoy`).
+- A measure marked `additive: false` is refused when a row would combine several entities: group by `ei.entity` or filter it to one entity.
+
 ## Imports
 
 ```sh

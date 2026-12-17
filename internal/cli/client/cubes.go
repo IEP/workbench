@@ -77,7 +77,7 @@ func (a *app) cubesCmd() *cobra.Command {
 	show.Flags().BoolVar(&rawYAML, "yaml", false, "print only the cube's YAML")
 
 	return group("cubes", "Cubes: measures and dimensions over the workspace's tables, defined in YAML", []string{"cube"},
-		list, show, a.cubeValidateCmd(), a.cubeApplyCmd(), a.cubeRefreshCmd(), a.cubeQueryCmd())
+		list, show, a.cubeValidateCmd(), a.cubeApplyCmd(), a.cubeRefreshCmd(), a.cubeQueryCmd(), a.cubeScaffoldCmd())
 }
 
 func writeCube(w io.Writer, c *v1.Cube) error {
@@ -95,6 +95,9 @@ func writeCube(w io.Writer, c *v1.Cube) error {
 	}
 	if len(c.DependsOn) > 0 {
 		fmt.Fprintf(&sb, "reads: %s\n", strings.Join(c.DependsOn, ", "))
+	}
+	if c.Panel != nil {
+		fmt.Fprintf(&sb, "panel: by %s and %s; measures take modifiers such as :yoy (see %s)\n", c.Panel.EntityDimension, c.Panel.YearDimension, cmdLine("cubes query --help"))
 	}
 	for _, p := range c.Problems {
 		fmt.Fprintf(&sb, "problem: %s\n", problemText(p))
@@ -117,7 +120,11 @@ func writeCube(w io.Writer, c *v1.Cube) error {
 		}
 		t := newTable(w, "  MEMBER", "TYPE", "TITLE", "DESCRIPTION")
 		for _, m := range ms {
-			t.row("  "+m.Name, orDash(m.Type), m.Title, orDash(oneLine(m.Description)))
+			title := m.Title
+			if m.Unit != "" {
+				title += " (" + m.Unit + ")"
+			}
+			t.row("  "+m.Name, orDash(m.Type), title, orDash(oneLine(m.Description)))
 		}
 		return t.flush()
 	}
@@ -397,11 +404,18 @@ func (a *app) cubeQueryCmd() *cobra.Command {
 			"filter values as parameters) and runs like `query run`; a pre-aggregation serves it when one\n" +
 			"covers it. --from-json reads a whole query (as a cube cell keeps it).\n\n" +
 			"Filters: member=a,b  member!=a  member>10  member>=10  member<10  member<=10  member~text\n" +
-			"         member!~text  member^=prefix  member:set  member:not_set  member:in_date_range:2026-01-01,2026-01-31",
+			"         member!~text  member^=prefix  member:set  member:not_set  member:in_date_range:2026-01-01,2026-01-31\n\n" +
+			"Panels (cubes with a panel: block) have an entity and a year dimension, and their measures take a\n" +
+			"modifier after a colon. Per row, by year (needs -d CUBE.year): yoy (change in %), diff, index(1990),\n" +
+			"rank (among entities, per year), share_of(measure) (no year needed). One row per entity: cagr(2015,2025),\n" +
+			"peak, peak_year, first_year_above(10), years_between(1,10). Year filters apply after the modifiers;\n" +
+			"per-row and per-entity modifiers go in separate queries. Quote modifiers with parentheses in the shell.",
 		Example: "  workbench cubes query -m orders.revenue -d customers.country\n" +
 			"  workbench cubes query -m orders.count -t orders.created_at:month --filter orders.status=paid,shipped\n" +
 			"  workbench cubes query -m orders.revenue -t orders.created_at:day:2026-01-01..2026-01-31 --order orders.revenue:desc -n 10\n" +
-			"  workbench cubes query --from-json query.json --sql",
+			"  workbench cubes query --from-json query.json --sql\n" +
+			"  workbench cubes query -m ei.co2:yoy -d ei.entity -d ei.year --filter 'ei.year>=2000'\n" +
+			"  workbench cubes query -m 'ei.co2:cagr(2015,2025)' -d ei.entity --order 'ei.co2:cagr(2015,2025):desc'",
 		Args: cobra.NoArgs,
 		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, _ []string) error {
 			req := &v1.CompileCubeQueryRequest{}
@@ -431,11 +445,8 @@ func (a *app) cubeQueryCmd() *cobra.Command {
 					q.Filters = append(q.Filters, cf)
 				}
 				for _, o := range order {
-					member, dir, _ := strings.Cut(o, ":")
-					if dir != "" && dir != "asc" && dir != "desc" {
-						return usageError("--order %q: member, member:asc or member:desc", o)
-					}
-					q.Order = append(q.Order, &v1.CubeOrder{Member: member, Desc: dir == "desc"})
+					member, desc := parseOrder(o)
+					q.Order = append(q.Order, &v1.CubeOrder{Member: member, Desc: desc})
 				}
 				if len(q.Measures) == 0 && len(q.Dimensions) == 0 && len(q.TimeDimensions) == 0 {
 					return usageError("pick at least one measure (-m) or dimension (-d, -t)")
@@ -465,7 +476,7 @@ func (a *app) cubeQueryCmd() *cobra.Command {
 		}),
 	}
 	f := cmd.Flags()
-	f.StringArrayVarP(&measures, "measure", "m", nil, "measure as cube.member (repeatable)")
+	f.StringArrayVarP(&measures, "measure", "m", nil, "measure as cube.member, on a panel with a modifier: cube.member:yoy (repeatable)")
 	f.StringArrayVarP(&dims, "dimension", "d", nil, "dimension as cube.member (repeatable)")
 	f.StringArrayVarP(&times, "time", "t", nil, "time dimension: cube.member:granularity[:from..to] (hour, day, week, month, quarter, year)")
 	f.StringArrayVar(&filters, "filter", nil, "filter, e.g. orders.status=paid (repeatable; see above)")
@@ -475,6 +486,19 @@ func (a *app) cubeQueryCmd() *cobra.Command {
 	f.BoolVar(&showSQL, "sql", false, "print the compiled SQL and its parameters instead of running it")
 	f.StringVar(&file, "from-json", "", "read the whole query as JSON from a file (- for stdin)")
 	return cmd
+}
+
+// parseOrder reads member, member:asc or member:desc; a member may itself have a colon (ei.co2:yoy).
+func parseOrder(s string) (string, bool) {
+	if i := strings.LastIndex(s, ":"); i >= 0 {
+		switch s[i+1:] {
+		case "asc":
+			return s[:i], false
+		case "desc":
+			return s[:i], true
+		}
+	}
+	return s, false
 }
 
 func writeCompiled(w io.Writer, c *v1.CompileCubeQueryResponse) error {

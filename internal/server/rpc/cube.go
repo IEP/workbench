@@ -154,7 +154,7 @@ func (h *CubeHandler) CompileCubeQuery(ctx context.Context, req *connect.Request
 	}
 	out := &v1.CompileCubeQueryResponse{Sql: c.SQL, Params: c.Params, Json: q.JSON()}
 	for _, col := range c.Columns {
-		out.Columns = append(out.Columns, &v1.CubeColumn{Key: col.Key, Title: col.Title, Type: col.Type, Format: col.Format, Kind: col.Kind})
+		out.Columns = append(out.Columns, &v1.CubeColumn{Key: col.Key, Title: col.Title, Type: col.Type, Format: col.Format, Kind: col.Kind, Unit: col.Unit})
 	}
 	if c.PreAggregation != "" {
 		out.PreAggregation = &c.PreAggregation
@@ -211,6 +211,7 @@ func cubeToProto(in cube.Info) *v1.Cube {
 	for _, x := range m.Measures {
 		p.Measures = append(p.Measures, &v1.CubeMember{
 			Name: name + "." + x.Name, Title: cube.TitleOr(x.Title, x.Name), Description: x.Description, Type: x.Type, Format: x.Format,
+			Unit: x.Unit,
 		})
 	}
 	for _, s := range m.Segments {
@@ -218,6 +219,9 @@ func cubeToProto(in cube.Info) *v1.Cube {
 	}
 	for _, j := range m.Joins {
 		p.Joins = append(p.Joins, j.Name)
+	}
+	if m.Panel.Defined() {
+		p.Panel = &v1.CubePanel{EntityDimension: name + "." + cube.PanelEntity, YearDimension: name + "." + cube.PanelYear}
 	}
 	for _, pa := range m.PreAggregations {
 		pp := &v1.PreAggregation{

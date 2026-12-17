@@ -382,7 +382,11 @@ func (s *Service) probe(ctx context.Context, access entities.WorkspaceAccess, sc
 			}
 		}
 		for _, x := range m.Measures {
-			if _, msg, err := check(Query{Measures: []string{m.Name + "." + x.Name}, Limit: 1}); err != nil {
+			q := Query{Measures: []string{m.Name + "." + x.Name}, Limit: 1}
+			if m.Panel.Defined() {
+				q.Dimensions = []string{panelEntity(m.Name)} // a non-additive measure is refused over entities
+			}
+			if _, msg, err := check(q); err != nil {
 				return nil, nil, err
 			} else if msg != "" {
 				ps = append(ps, Problem{Line: x.Line, Message: fmt.Sprintf("measure '%s': %s", x.Name, msg)})

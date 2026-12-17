@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/cube.proto.
  */
 export const file_workbench_v1_cube: GenFile = /*@__PURE__*/
-  fileDesc("Chd3b3JrYmVuY2gvdjEvY3ViZS5wcm90bxIMd29ya2JlbmNoLnYxIvwDCgRDdWJlEgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDAoEeWFtbBgFIAEoCRIsCgpkaW1lbnNpb25zGAYgAygLMhgud29ya2JlbmNoLnYxLkN1YmVNZW1iZXISKgoIbWVhc3VyZXMYByADKAsyGC53b3JrYmVuY2gudjEuQ3ViZU1lbWJlchIqCghzZWdtZW50cxgIIAMoCzIYLndvcmtiZW5jaC52MS5DdWJlTWVtYmVyEg0KBWpvaW5zGAkgAygJEjYKEHByZV9hZ2dyZWdhdGlvbnMYCiADKAsyHC53b3JrYmVuY2gudjEuUHJlQWdncmVnYXRpb24SEgoKZGVwZW5kc19vbhgLIAMoCRIuCgpjcmVhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCghwcm9ibGVtcxgOIAMoCzIZLndvcmtiZW5jaC52MS5DdWJlUHJvYmxlbRIQCghidWlsZGluZxgPIAEoCBIYCgtidWlsZF9lcnJvchgQIAEoCUgAiAEBQg4KDF9idWlsZF9lcnJvciJxCgpDdWJlTWVtYmVyEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDAoEdHlwZRgEIAEoCRIOCgZmb3JtYXQYBSABKAkSEwoLcHJpbWFyeV9rZXkYBiABKAgirQIKDlByZUFnZ3JlZ2F0aW9uEgwKBG5hbWUYASABKAkSDQoFdGFibGUYAiABKAkSEAoIbWVhc3VyZXMYAyADKAkSEgoKZGltZW5zaW9ucxgEIAMoCRIWCg50aW1lX2RpbWVuc2lvbhgFIAEoCRITCgtncmFudWxhcml0eRgGIAEoCRINCgVyZWFkeRgHIAEoCBIwCgxyZWZyZXNoZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiIKFXJlZnJlc2hfZXZlcnlfbWludXRlcxgJIAEoBUgAiAEBEhoKDXJlZnJlc2hfZXJyb3IYCiABKAlIAYgBAUIYChZfcmVmcmVzaF9ldmVyeV9taW51dGVzQhAKDl9yZWZyZXNoX2Vycm9yIiwKC0N1YmVQcm9ibGVtEgwKBGxpbmUYASABKAUSDwoHbWVzc2FnZRgCIAEoCSIoChBMaXN0Q3ViZXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyI2ChFMaXN0Q3ViZXNSZXNwb25zZRIhCgVjdWJlcxgBIAMoCzISLndvcmtiZW5jaC52MS5DdWJlIjQKDkdldEN1YmVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIjMKD0dldEN1YmVSZXNwb25zZRIgCgRjdWJlGAEgASgLMhIud29ya2JlbmNoLnYxLkN1YmUiVQoTVmFsaWRhdGVDdWJlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEeWFtbBgCIAEoCRIRCgRuYW1lGAMgASgJSACIAQFCBwoFX25hbWUiZQoUVmFsaWRhdGVDdWJlUmVzcG9uc2USKwoIcHJvYmxlbXMYASADKAsyGS53b3JrYmVuY2gudjEuQ3ViZVByb2JsZW0SIAoEY3ViZRgCIAEoCzISLndvcmtiZW5jaC52MS5DdWJlIjcKEUNyZWF0ZUN1YmVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgR5YW1sGAIgASgJIkgKEkNyZWF0ZUN1YmVSZXNwb25zZRIgCgRjdWJlGAEgASgLMhIud29ya2JlbmNoLnYxLkN1YmUSEAoId2FybmluZ3MYAiADKAkiRQoRVXBkYXRlQ3ViZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDAoEeWFtbBgDIAEoCSJIChJVcGRhdGVDdWJlUmVzcG9uc2USIAoEY3ViZRgBIAEoCzISLndvcmtiZW5jaC52MS5DdWJlEhAKCHdhcm5pbmdzGAIgAygJIjcKEURlbGV0ZUN1YmVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIiYKEkRlbGV0ZUN1YmVSZXNwb25zZRIQCgh3YXJuaW5ncxgBIAMoCSJQChxSZWZyZXNoUHJlQWdncmVnYXRpb25SZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRjdWJlGAIgASgJEgwKBG5hbWUYAyABKAkiUgodUmVmcmVzaFByZUFnZ3JlZ2F0aW9uUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCRIgCgRjdWJlGAIgASgLMhIud29ya2JlbmNoLnYxLkN1YmUi3wEKCUN1YmVRdWVyeRIQCghtZWFzdXJlcxgBIAMoCRISCgpkaW1lbnNpb25zGAIgAygJEjgKD3RpbWVfZGltZW5zaW9ucxgDIAMoCzIfLndvcmtiZW5jaC52MS5DdWJlVGltZURpbWVuc2lvbhIpCgdmaWx0ZXJzGAQgAygLMhgud29ya2JlbmNoLnYxLkN1YmVGaWx0ZXISEAoIc2VnbWVudHMYBSADKAkSJgoFb3JkZXIYBiADKAsyFy53b3JrYmVuY2gudjEuQ3ViZU9yZGVyEg0KBWxpbWl0GAcgASgDIk8KEUN1YmVUaW1lRGltZW5zaW9uEhEKCWRpbWVuc2lvbhgBIAEoCRITCgtncmFudWxhcml0eRgCIAEoCRISCgpkYXRlX3JhbmdlGAMgAygJIj4KCkN1YmVGaWx0ZXISDgoGbWVtYmVyGAEgASgJEhAKCG9wZXJhdG9yGAIgASgJEg4KBnZhbHVlcxgDIAMoCSIpCglDdWJlT3JkZXISDgoGbWVtYmVyGAEgASgJEgwKBGRlc2MYAiABKAginwEKF0NvbXBpbGVDdWJlUXVlcnlSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxItCgpjdWJlX3F1ZXJ5GAIgASgLMhcud29ya2JlbmNoLnYxLkN1YmVRdWVyeUgAEg4KBGpzb24YAyABKAlIABIXCgpkcmFmdF95YW1sGAQgASgJSAGIAQFCBwoFcXVlcnlCDQoLX2RyYWZ0X3lhbWwiVAoKQ3ViZUNvbHVtbhILCgNrZXkYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEdHlwZRgDIAEoCRIOCgZmb3JtYXQYBCABKAkSDAoEa2luZBgFIAEoCSK3AgoYQ29tcGlsZUN1YmVRdWVyeVJlc3BvbnNlEgsKA3NxbBgBIAEoCRJCCgZwYXJhbXMYAiADKAsyMi53b3JrYmVuY2gudjEuQ29tcGlsZUN1YmVRdWVyeVJlc3BvbnNlLlBhcmFtc0VudHJ5EikKB2NvbHVtbnMYAyADKAsyGC53b3JrYmVuY2gudjEuQ3ViZUNvbHVtbhIcCg9wcmVfYWdncmVnYXRpb24YBCABKAlIAIgBARIwCgxyZWZyZXNoZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGpzb24YBiABKAkaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUISChBfcHJlX2FnZ3JlZ2F0aW9uMtYFCgtDdWJlU2VydmljZRJRCglMaXN0Q3ViZXMSHi53b3JrYmVuY2gudjEuTGlzdEN1YmVzUmVxdWVzdBofLndvcmtiZW5jaC52MS5MaXN0Q3ViZXNSZXNwb25zZSIDkAIBEksKB0dldEN1YmUSHC53b3JrYmVuY2gudjEuR2V0Q3ViZVJlcXVlc3QaHS53b3JrYmVuY2gudjEuR2V0Q3ViZVJlc3BvbnNlIgOQAgESWgoMVmFsaWRhdGVDdWJlEiEud29ya2JlbmNoLnYxLlZhbGlkYXRlQ3ViZVJlcXVlc3QaIi53b3JrYmVuY2gudjEuVmFsaWRhdGVDdWJlUmVzcG9uc2UiA5ACARJPCgpDcmVhdGVDdWJlEh8ud29ya2JlbmNoLnYxLkNyZWF0ZUN1YmVSZXF1ZXN0GiAud29ya2JlbmNoLnYxLkNyZWF0ZUN1YmVSZXNwb25zZRJPCgpVcGRhdGVDdWJlEh8ud29ya2JlbmNoLnYxLlVwZGF0ZUN1YmVSZXF1ZXN0GiAud29ya2JlbmNoLnYxLlVwZGF0ZUN1YmVSZXNwb25zZRJPCgpEZWxldGVDdWJlEh8ud29ya2JlbmNoLnYxLkRlbGV0ZUN1YmVSZXF1ZXN0GiAud29ya2JlbmNoLnYxLkRlbGV0ZUN1YmVSZXNwb25zZRJwChVSZWZyZXNoUHJlQWdncmVnYXRpb24SKi53b3JrYmVuY2gudjEuUmVmcmVzaFByZUFnZ3JlZ2F0aW9uUmVxdWVzdBorLndvcmtiZW5jaC52MS5SZWZyZXNoUHJlQWdncmVnYXRpb25SZXNwb25zZRJmChBDb21waWxlQ3ViZVF1ZXJ5EiUud29ya2JlbmNoLnYxLkNvbXBpbGVDdWJlUXVlcnlSZXF1ZXN0GiYud29ya2JlbmNoLnYxLkNvbXBpbGVDdWJlUXVlcnlSZXNwb25zZSIDkAIBQjdaNWdpdGh1Yi5jb20vSUVQL3dvcmtiZW5jaC9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Chd3b3JrYmVuY2gvdjEvY3ViZS5wcm90bxIMd29ya2JlbmNoLnYxIrMECgRDdWJlEgoKAmlkGAEgASgDEgwKBG5hbWUYAiABKAkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDAoEeWFtbBgFIAEoCRIsCgpkaW1lbnNpb25zGAYgAygLMhgud29ya2JlbmNoLnYxLkN1YmVNZW1iZXISKgoIbWVhc3VyZXMYByADKAsyGC53b3JrYmVuY2gudjEuQ3ViZU1lbWJlchIqCghzZWdtZW50cxgIIAMoCzIYLndvcmtiZW5jaC52MS5DdWJlTWVtYmVyEg0KBWpvaW5zGAkgAygJEjYKEHByZV9hZ2dyZWdhdGlvbnMYCiADKAsyHC53b3JrYmVuY2gudjEuUHJlQWdncmVnYXRpb24SEgoKZGVwZW5kc19vbhgLIAMoCRIuCgpjcmVhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCghwcm9ibGVtcxgOIAMoCzIZLndvcmtiZW5jaC52MS5DdWJlUHJvYmxlbRIQCghidWlsZGluZxgPIAEoCBIYCgtidWlsZF9lcnJvchgQIAEoCUgAiAEBEisKBXBhbmVsGBEgASgLMhcud29ya2JlbmNoLnYxLkN1YmVQYW5lbEgBiAEBQg4KDF9idWlsZF9lcnJvckIICgZfcGFuZWwiPQoJQ3ViZVBhbmVsEhgKEGVudGl0eV9kaW1lbnNpb24YASABKAkSFgoOeWVhcl9kaW1lbnNpb24YAiABKAkifwoKQ3ViZU1lbWJlchIMCgRuYW1lGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEgwKBHR5cGUYBCABKAkSDgoGZm9ybWF0GAUgASgJEhMKC3ByaW1hcnlfa2V5GAYgASgIEgwKBHVuaXQYByABKAkirQIKDlByZUFnZ3JlZ2F0aW9uEgwKBG5hbWUYASABKAkSDQoFdGFibGUYAiABKAkSEAoIbWVhc3VyZXMYAyADKAkSEgoKZGltZW5zaW9ucxgEIAMoCRIWCg50aW1lX2RpbWVuc2lvbhgFIAEoCRITCgtncmFudWxhcml0eRgGIAEoCRINCgVyZWFkeRgHIAEoCBIwCgxyZWZyZXNoZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiIKFXJlZnJlc2hfZXZlcnlfbWludXRlcxgJIAEoBUgAiAEBEhoKDXJlZnJlc2hfZXJyb3IYCiABKAlIAYgBAUIYChZfcmVmcmVzaF9ldmVyeV9taW51dGVzQhAKDl9yZWZyZXNoX2Vycm9yIiwKC0N1YmVQcm9ibGVtEgwKBGxpbmUYASABKAUSDwoHbWVzc2FnZRgCIAEoCSIoChBMaXN0Q3ViZXNSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyI2ChFMaXN0Q3ViZXNSZXNwb25zZRIhCgVjdWJlcxgBIAMoCzISLndvcmtiZW5jaC52MS5DdWJlIjQKDkdldEN1YmVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIjMKD0dldEN1YmVSZXNwb25zZRIgCgRjdWJlGAEgASgLMhIud29ya2JlbmNoLnYxLkN1YmUiVQoTVmFsaWRhdGVDdWJlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEeWFtbBgCIAEoCRIRCgRuYW1lGAMgASgJSACIAQFCBwoFX25hbWUiZQoUVmFsaWRhdGVDdWJlUmVzcG9uc2USKwoIcHJvYmxlbXMYASADKAsyGS53b3JrYmVuY2gudjEuQ3ViZVByb2JsZW0SIAoEY3ViZRgCIAEoCzISLndvcmtiZW5jaC52MS5DdWJlIjcKEUNyZWF0ZUN1YmVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgR5YW1sGAIgASgJIkgKEkNyZWF0ZUN1YmVSZXNwb25zZRIgCgRjdWJlGAEgASgLMhIud29ya2JlbmNoLnYxLkN1YmUSEAoId2FybmluZ3MYAiADKAkiRQoRVXBkYXRlQ3ViZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDAoEeWFtbBgDIAEoCSJIChJVcGRhdGVDdWJlUmVzcG9uc2USIAoEY3ViZRgBIAEoCzISLndvcmtiZW5jaC52MS5DdWJlEhAKCHdhcm5pbmdzGAIgAygJIjcKEURlbGV0ZUN1YmVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIiYKEkRlbGV0ZUN1YmVSZXNwb25zZRIQCgh3YXJuaW5ncxgBIAMoCSJQChxSZWZyZXNoUHJlQWdncmVnYXRpb25SZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRjdWJlGAIgASgJEgwKBG5hbWUYAyABKAkiUgodUmVmcmVzaFByZUFnZ3JlZ2F0aW9uUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCRIgCgRjdWJlGAIgASgLMhIud29ya2JlbmNoLnYxLkN1YmUi3wEKCUN1YmVRdWVyeRIQCghtZWFzdXJlcxgBIAMoCRISCgpkaW1lbnNpb25zGAIgAygJEjgKD3RpbWVfZGltZW5zaW9ucxgDIAMoCzIfLndvcmtiZW5jaC52MS5DdWJlVGltZURpbWVuc2lvbhIpCgdmaWx0ZXJzGAQgAygLMhgud29ya2JlbmNoLnYxLkN1YmVGaWx0ZXISEAoIc2VnbWVudHMYBSADKAkSJgoFb3JkZXIYBiADKAsyFy53b3JrYmVuY2gudjEuQ3ViZU9yZGVyEg0KBWxpbWl0GAcgASgDIk8KEUN1YmVUaW1lRGltZW5zaW9uEhEKCWRpbWVuc2lvbhgBIAEoCRITCgtncmFudWxhcml0eRgCIAEoCRISCgpkYXRlX3JhbmdlGAMgAygJIj4KCkN1YmVGaWx0ZXISDgoGbWVtYmVyGAEgASgJEhAKCG9wZXJhdG9yGAIgASgJEg4KBnZhbHVlcxgDIAMoCSIpCglDdWJlT3JkZXISDgoGbWVtYmVyGAEgASgJEgwKBGRlc2MYAiABKAginwEKF0NvbXBpbGVDdWJlUXVlcnlSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxItCgpjdWJlX3F1ZXJ5GAIgASgLMhcud29ya2JlbmNoLnYxLkN1YmVRdWVyeUgAEg4KBGpzb24YAyABKAlIABIXCgpkcmFmdF95YW1sGAQgASgJSAGIAQFCBwoFcXVlcnlCDQoLX2RyYWZ0X3lhbWwiYgoKQ3ViZUNvbHVtbhILCgNrZXkYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEdHlwZRgDIAEoCRIOCgZmb3JtYXQYBCABKAkSDAoEa2luZBgFIAEoCRIMCgR1bml0GAYgASgJIrcCChhDb21waWxlQ3ViZVF1ZXJ5UmVzcG9uc2USCwoDc3FsGAEgASgJEkIKBnBhcmFtcxgCIAMoCzIyLndvcmtiZW5jaC52MS5Db21waWxlQ3ViZVF1ZXJ5UmVzcG9uc2UuUGFyYW1zRW50cnkSKQoHY29sdW1ucxgDIAMoCzIYLndvcmtiZW5jaC52MS5DdWJlQ29sdW1uEhwKD3ByZV9hZ2dyZWdhdGlvbhgEIAEoCUgAiAEBEjAKDHJlZnJlc2hlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEanNvbhgGIAEoCRotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQhIKEF9wcmVfYWdncmVnYXRpb24y1gUKC0N1YmVTZXJ2aWNlElEKCUxpc3RDdWJlcxIeLndvcmtiZW5jaC52MS5MaXN0Q3ViZXNSZXF1ZXN0Gh8ud29ya2JlbmNoLnYxLkxpc3RDdWJlc1Jlc3BvbnNlIgOQAgESSwoHR2V0Q3ViZRIcLndvcmtiZW5jaC52MS5HZXRDdWJlUmVxdWVzdBodLndvcmtiZW5jaC52MS5HZXRDdWJlUmVzcG9uc2UiA5ACARJaCgxWYWxpZGF0ZUN1YmUSIS53b3JrYmVuY2gudjEuVmFsaWRhdGVDdWJlUmVxdWVzdBoiLndvcmtiZW5jaC52MS5WYWxpZGF0ZUN1YmVSZXNwb25zZSIDkAIBEk8KCkNyZWF0ZUN1YmUSHy53b3JrYmVuY2gudjEuQ3JlYXRlQ3ViZVJlcXVlc3QaIC53b3JrYmVuY2gudjEuQ3JlYXRlQ3ViZVJlc3BvbnNlEk8KClVwZGF0ZUN1YmUSHy53b3JrYmVuY2gudjEuVXBkYXRlQ3ViZVJlcXVlc3QaIC53b3JrYmVuY2gudjEuVXBkYXRlQ3ViZVJlc3BvbnNlEk8KCkRlbGV0ZUN1YmUSHy53b3JrYmVuY2gudjEuRGVsZXRlQ3ViZVJlcXVlc3QaIC53b3JrYmVuY2gudjEuRGVsZXRlQ3ViZVJlc3BvbnNlEnAKFVJlZnJlc2hQcmVBZ2dyZWdhdGlvbhIqLndvcmtiZW5jaC52MS5SZWZyZXNoUHJlQWdncmVnYXRpb25SZXF1ZXN0Gisud29ya2JlbmNoLnYxLlJlZnJlc2hQcmVBZ2dyZWdhdGlvblJlc3BvbnNlEmYKEENvbXBpbGVDdWJlUXVlcnkSJS53b3JrYmVuY2gudjEuQ29tcGlsZUN1YmVRdWVyeVJlcXVlc3QaJi53b3JrYmVuY2gudjEuQ29tcGlsZUN1YmVRdWVyeVJlc3BvbnNlIgOQAgFCN1o1Z2l0aHViLmNvbS9JRVAvd29ya2JlbmNoL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message workbench.v1.Cube
@@ -108,6 +108,13 @@ export type Cube = Message<"workbench.v1.Cube"> & {
    * @generated from field: optional string build_error = 16;
    */
   buildError?: string | undefined;
+
+  /**
+   * Set when the cube is a panel (it has a panel: block): its measures take modifiers.
+   *
+   * @generated from field: optional workbench.v1.CubePanel panel = 17;
+   */
+  panel?: CubePanel | undefined;
 };
 
 /**
@@ -116,6 +123,35 @@ export type Cube = Message<"workbench.v1.Cube"> & {
  */
 export const CubeSchema: GenMessage<Cube> = /*@__PURE__*/
   messageDesc(file_workbench_v1_cube, 0);
+
+/**
+ * A panel: entity × year × measure, one value per row. Its measures take modifiers after a colon in a
+ * query's measures (ei.co2:yoy, ei.co2:cagr(2015,2025)).
+ *
+ * @generated from message workbench.v1.CubePanel
+ */
+export type CubePanel = Message<"workbench.v1.CubePanel"> & {
+  /**
+   * cube.entity
+   *
+   * @generated from field: string entity_dimension = 1;
+   */
+  entityDimension: string;
+
+  /**
+   * cube.year, a number
+   *
+   * @generated from field: string year_dimension = 2;
+   */
+  yearDimension: string;
+};
+
+/**
+ * Describes the message workbench.v1.CubePanel.
+ * Use `create(CubePanelSchema)` to create a new message.
+ */
+export const CubePanelSchema: GenMessage<CubePanel> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_cube, 1);
 
 /**
  * @generated from message workbench.v1.CubeMember
@@ -155,6 +191,13 @@ export type CubeMember = Message<"workbench.v1.CubeMember"> & {
    * @generated from field: bool primary_key = 6;
    */
   primaryKey: boolean;
+
+  /**
+   * A panel measure's unit, if given.
+   *
+   * @generated from field: string unit = 7;
+   */
+  unit: string;
 };
 
 /**
@@ -162,7 +205,7 @@ export type CubeMember = Message<"workbench.v1.CubeMember"> & {
  * Use `create(CubeMemberSchema)` to create a new message.
  */
 export const CubeMemberSchema: GenMessage<CubeMember> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 1);
+  messageDesc(file_workbench_v1_cube, 2);
 
 /**
  * @generated from message workbench.v1.PreAggregation
@@ -230,7 +273,7 @@ export type PreAggregation = Message<"workbench.v1.PreAggregation"> & {
  * Use `create(PreAggregationSchema)` to create a new message.
  */
 export const PreAggregationSchema: GenMessage<PreAggregation> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 2);
+  messageDesc(file_workbench_v1_cube, 3);
 
 /**
  * @generated from message workbench.v1.CubeProblem
@@ -254,7 +297,7 @@ export type CubeProblem = Message<"workbench.v1.CubeProblem"> & {
  * Use `create(CubeProblemSchema)` to create a new message.
  */
 export const CubeProblemSchema: GenMessage<CubeProblem> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 3);
+  messageDesc(file_workbench_v1_cube, 4);
 
 /**
  * @generated from message workbench.v1.ListCubesRequest
@@ -271,7 +314,7 @@ export type ListCubesRequest = Message<"workbench.v1.ListCubesRequest"> & {
  * Use `create(ListCubesRequestSchema)` to create a new message.
  */
 export const ListCubesRequestSchema: GenMessage<ListCubesRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 4);
+  messageDesc(file_workbench_v1_cube, 5);
 
 /**
  * @generated from message workbench.v1.ListCubesResponse
@@ -290,7 +333,7 @@ export type ListCubesResponse = Message<"workbench.v1.ListCubesResponse"> & {
  * Use `create(ListCubesResponseSchema)` to create a new message.
  */
 export const ListCubesResponseSchema: GenMessage<ListCubesResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 5);
+  messageDesc(file_workbench_v1_cube, 6);
 
 /**
  * @generated from message workbench.v1.GetCubeRequest
@@ -312,7 +355,7 @@ export type GetCubeRequest = Message<"workbench.v1.GetCubeRequest"> & {
  * Use `create(GetCubeRequestSchema)` to create a new message.
  */
 export const GetCubeRequestSchema: GenMessage<GetCubeRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 6);
+  messageDesc(file_workbench_v1_cube, 7);
 
 /**
  * @generated from message workbench.v1.GetCubeResponse
@@ -329,7 +372,7 @@ export type GetCubeResponse = Message<"workbench.v1.GetCubeResponse"> & {
  * Use `create(GetCubeResponseSchema)` to create a new message.
  */
 export const GetCubeResponseSchema: GenMessage<GetCubeResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 7);
+  messageDesc(file_workbench_v1_cube, 8);
 
 /**
  * @generated from message workbench.v1.ValidateCubeRequest
@@ -358,7 +401,7 @@ export type ValidateCubeRequest = Message<"workbench.v1.ValidateCubeRequest"> & 
  * Use `create(ValidateCubeRequestSchema)` to create a new message.
  */
 export const ValidateCubeRequestSchema: GenMessage<ValidateCubeRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 8);
+  messageDesc(file_workbench_v1_cube, 9);
 
 /**
  * @generated from message workbench.v1.ValidateCubeResponse
@@ -384,7 +427,7 @@ export type ValidateCubeResponse = Message<"workbench.v1.ValidateCubeResponse"> 
  * Use `create(ValidateCubeResponseSchema)` to create a new message.
  */
 export const ValidateCubeResponseSchema: GenMessage<ValidateCubeResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 9);
+  messageDesc(file_workbench_v1_cube, 10);
 
 /**
  * @generated from message workbench.v1.CreateCubeRequest
@@ -406,7 +449,7 @@ export type CreateCubeRequest = Message<"workbench.v1.CreateCubeRequest"> & {
  * Use `create(CreateCubeRequestSchema)` to create a new message.
  */
 export const CreateCubeRequestSchema: GenMessage<CreateCubeRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 10);
+  messageDesc(file_workbench_v1_cube, 11);
 
 /**
  * @generated from message workbench.v1.CreateCubeResponse
@@ -430,7 +473,7 @@ export type CreateCubeResponse = Message<"workbench.v1.CreateCubeResponse"> & {
  * Use `create(CreateCubeResponseSchema)` to create a new message.
  */
 export const CreateCubeResponseSchema: GenMessage<CreateCubeResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 11);
+  messageDesc(file_workbench_v1_cube, 12);
 
 /**
  * @generated from message workbench.v1.UpdateCubeRequest
@@ -457,7 +500,7 @@ export type UpdateCubeRequest = Message<"workbench.v1.UpdateCubeRequest"> & {
  * Use `create(UpdateCubeRequestSchema)` to create a new message.
  */
 export const UpdateCubeRequestSchema: GenMessage<UpdateCubeRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 12);
+  messageDesc(file_workbench_v1_cube, 13);
 
 /**
  * @generated from message workbench.v1.UpdateCubeResponse
@@ -479,7 +522,7 @@ export type UpdateCubeResponse = Message<"workbench.v1.UpdateCubeResponse"> & {
  * Use `create(UpdateCubeResponseSchema)` to create a new message.
  */
 export const UpdateCubeResponseSchema: GenMessage<UpdateCubeResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 13);
+  messageDesc(file_workbench_v1_cube, 14);
 
 /**
  * @generated from message workbench.v1.DeleteCubeRequest
@@ -501,7 +544,7 @@ export type DeleteCubeRequest = Message<"workbench.v1.DeleteCubeRequest"> & {
  * Use `create(DeleteCubeRequestSchema)` to create a new message.
  */
 export const DeleteCubeRequestSchema: GenMessage<DeleteCubeRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 14);
+  messageDesc(file_workbench_v1_cube, 15);
 
 /**
  * @generated from message workbench.v1.DeleteCubeResponse
@@ -520,7 +563,7 @@ export type DeleteCubeResponse = Message<"workbench.v1.DeleteCubeResponse"> & {
  * Use `create(DeleteCubeResponseSchema)` to create a new message.
  */
 export const DeleteCubeResponseSchema: GenMessage<DeleteCubeResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 15);
+  messageDesc(file_workbench_v1_cube, 16);
 
 /**
  * @generated from message workbench.v1.RefreshPreAggregationRequest
@@ -547,7 +590,7 @@ export type RefreshPreAggregationRequest = Message<"workbench.v1.RefreshPreAggre
  * Use `create(RefreshPreAggregationRequestSchema)` to create a new message.
  */
 export const RefreshPreAggregationRequestSchema: GenMessage<RefreshPreAggregationRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 16);
+  messageDesc(file_workbench_v1_cube, 17);
 
 /**
  * @generated from message workbench.v1.RefreshPreAggregationResponse
@@ -569,7 +612,7 @@ export type RefreshPreAggregationResponse = Message<"workbench.v1.RefreshPreAggr
  * Use `create(RefreshPreAggregationResponseSchema)` to create a new message.
  */
 export const RefreshPreAggregationResponseSchema: GenMessage<RefreshPreAggregationResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 17);
+  messageDesc(file_workbench_v1_cube, 18);
 
 /**
  * A cube query. Members are cube.member.
@@ -578,6 +621,10 @@ export const RefreshPreAggregationResponseSchema: GenMessage<RefreshPreAggregati
  */
 export type CubeQuery = Message<"workbench.v1.CubeQuery"> & {
   /**
+   * A panel's measures may carry a modifier after a colon: yoy, diff, index(Y), share_of(m), rank
+   * (per row, by year); cagr(a,b), peak, peak_year, first_year_above(x), years_between(a,b) (one row
+   * per entity).
+   *
    * @generated from field: repeated string measures = 1;
    */
   measures: string[];
@@ -618,7 +665,7 @@ export type CubeQuery = Message<"workbench.v1.CubeQuery"> & {
  * Use `create(CubeQuerySchema)` to create a new message.
  */
 export const CubeQuerySchema: GenMessage<CubeQuery> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 18);
+  messageDesc(file_workbench_v1_cube, 19);
 
 /**
  * @generated from message workbench.v1.CubeTimeDimension
@@ -649,7 +696,7 @@ export type CubeTimeDimension = Message<"workbench.v1.CubeTimeDimension"> & {
  * Use `create(CubeTimeDimensionSchema)` to create a new message.
  */
 export const CubeTimeDimensionSchema: GenMessage<CubeTimeDimension> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 19);
+  messageDesc(file_workbench_v1_cube, 20);
 
 /**
  * @generated from message workbench.v1.CubeFilter
@@ -679,7 +726,7 @@ export type CubeFilter = Message<"workbench.v1.CubeFilter"> & {
  * Use `create(CubeFilterSchema)` to create a new message.
  */
 export const CubeFilterSchema: GenMessage<CubeFilter> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 20);
+  messageDesc(file_workbench_v1_cube, 21);
 
 /**
  * @generated from message workbench.v1.CubeOrder
@@ -703,7 +750,7 @@ export type CubeOrder = Message<"workbench.v1.CubeOrder"> & {
  * Use `create(CubeOrderSchema)` to create a new message.
  */
 export const CubeOrderSchema: GenMessage<CubeOrder> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 21);
+  messageDesc(file_workbench_v1_cube, 22);
 
 /**
  * @generated from message workbench.v1.CompileCubeQueryRequest
@@ -747,14 +794,15 @@ export type CompileCubeQueryRequest = Message<"workbench.v1.CompileCubeQueryRequ
  * Use `create(CompileCubeQueryRequestSchema)` to create a new message.
  */
 export const CompileCubeQueryRequestSchema: GenMessage<CompileCubeQueryRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 22);
+  messageDesc(file_workbench_v1_cube, 23);
 
 /**
  * @generated from message workbench.v1.CubeColumn
  */
 export type CubeColumn = Message<"workbench.v1.CubeColumn"> & {
   /**
-   * The result column's name: cube.member or cube.member.granularity.
+   * The result column's name: cube.member, cube.member.granularity, or a measure with its modifier
+   * (cube.member:yoy).
    *
    * @generated from field: string key = 1;
    */
@@ -783,6 +831,13 @@ export type CubeColumn = Message<"workbench.v1.CubeColumn"> & {
    * @generated from field: string kind = 5;
    */
   kind: string;
+
+  /**
+   * A panel measure's unit, if known.
+   *
+   * @generated from field: string unit = 6;
+   */
+  unit: string;
 };
 
 /**
@@ -790,7 +845,7 @@ export type CubeColumn = Message<"workbench.v1.CubeColumn"> & {
  * Use `create(CubeColumnSchema)` to create a new message.
  */
 export const CubeColumnSchema: GenMessage<CubeColumn> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 23);
+  messageDesc(file_workbench_v1_cube, 24);
 
 /**
  * @generated from message workbench.v1.CompileCubeQueryResponse
@@ -840,7 +895,7 @@ export type CompileCubeQueryResponse = Message<"workbench.v1.CompileCubeQueryRes
  * Use `create(CompileCubeQueryResponseSchema)` to create a new message.
  */
 export const CompileCubeQueryResponseSchema: GenMessage<CompileCubeQueryResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_cube, 24);
+  messageDesc(file_workbench_v1_cube, 25);
 
 /**
  * Cubes: a semantic layer over the workspace's tables, defined in YAML: dimensions, measures, segments,

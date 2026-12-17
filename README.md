@@ -12,6 +12,9 @@ Tailwind), and doubles as the command-line client agents and scripts use.
 - **Named analyses** (views and tables other SQL uses by name), lineage, scheduled refresh, column profiles, exports.
 - **Cubes**: a semantic layer defined in YAML (dimensions, measures, segments, joins, pre-aggregations), explored
   by picking measures and dimensions, in notebooks as cube cells, and from the CLI and the assistant.
+- **Panels**: cubes over entity × year × measure data whose measures are addressed by name and take time
+  modifiers (YoY, change, index, rank, share, CAGR, peak year, first year above a threshold) instead of
+  hand-written pivots and window functions; `workbench cubes scaffold TABLE --panel` writes one.
 - **Reference tables**: small hand-kept tables (mappings, overrides, targets, alias lists) edited cell by cell in a
   grid, with a paste of a spreadsheet block, conflict checks between editors and a revertible change history.
 - **Workspace search** across notebooks, cell SQL and markdown, analyses, cubes, macros, tables, columns and notes
@@ -329,6 +332,12 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   its dimensions, additive measures (`avg` is kept as sum and count; `count_distinct` only at the rollup's own grain),
   a granularity derivable from the rollup's (a week rollup serves only weeks), and date ranges on its grain;
   otherwise the cube's own tables answer. Renaming or dropping a table a cube reads is refused, as for analyses.
+  A **panel** (`panel:` block, `panel.go`) derives `entity`, an integer `year` and one `sum(value) FILTER (WHERE
+  measure = …)` measure per measure value (`max` and never combined over entities when `additive: false`); values
+  not listed resolve by slug in SQL. Measure **modifiers** (`modifier.go`, `ei.co2:yoy`) wrap the ordinary query
+  as stage 1 (still served by pre-aggregations) in a CTE: per-row windows partitioned by every dimension but the
+  year, with NULL across a missing year, then year filters, order and limit; or a per-entity GROUP BY. Design:
+  [docs/design/panel-model.md](docs/design/panel-model.md).
 - **Search** (`internal/search`, `CatalogService.SearchWorkspace`): an SQLite FTS5 index with the trigram tokenizer
   over notebook titles, cells, analyses, cubes and macro notes, kept current by triggers, so a quoted phrase is a
   case-insensitive substring match (a sheet name inside a string literal, part of an identifier). Table and column

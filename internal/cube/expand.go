@@ -68,14 +68,14 @@ func (e *expander) enter(key string) (func(), error) {
 	return func() { e.stack = e.stack[:len(e.stack)-1] }, nil
 }
 
-// column is sql as a column expression of cube: a bare name is qualified with the cube's alias.
-func (e *expander) column(cube, sql string, lv level) (string, error) {
+// column is sql as a row-level column expression of cube: a bare name is qualified with the cube's alias.
+func (e *expander) column(cube, sql string) (string, error) {
 	s := strings.TrimSpace(sql)
 	if plainRe.MatchString(s) && s != "CUBE" {
 		e.use(cube)
 		return Alias(cube) + "." + duck.Ident(s), nil
 	}
-	return e.render(cube, s, lv)
+	return e.render(cube, s, rowLevel)
 }
 
 // Dimension is a dimension's row-level SQL.
@@ -96,7 +96,7 @@ func (e *expander) Dimension(cube, name string) (string, error) {
 		return "", err
 	}
 	defer done()
-	return e.column(cube, d.SQL, rowLevel)
+	return e.column(cube, d.SQL)
 }
 
 // Measure is a measure's aggregate SQL (number measures: their formula over other measures).
@@ -105,7 +105,7 @@ func (e *expander) Measure(cube, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	x, ok := m.measure(name)
+	x, ok := m.lookupMeasure(name)
 	if !ok {
 		return "", fmt.Errorf("cube '%s' has no measure '%s'", cube, name)
 	}
@@ -125,9 +125,16 @@ func (e *expander) Measure(cube, name string) (string, error) {
 	if x.Type == MeasureCount && strings.TrimSpace(x.SQL) == "" {
 		return "count(*)", nil
 	}
-	arg, err := e.column(cube, x.SQL, rowLevel)
+	arg, err := e.column(cube, x.SQL)
 	if err != nil {
 		return "", err
+	}
+	if x.Panel.set() {
+		cond, err := e.panelFilter(cube, x.Panel)
+		if err != nil {
+			return "", err
+		}
+		return aggregate(x.Type, arg) + " FILTER (WHERE " + cond + ")", nil
 	}
 	return aggregate(x.Type, arg), nil
 }
@@ -195,6 +202,9 @@ func (e *expander) ref(cube, a, b string, lv level) (string, error) {
 			e.use(a)
 			return Alias(a), nil
 		}
+		if s, ok, err := e.slugMeasure(cube, a, lv); ok {
+			return s, err
+		}
 		return "", fmt.Errorf("{%s} in cube '%s' is neither one of its members nor a cube", a, cube)
 	}
 	target := a
@@ -207,7 +217,22 @@ func (e *expander) ref(cube, a, b string, lv level) (string, error) {
 	if s, ok, err := e.member(target, b, lv); ok || err != nil {
 		return s, err
 	}
+	if s, ok, err := e.slugMeasure(target, b, lv); ok {
+		return s, err
+	}
 	return "", fmt.Errorf("{%s.%s}: cube '%s' has no member '%s'", a, b, target, b)
+}
+
+// slugMeasure expands an unlisted panel measure (by its value's slug), if name is one.
+func (e *expander) slugMeasure(cube, name string, lv level) (string, bool, error) {
+	if _, ok := e.schema[cube].lookupMeasure(name); !ok {
+		return "", false, nil
+	}
+	if lv != groupLevel {
+		return "", true, fmt.Errorf("{%s} is a measure: only number measures may use other measures", name)
+	}
+	s, err := e.Measure(cube, name)
+	return s, true, err
 }
 
 // member expands member name of cube, if there's one; ok is false when there's none.
@@ -243,7 +268,7 @@ func (s Schema) measureRefs(cube, name string, seen map[string]bool) []string {
 	if !ok {
 		return nil
 	}
-	x, ok := m.measure(name)
+	x, ok := m.lookupMeasure(name)
 	if !ok {
 		return nil
 	}
@@ -260,7 +285,7 @@ func (s Schema) measureRefs(cube, name string, seen map[string]bool) []string {
 			}
 		}
 		if mm, ok := s[c]; ok {
-			if _, ok := mm.measure(n); ok {
+			if _, ok := mm.lookupMeasure(n); ok {
 				out = append(out, s.measureRefs(c, n, seen)...)
 			}
 		}

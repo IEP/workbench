@@ -46,13 +46,13 @@ func RollupSQL(s Schema, cube string, pa PreAggregation) (string, error) {
 		st.selects = append(st.selects, truncate(pa.Granularity, expr)+" AS "+duck.Ident(TimeKey(cube+"."+pa.TimeDimension, pa.Granularity)))
 	}
 	for _, name := range pa.Measures {
-		x, ok := m.measure(name)
+		x, ok := m.lookupMeasure(name)
 		if !ok {
 			return "", fmt.Errorf("cube '%s' has no measure '%s'", cube, name)
 		}
 		key := cube + "." + name
 		if x.Type == MeasureAvg {
-			arg, err := e.column(cube, x.SQL, rowLevel)
+			arg, err := e.column(cube, x.SQL)
 			if err != nil {
 				return "", err
 			}
@@ -224,7 +224,7 @@ func (p *plan) covers(pa PreAggregation) bool {
 	for _, m := range need {
 		for _, base := range p.schema.measureRefs(m.cube, m.name, map[string]bool{}) {
 			c, n := splitMember(m.cube, base)
-			x, _ := p.schema[c].measure(n)
+			x, _ := p.schema[c].lookupMeasure(n)
 			if _, err := view.measure(base, x.Type); err != nil {
 				return false
 			}
@@ -264,7 +264,7 @@ func (p *plan) covers(pa PreAggregation) bool {
 }
 
 // fromRollup is the query over pre-aggregation pa's table (which covers it).
-func (p *plan) fromRollup(pa PreAggregation) (Compiled, error) {
+func (p *plan) fromRollup(pa PreAggregation, b *sqlBuilder) (Compiled, error) {
 	dims := rollupDims(p.root, pa)
 	timeCol := ""
 	if pa.TimeDimension != "" {
@@ -287,7 +287,6 @@ func (p *plan) fromRollup(pa PreAggregation) (Compiled, error) {
 	}
 	e := newExpander(p.schema)
 	e.rollup = &rollupView{measures: measures, exact: plain == len(dims) && ((timeCol == "" && timed == 0) || (timeCol != "" && timed == 1))}
-	var b sqlBuilder
 	st := statement{limit: p.limit, order: p.orderBy(), from: duck.Ident(RollupTable(p.root, pa.Name)) + " AS " + rollupAlias, group: len(p.dims) > 0}
 	for _, d := range p.dims {
 		expr := rollupCol(d.key)

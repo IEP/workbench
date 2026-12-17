@@ -60,6 +60,17 @@ message Cube {
   bool building = 15;
   // Why the last background build failed, if it did.
   optional string build_error = 16;
+  // Set when the cube is a panel (it has a panel: block): its measures take modifiers.
+  optional CubePanel panel = 17;
+}
+
+// A panel: entity × year × measure, one value per row. Its measures take modifiers after a colon in a
+// query's measures (ei.co2:yoy, ei.co2:cagr(2015,2025)).
+message CubePanel {
+  // cube.entity
+  string entity_dimension = 1;
+  // cube.year, a number
+  string year_dimension = 2;
 }
 
 message CubeMember {
@@ -72,6 +83,8 @@ message CubeMember {
   string type = 4;
   string format = 5;
   bool primary_key = 6;
+  // A panel measure's unit, if given.
+  string unit = 7;
 }
 
 message PreAggregation {
@@ -173,6 +186,9 @@ message RefreshPreAggregationResponse {
 
 // A cube query. Members are cube.member.
 message CubeQuery {
+  // A panel's measures may carry a modifier after a colon: yoy, diff, index(Y), share_of(m), rank
+  // (per row, by year); cagr(a,b), peak, peak_year, first_year_above(x), years_between(a,b) (one row
+  // per entity).
   repeated string measures = 1;
   repeated string dimensions = 2;
   repeated CubeTimeDimension time_dimensions = 3;
@@ -217,7 +233,8 @@ message CompileCubeQueryRequest {
 }
 
 message CubeColumn {
-  // The result column's name: cube.member or cube.member.granularity.
+  // The result column's name: cube.member, cube.member.granularity, or a measure with its modifier
+  // (cube.member:yoy).
   string key = 1;
   string title = 2;
   // string, number, time or boolean.
@@ -225,6 +242,8 @@ message CubeColumn {
   string format = 4;
   // dimension, time or measure.
   string kind = 5;
+  // A panel measure's unit, if known.
+  string unit = 6;
 }
 
 message CompileCubeQueryResponse {
