@@ -272,7 +272,7 @@ func (a *app) checksCmd() *cobra.Command {
 			if a.json {
 				return printJSON(cmd.OutOrStdout(), res.Msg)
 			}
-			t := newTable(cmd.OutOrStdout(), "RAN", "STATUS", "RESULT", "TOOK", "BY")
+			t := newTable(cmd.OutOrStdout(), "RAN", "STATUS", "RESULT", "TOOK", "TRIGGER")
 			for _, r := range res.Msg.Runs {
 				t.row(fmtTime(r.Result.GetRanAt()), r.Result.GetStatus(), resultDetail(r.Result),
 					fmt.Sprintf("%dms", r.Result.GetDurationMs()), r.Trigger)

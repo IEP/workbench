@@ -187,11 +187,11 @@ func Describe(c entities.DataCheck) string {
 	case entities.CheckRowCount:
 		switch {
 		case p.MinRows.Valid && p.MaxRows.Valid:
-			return fmt.Sprintf("%d to %d rows", p.MinRows.Int64, p.MaxRows.Int64)
+			return fmt.Sprintf("%d to %s", p.MinRows.Int64, rows(p.MaxRows.Int64))
 		case p.MinRows.Valid:
-			return fmt.Sprintf("at least %d rows", p.MinRows.Int64)
+			return "at least " + rows(p.MinRows.Int64)
 		}
-		return fmt.Sprintf("at most %d rows", p.MaxRows.Int64)
+		return "at most " + rows(p.MaxRows.Int64)
 	case entities.CheckFreshness:
 		age := minutes(p.MaxAgeMinutes)
 		if len(p.Columns) == 1 {
@@ -202,6 +202,13 @@ func Describe(c entities.DataCheck) string {
 		return "custom SQL returns no rows"
 	}
 	return string(c.Kind)
+}
+
+func rows(n int64) string {
+	if n == 1 {
+		return "1 row"
+	}
+	return fmt.Sprintf("%d rows", n)
 }
 
 // minutes is a whole number of minutes the way a person writes it: 90m, 2h, 3d.

@@ -233,6 +233,18 @@ func TestFreshnessFollowsRefreshes(t *testing.T) {
 	if err != nil || len(runs) != 3 || runs[0].Trigger != entities.TriggerRefresh || runs[0].Status != entities.CheckPass {
 		t.Fatalf("after refresh: %+v %v", runs, err)
 	}
+
+	// Scheduled refreshes run the checks too.
+	if _, err := e.refresher.Schedule(e.ctx, e.access, "daily", null.IntFrom(60)); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.refresher.Sweep(e.ctx, time.Now().UTC().Add(2*time.Hour)); n != 1 {
+		t.Fatalf("sweep started %d", n)
+	}
+	runs, err = e.checks.Runs(e.ctx, e.access, c.ID, 10)
+	if err != nil || len(runs) != 4 || runs[0].Trigger != entities.TriggerSchedule {
+		t.Fatalf("after a scheduled refresh: %+v %v", runs, err)
+	}
 }
 
 // While a check of severity error fails on a table, refreshes of what reads it (directly or not) are

@@ -364,7 +364,7 @@ func (s *Service) measure(ctx context.Context, access entities.WorkspaceAccess, 
 		}); err != nil {
 			return err
 		}
-		res.Observed = null.StringFrom(fmt.Sprintf("%d rows", n))
+		res.Observed = null.StringFrom(rows(n))
 		res.Status = entities.CheckPass
 		if (p.MinRows.Valid && n < p.MinRows.Int64) || (p.MaxRows.Valid && n > p.MaxRows.Int64) {
 			res.Status = entities.CheckFail
