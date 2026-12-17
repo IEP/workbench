@@ -160,6 +160,21 @@ func (h *WorkspaceHandler) RemoveMember(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(&v1.RemoveMemberResponse{}), nil
 }
 
+func (h *WorkspaceHandler) GetWorkspaceUsage(ctx context.Context, req *connect.Request[v1.GetWorkspaceUsageRequest]) (*connect.Response[v1.GetWorkspaceUsageResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	u, err := h.workspaces.Usage(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&v1.GetWorkspaceUsageResponse{
+		DatabaseBytes: u.DatabaseBytes, FilesBytes: u.FilesBytes, TempBytes: u.TempBytes, OtherBytes: u.OtherBytes,
+		TotalBytes: u.TotalBytes(), MemoryBytes: u.MemoryBytes.Ptr(), MemoryLimitBytes: u.MemoryLimitBytes,
+	}), nil
+}
+
 func (h *WorkspaceHandler) ListTables(ctx context.Context, req *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error) {
 	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
 	if err != nil {

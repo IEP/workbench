@@ -39,6 +39,16 @@ export type TableInfo = {
   description: string
 }
 export type Materialization = 'view' | 'table'
+/** What a workspace takes on disk, by part, and the memory its database holds now (null: not open). */
+export type WorkspaceUsage = {
+  databaseBytes: number
+  filesBytes: number
+  tempBytes: number
+  otherBytes: number
+  totalBytes: number
+  memoryBytes: number | null
+  memoryLimitBytes: number
+}
 /** Certified: reviewed by an owner, safe to build on. Deprecated: kept for what reads it; building on it warns. */
 export type AnalysisStatus = 'certified' | 'deprecated' | null
 export type Analysis = {
@@ -1203,6 +1213,19 @@ export const api = {
   renameWorkspace: (wsId: number, name: string) =>
     call(async () => toWorkspace(must((await rpc.workspace.renameWorkspace({ ...W(wsId), name })).workspace, 'workspace'))),
   deleteWorkspace: (wsId: number) => call(async () => void (await rpc.workspace.deleteWorkspace(W(wsId)))),
+  workspaceUsage: (wsId: number) =>
+    call(async (): Promise<WorkspaceUsage> => {
+      const u = await rpc.workspace.getWorkspaceUsage(W(wsId))
+      return {
+        databaseBytes: num(u.databaseBytes),
+        filesBytes: num(u.filesBytes),
+        tempBytes: num(u.tempBytes),
+        otherBytes: num(u.otherBytes),
+        totalBytes: num(u.totalBytes),
+        memoryBytes: optNum(u.memoryBytes),
+        memoryLimitBytes: num(u.memoryLimitBytes),
+      }
+    }),
   members: (wsId: number) => call(async () => (await rpc.workspace.listMembers(W(wsId))).members.map(toMember)),
   addMember: (wsId: number, username: string, role: Role) =>
     call(async () => toMember(must((await rpc.workspace.addMember({ ...W(wsId), username, role: ROLE[role] })).member, 'member'))),

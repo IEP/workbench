@@ -23,6 +23,7 @@ import (
 // removed with the workspace.
 type storage interface {
 	Remove(workspaceID int64) error
+	Usage(ctx context.Context, workspaceID int64) (duck.Usage, error)
 }
 
 // Service manages workspaces and their members, and decides what a caller may do in a workspace.
@@ -41,6 +42,12 @@ func NewService(tx tx.Runner, workspaces domain.WorkspaceRepo, users domain.User
 
 func newService(tx tx.Runner, workspaces domain.WorkspaceRepo, users domain.UserRepo, st storage, log *slog.Logger) *Service {
 	return &Service{tx: tx, workspaces: workspaces, users: users, storage: st, log: log}
+}
+
+// Usage is what the caller's workspace takes on disk, and the memory its database holds now. Any
+// member may see it.
+func (s *Service) Usage(ctx context.Context, access entities.WorkspaceAccess) (duck.Usage, error) {
+	return s.storage.Usage(ctx, access.WorkspaceID())
 }
 
 // WithRole is a workspace and the role the caller may act with there.

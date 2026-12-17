@@ -30,6 +30,11 @@ service WorkspaceService {
   // Owners remove anyone; every member may remove themselves (leave).
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
 
+  // What the workspace takes on disk, by part, and the memory its database holds now (any member).
+  rpc GetWorkspaceUsage(GetWorkspaceUsageRequest) returns (GetWorkspaceUsageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // Tables and views in the workspace database, with their columns.
   rpc ListTables(ListTablesRequest) returns (ListTablesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -115,6 +120,25 @@ message RemoveMemberRequest {
 }
 
 message RemoveMemberResponse {}
+
+message GetWorkspaceUsageRequest {
+  int64 workspace_id = 1;
+}
+
+message GetWorkspaceUsageResponse {
+  // The database file and its write-ahead log.
+  int64 database_bytes = 1;
+  // Uploads waiting to be imported, remote data being imported, export files.
+  int64 files_bytes = 2;
+  // Query state spilled to disk while queries run.
+  int64 temp_bytes = 3;
+  int64 other_bytes = 4;
+  int64 total_bytes = 5;
+  // Memory the database holds now; unset when it isn't open (it closes after a while unused).
+  optional int64 memory_bytes = 6;
+  // The most memory a workspace's database may hold (the server's DuckDB memory limit).
+  int64 memory_limit_bytes = 7;
+}
 
 message ListTablesRequest {
   int64 workspace_id = 1;

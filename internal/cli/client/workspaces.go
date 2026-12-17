@@ -91,5 +91,50 @@ func (a *app) workspacesCmd() *cobra.Command {
 			return t.flush()
 		}),
 	}
-	return group("workspaces", "Workspaces you can use", []string{"ws"}, list)
+	usage := &cobra.Command{
+		Use:   "usage",
+		Short: "Show what the workspace takes on disk, and the memory its database holds now",
+		Args:  cobra.NoArgs,
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, _ []string) error {
+			ws, err := a.workspaceID(ctx)
+			if err != nil {
+				return err
+			}
+			res, err := a.clients().workspaces.GetWorkspaceUsage(ctx, connect.NewRequest(&v1.GetWorkspaceUsageRequest{WorkspaceId: ws}))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			u := res.Msg
+			t := newTable(cmd.OutOrStdout(), "PART", "SIZE")
+			t.row("database", fmtBytes(u.DatabaseBytes))
+			t.row("files", fmtBytes(u.FilesBytes))
+			t.row("temporary", fmtBytes(u.TempBytes))
+			t.row("other", fmtBytes(u.OtherBytes))
+			t.row("total", fmtBytes(u.TotalBytes))
+			memory := "not open"
+			if u.MemoryBytes != nil {
+				memory = fmtBytes(*u.MemoryBytes)
+			}
+			t.row("memory", memory+" (limit "+fmtBytes(u.MemoryLimitBytes)+")")
+			return t.flush()
+		}),
+	}
+	return group("workspaces", "Workspaces you can use", []string{"ws"}, list, usage)
+}
+
+// fmtBytes is a size in bytes, KB, MB, GB or TB (powers of 1024), with one decimal past bytes.
+func fmtBytes(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return strconv.FormatInt(n, 10) + " B"
+	}
+	v, i := float64(n)/unit, 0
+	for v >= unit && i < 3 {
+		v /= unit
+		i++
+	}
+	return strconv.FormatFloat(v, 'f', 1, 64) + " " + []string{"KB", "MB", "GB", "TB"}[i]
 }

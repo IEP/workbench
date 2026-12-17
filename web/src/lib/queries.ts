@@ -18,9 +18,10 @@ export const lineageQuery = (ws: number) => queryOptions({ queryKey: ['lineage',
 
 /** After anything that creates, changes or drops tables: every view of the catalog is stale. */
 export function invalidateCatalog(qc: QueryClient, ws: number) {
-  for (const key of ['tables', 'sources', 'analyses', 'lineage', 'table']) void qc.invalidateQueries({ queryKey: [key, ws] })
+  for (const key of ['tables', 'sources', 'analyses', 'lineage', 'table', 'usage']) void qc.invalidateQueries({ queryKey: [key, ws] })
 }
 export const authStatusQuery = queryOptions({ queryKey: ['auth-status'], queryFn: api.authStatus, staleTime: 60_000 })
+export const workspaceUsageQuery = (ws: number) => queryOptions({ queryKey: ['usage', ws], queryFn: () => api.workspaceUsage(ws) })
 export const membersQuery = (ws: number) => queryOptions({ queryKey: ['members', ws], queryFn: () => api.members(ws) })
 export const adminUsersQuery = queryOptions({ queryKey: ['admin-users'], queryFn: api.adminUsers })
 
