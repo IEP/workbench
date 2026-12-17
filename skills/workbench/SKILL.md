@@ -39,6 +39,13 @@ export WORKBENCH_WORKSPACE=sales                      # -w/--workspace, an id or
    Notes on a table or column (`note:` lines and the NOTE column of `describe`) are caveats from the people who know the data: units, series breaks, what must not be summed. Follow them, and mention one when it affects the answer.
 
    If a cube defines the metric you're asked about, query it with `workbench cubes query` (see Cubes) instead of writing the SQL yourself: its measures are the workspace's agreed definitions.
+
+   If no cube defines it yet, propose one to the person before you write the same SQL again, when:
+   - you're about to pivot long entity × year × measure data by hand (`max(value) FILTER (WHERE sheet = …)`): suggest `workbench cubes scaffold TABLE --panel`;
+   - the metric you're computing already appears in other notebooks or analyses (`workbench search` shows it);
+   - the person, or others, will ask about the metric again.
+
+   Ask first: a cube is a shared definition, and defining one needs editor rights. Then see Cubes.
 2. Check a query you wrote, estimate it before running it on a big table, then run it with a limit.
    ```sh
    workbench query check --file report.sql   # nothing runs; exit 1 with LINE:COLUMN: Kind: message
