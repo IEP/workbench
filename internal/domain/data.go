@@ -41,6 +41,8 @@ type MacroNoteRepo interface {
 	// Put adds or replaces the note on n.Macro.
 	Put(ctx context.Context, n entities.MacroNote) error
 	Delete(ctx context.Context, workspaceID int64, macro string) error
+	// DeleteUnchangedSince deletes the note on macro unless it was saved after since.
+	DeleteUnchangedSince(ctx context.Context, workspaceID int64, macro string, since time.Time) error
 }
 
 // ImportDraftRepo stores imports in progress, between preview and commit.

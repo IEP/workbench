@@ -55,26 +55,65 @@ func NewMacroLibrary(engine *duck.Engine, analyses domain.AnalysisRepo, cells do
 	return &MacroLibrary{engine: engine, analyses: analyses, cells: cells, notes: notes}
 }
 
-// macrosSQL lists the scalar macros of the workspace's own schema, one row per overload.
-const macrosSQL = `SELECT function_name, parameters, coalesce(macro_definition, '') FROM duckdb_functions()
-	WHERE function_type = 'macro' AND NOT internal AND database_name = current_database() AND schema_name = 'main'
+// macrosSQL lists the scalar macros of the workspace's own schema, one row per overload: every one, or
+// those called one of names (any case).
+func macrosSQL(names []string) string {
+	filter := ""
+	if names != nil {
+		lits := make([]string, len(names))
+		for i, n := range names {
+			lits[i] = duck.String(strings.ToLower(strings.TrimSpace(n)))
+		}
+		filter = " AND lower(function_name) IN (" + strings.Join(lits, ", ") + ")"
+		if len(names) == 0 {
+			filter = " AND false"
+		}
+	}
+	return `SELECT function_name, parameters, coalesce(macro_definition, '') FROM duckdb_functions()
+	WHERE function_type = 'macro' AND NOT internal AND database_name = current_database() AND schema_name = 'main'` +
+		filter + `
 	ORDER BY lower(function_name), len(parameters)`
+}
 
 // List is every macro of the workspace, by name. Which analyses and notebooks call each is read from
 // their parse trees (nothing runs), so it holds for SQL written before the macro existed too. Cubes
 // aren't searched.
 func (l *MacroLibrary) List(ctx context.Context, access entities.WorkspaceAccess) ([]Macro, error) {
-	all, err := l.analyses.List(ctx, access.WorkspaceID())
-	if err != nil {
-		return nil, err
+	return l.read(ctx, access, nil)
+}
+
+// Get is the macro called name (any case), as List has it, or not found. Only that macro is read, and
+// only calls to it are looked for.
+func (l *MacroLibrary) Get(ctx context.Context, access entities.WorkspaceAccess, name string) (Macro, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return Macro{}, apperr.Invalid("name is required")
 	}
-	cells, err := l.cells.SQLInWorkspace(ctx, access.WorkspaceID())
+	found, err := l.read(ctx, access, []string{name})
 	if err != nil {
-		return nil, err
+		return Macro{}, err
 	}
+	if len(found) == 0 {
+		return Macro{}, apperr.NotFound("No macro named '%s'", name)
+	}
+	return found[0], nil
+}
+
+// read is the macros called one of names (nil: every macro), with their notes and callers. The
+// analyses and notebook cells are read only when there's a macro to look for.
+func (l *MacroLibrary) read(ctx context.Context, access entities.WorkspaceAccess, names []string) ([]Macro, error) {
 	var out []Macro
-	err = l.engine.Session(ctx, access.WorkspaceID(), duck.Trusted, func(ctx context.Context, ses *duck.Session) error {
-		if out, err = listMacros(ctx, ses); err != nil || len(out) == 0 {
+	err := l.engine.Session(ctx, access.WorkspaceID(), duck.Trusted, func(ctx context.Context, ses *duck.Session) error {
+		var err error
+		if out, err = listMacros(ctx, ses, names); err != nil || len(out) == 0 {
+			return err
+		}
+		all, err := l.analyses.List(ctx, access.WorkspaceID())
+		if err != nil {
+			return err
+		}
+		cells, err := l.cells.SQLInWorkspace(ctx, access.WorkspaceID())
+		if err != nil {
 			return err
 		}
 		var database string
@@ -122,8 +161,8 @@ func (l *MacroLibrary) List(ctx context.Context, access entities.WorkspaceAccess
 		}
 		return nil
 	})
-	if err != nil {
-		return nil, err
+	if err != nil || len(out) == 0 {
+		return out, err
 	}
 	notes, err := l.notes.List(ctx, access.WorkspaceID())
 	if err != nil {
@@ -137,9 +176,10 @@ func (l *MacroLibrary) List(ctx context.Context, access entities.WorkspaceAccess
 	return out, nil
 }
 
-// listMacros reads the macros, grouping overloads under one name.
-func listMacros(ctx context.Context, ses *duck.Session) ([]Macro, error) {
-	rows, err := ses.Query(ctx, macrosSQL)
+// listMacros reads the macros called one of names (nil: every macro), grouping overloads under one
+// name.
+func listMacros(ctx context.Context, ses *duck.Session, names []string) ([]Macro, error) {
+	rows, err := ses.Query(ctx, macrosSQL(names))
 	if err != nil {
 		return nil, fmt.Errorf("list macros: %w", err)
 	}
@@ -173,7 +213,17 @@ func (l *MacroLibrary) SetNote(ctx context.Context, access entities.WorkspaceAcc
 	if n := utf8.RuneCountInString(description); n > maxNoteChars {
 		return Macro{}, apperr.Invalid("A note can have at most %d characters (this one has %d)", maxNoteChars, n)
 	}
-	m, err := l.find(ctx, access, name)
+	var m Macro
+	err := l.engine.Session(ctx, access.WorkspaceID(), duck.ReadOnly, func(ctx context.Context, ses *duck.Session) error {
+		found, err := listMacros(ctx, ses, []string{name})
+		if err == nil && len(found) == 0 {
+			err = apperr.NotFound("No macro named '%s'", strings.TrimSpace(name))
+		}
+		if err == nil {
+			m = found[0]
+		}
+		return err
+	})
 	if err != nil {
 		return Macro{}, err
 	}
@@ -188,20 +238,39 @@ func (l *MacroLibrary) SetNote(ctx context.Context, access entities.WorkspaceAcc
 	if err != nil {
 		return Macro{}, err
 	}
-	return l.find(ctx, access, m.Name)
+	return l.Get(ctx, access, m.Name)
 }
 
-// find is the macro called name (any case), or not found.
-func (l *MacroLibrary) find(ctx context.Context, access entities.WorkspaceAccess, name string) (Macro, error) {
-	all, err := l.List(ctx, access)
+// PruneNotes deletes the notes on macros the workspace no longer has. DuckDB tells nobody when a macro
+// is dropped (DROP MACRO, from wherever SQL runs), so this runs after each write to the workspace's
+// database and checks only the noted names. A macro replaced with CREATE OR REPLACE is never missing,
+// so its note stays. A note saved after the check began is kept: its macro was there to save it on.
+func (l *MacroLibrary) PruneNotes(ctx context.Context, workspaceID int64) error {
+	began := entities.Now()
+	notes, err := l.notes.List(ctx, workspaceID)
+	if err != nil || len(notes) == 0 {
+		return err
+	}
+	names := make([]string, len(notes))
+	for i, n := range notes {
+		names[i] = n.Macro
+	}
+	var exist []Macro
+	err = l.engine.Session(ctx, workspaceID, duck.ReadOnly, func(ctx context.Context, ses *duck.Session) error {
+		exist, err = listMacros(ctx, ses, names)
+		return err
+	})
 	if err != nil {
-		return Macro{}, err
+		return err
 	}
-	i := slices.IndexFunc(all, func(m Macro) bool { return strings.EqualFold(m.Name, strings.TrimSpace(name)) })
-	if i < 0 {
-		return Macro{}, apperr.NotFound("No macro named '%s'", name)
+	for _, n := range notes {
+		if !slices.ContainsFunc(exist, func(m Macro) bool { return strings.EqualFold(m.Name, n.Macro) }) {
+			if err := l.notes.DeleteUnchangedSince(ctx, workspaceID, n.Macro, began); err != nil {
+				return err
+			}
+		}
 	}
-	return all[i], nil
+	return nil
 }
 
 // functionCalls are the functions a json_serialize_sql tree calls in the workspace's own schema

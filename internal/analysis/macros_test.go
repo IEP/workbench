@@ -72,11 +72,62 @@ func TestMacroLibrary(t *testing.T) {
 	if _, err := e.catalog.Delete(e.ctx, e.access, "yoy", false); err != nil {
 		t.Fatal(err)
 	}
-	if m, err := lib.find(e.ctx, e.access, "yoy"); err != nil || m.Description == "" {
+	if m, err := lib.Get(e.ctx, e.access, "yoy"); err != nil || m.Description == "" {
 		t.Fatalf("after dropping a table of the same name: %+v %v", m, err)
 	}
 	if m, err := lib.SetNote(e.ctx, e.access, "yoy", "  "); err != nil || m.Description != "" {
 		t.Fatalf("cleared: %+v %v", m, err)
+	}
+}
+
+// Get reads one macro, with its note and callers; a name nothing has is not found.
+func TestGetMacro(t *testing.T) {
+	e := setup(t)
+	lib := NewMacroLibrary(e.engine, store.NewAnalysisRepo(e.db), e.cells, store.NewMacroNoteRepo(e.db))
+	e.sql(t, "CREATE MACRO yoy(v, prev) AS v / prev - 1", "CREATE MACRO other(x) AS x")
+	e.create(t, "g", "SELECT yoy(2, 1) AS g, other(1) AS o", entities.MaterializeView)
+	m, err := lib.Get(e.ctx, e.access, " YOY ")
+	if err != nil || m.Name != "yoy" || len(m.Signatures) != 1 || !slices.Equal(m.UsedBy, []string{"g"}) {
+		t.Fatalf("%+v %v", m, err)
+	}
+	_, err = lib.Get(e.ctx, e.access, "nope")
+	wantKind(t, err, apperr.KindNotFound, "nope")
+	// A name is matched as a value, never spliced into the SQL.
+	_, err = lib.Get(e.ctx, e.access, "x') OR true --")
+	wantKind(t, err, apperr.KindNotFound, "No macro")
+}
+
+// A dropped macro's note goes at the next prune; a replaced macro keeps its note, and so does a macro
+// that came back before the prune ran.
+func TestPruneMacroNotes(t *testing.T) {
+	e := setup(t)
+	notes := store.NewMacroNoteRepo(e.db)
+	lib := NewMacroLibrary(e.engine, store.NewAnalysisRepo(e.db), e.cells, notes)
+	ws := e.access.WorkspaceID()
+	e.sql(t, "CREATE MACRO a(x) AS x", "CREATE MACRO b(x) AS x", "CREATE MACRO c(x) AS x")
+	for _, n := range []string{"a", "b", "c"} {
+		if _, err := lib.SetNote(e.ctx, e.access, n, "note on "+n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.sql(t, "DROP MACRO a", "CREATE OR REPLACE MACRO b(x, y) AS x + y", "DROP MACRO c", "CREATE MACRO c(x) AS x * 2")
+	if err := lib.PruneNotes(e.ctx, ws); err != nil {
+		t.Fatal(err)
+	}
+	left, err := notes.List(e.ctx, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, n := range left {
+		names = append(names, n.Macro)
+	}
+	if !slices.Equal(names, []string{"b", "c"}) {
+		t.Fatalf("notes left: %q", names)
+	}
+	// Nothing to check when there are no notes: the database isn't even read.
+	if err := lib.PruneNotes(e.ctx, ws+1000); err != nil {
+		t.Fatal(err)
 	}
 }
 

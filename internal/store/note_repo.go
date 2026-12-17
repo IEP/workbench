@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/IEP/workbench/internal/domain"
 	"github.com/IEP/workbench/internal/domain/entities"
@@ -33,6 +34,12 @@ func (r *MacroNoteRepo) Put(ctx context.Context, n entities.MacroNote) error {
 
 func (r *MacroNoteRepo) Delete(ctx context.Context, workspaceID int64, macro string) error {
 	return queries.DeleteMacroNote(ctx, r.db.conn(ctx), sqlcdb.DeleteMacroNoteParams{WorkspaceID: workspaceID, MacroName: macro})
+}
+
+func (r *MacroNoteRepo) DeleteUnchangedSince(ctx context.Context, workspaceID int64, macro string, since time.Time) error {
+	return queries.DeleteMacroNoteUnchangedSince(ctx, r.db.conn(ctx), sqlcdb.DeleteMacroNoteUnchangedSinceParams{
+		WorkspaceID: workspaceID, MacroName: macro, UpdatedAt: since,
+	})
 }
 
 // TableNoteRepo implements domain.TableNoteRepo: notes on tables and columns in SQLite.

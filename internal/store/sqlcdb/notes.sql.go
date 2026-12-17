@@ -26,6 +26,21 @@ func (q *Queries) DeleteMacroNote(ctx context.Context, db DBTX, arg DeleteMacroN
 	return err
 }
 
+const deleteMacroNoteUnchangedSince = `-- name: DeleteMacroNoteUnchangedSince :exec
+DELETE FROM macro_note WHERE workspace_id = ? AND macro_name = ? AND updated_at <= ?
+`
+
+type DeleteMacroNoteUnchangedSinceParams struct {
+	WorkspaceID int64
+	MacroName   string
+	UpdatedAt   time.Time
+}
+
+func (q *Queries) DeleteMacroNoteUnchangedSince(ctx context.Context, db DBTX, arg DeleteMacroNoteUnchangedSinceParams) error {
+	_, err := db.ExecContext(ctx, deleteMacroNoteUnchangedSince, arg.WorkspaceID, arg.MacroName, arg.UpdatedAt)
+	return err
+}
+
 const deleteTableNote = `-- name: DeleteTableNote :exec
 DELETE FROM table_note WHERE workspace_id = ? AND table_name = ? AND column_name = ?
 `

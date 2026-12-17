@@ -87,7 +87,14 @@ func mayWrite(t duckdb.StmtType, sqlText string) bool {
 
 // OnDataChange has fn called after each session that may have changed a workspace's data has ended,
 // its writes committed: whatever its SQL was and whoever ran it. Misses are as for DataVersion: a write
-// that changed nothing still counts. fn must not block.
+// that changed nothing still counts. Every fn given is called, in the order given; fn must not block.
 func (e *Engine) OnDataChange(fn func(workspaceID int64)) {
-	e.onChange.Store(&fn)
+	e.onChangeMu.Lock()
+	defer e.onChangeMu.Unlock()
+	var fns []func(int64)
+	if old := e.onChange.Load(); old != nil {
+		fns = append(fns, *old...)
+	}
+	fns = append(fns, fn)
+	e.onChange.Store(&fns)
 }

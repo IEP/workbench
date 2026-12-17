@@ -44,3 +44,18 @@ func TestUsage(t *testing.T) {
 		t.Fatal("measuring opened the database")
 	}
 }
+
+// Every data-change listener hears every write, in the order they were added; reads tell nobody.
+func TestDataChangeListeners(t *testing.T) {
+	e := newEngine(t)
+	var heard []string
+	e.OnDataChange(func(int64) { heard = append(heard, "a") })
+	e.OnDataChange(func(int64) { heard = append(heard, "b") })
+	mustRun(t, e, 1, "CREATE TABLE t (x INTEGER)")
+	if err := run(t, e, 1, ReadOnly, "SELECT * FROM t"); err != nil {
+		t.Fatal(err)
+	}
+	if len(heard) != 2 || heard[0] != "a" || heard[1] != "b" {
+		t.Fatalf("heard %q", heard)
+	}
+}

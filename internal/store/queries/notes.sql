@@ -31,3 +31,6 @@ DO UPDATE SET description = excluded.description, updated_by = excluded.updated_
 
 -- name: DeleteMacroNote :exec
 DELETE FROM macro_note WHERE workspace_id = ? AND macro_name = ?;
+
+-- name: DeleteMacroNoteUnchangedSince :exec
+DELETE FROM macro_note WHERE workspace_id = ? AND macro_name = ? AND updated_at <= ?;
