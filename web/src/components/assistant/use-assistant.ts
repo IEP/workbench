@@ -16,10 +16,11 @@ const emptyReply = (): Reply => ({ role: 'assistant', text: '', tools: [], propo
  * A conversation with the assistant: the caller's keys, the saved thread (of this notebook and mode), and the reply
  * streaming in. The server decides the mode it really uses (a viewer only ever gets cubes); the thread says which.
  */
-export function useAssistant(wsId: number, notebookId: number, mode?: AssistantMode) {
+export function useAssistant(wsId: number, notebookId: number, mode?: AssistantMode, opts: { enabled?: boolean } = {}) {
   const qc = useQueryClient()
   const { data: keys = [], isPending: keysLoading } = useQuery(llmKeysQuery)
-  const { data: thread } = useQuery(assistantThreadQuery(wsId, notebookId, mode))
+  // Reading a thread creates it: only once there's a key to ask with.
+  const { data: thread } = useQuery({ ...assistantThreadQuery(wsId, notebookId, mode), enabled: keys.length > 0 && (opts.enabled ?? true) })
   const [keyId, setKeyId] = useState<string>(() => localStorage.getItem(KEY_STORAGE) ?? '')
   const [pending, setPending] = useState<Pending | null>(null)
   const abort = useRef<AbortController | null>(null)
@@ -38,7 +39,8 @@ export function useAssistant(wsId: number, notebookId: number, mode?: AssistantM
 
   /** Sends a message; false when there's nothing to send or a reply is still running. */
   const send = async (message: string) => {
-    if (!message || !activeKey || pending) return false
+    // After a failed reply, the next message replaces it.
+    if (!message || !activeKey || (pending && !pending.error)) return false
     const reply = emptyReply()
     const update = () => setPending((p) => (p ? { ...p, reply: { ...reply } } : p))
     setPending({ question: message, reply })

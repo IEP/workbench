@@ -29,14 +29,14 @@ import { NO_IMAGES, useAssistant, type Reply } from './use-assistant'
 export function ReportQuestions({ wsId, notebookId }: { wsId: number; notebookId: number }) {
   const { data: cubes, isPending: cubesLoading } = useQuery(cubesQuery(wsId))
   const usable = useMemo(() => (cubes ?? []).filter((c) => !c.problems.length), [cubes])
-  const { keys, keysLoading, activeKey, chooseKey, messages, pending, busy, send, reset, stop } = useAssistant(wsId, notebookId, 'cubes')
+  const { keys, keysLoading, activeKey, chooseKey, messages, pending, busy, send, reset, stop } = useAssistant(wsId, notebookId, 'cubes', { enabled: usable.length > 0 })
   const [draft, setDraft] = useState('')
   const index = useMemo(() => memberIndex(usable), [usable])
 
   if (cubesLoading || keysLoading) return null
   const submit = () => {
     const message = draft.trim()
-    if (message && !pending) {
+    if (message && !busy) {
       setDraft('')
       void send(message)
     }

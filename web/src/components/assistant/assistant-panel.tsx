@@ -40,7 +40,7 @@ export function AssistantPanel({ wsId, notebookId, canEdit, onClose, onAdded }: 
 
   const submit = () => {
     const message = draft.trim()
-    if (message && !pending) {
+    if (message && !busy) {
       setDraft('')
       void send(message)
     }
