@@ -291,6 +291,12 @@ Details settled while building steps 1–3:
   apply before the per-entity reduction, so `peak_year` with `year >= 2000` is the peak since 2000. `peak_year`
   takes the first year on a tie; `cagr` is NULL when the start value isn't positive.
 - Modifiers apply to one panel per query, and can't be filtered on.
+- Because the compiler can't see the data, any slug-shaped name on a panel resolves as an unlisted measure:
+  a typo like `ei.co2_from_enrgy` gives an all-NULL column rather than "no member", and a mistyped
+  pre-aggregation measure passes the check. Listing the measures (`cubes scaffold --panel`) keeps the member
+  list, the query builder and the assistant to the real ones.
+- Modifier arguments are written back into the SQL as Go formats the parsed number (`+1990` → `1990`);
+  non-finite numbers are refused.
 - Units are carried as member and column metadata (`CubeMember.unit`, `CubeColumn.unit`); `panel.unit` names
   the unit column scaffold reads.
 

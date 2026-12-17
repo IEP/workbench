@@ -2,6 +2,7 @@ package cube
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -86,23 +87,23 @@ func splitModifier(s string) (member, name string, args []string, key string, er
 }
 
 // canonicalMember is a query member with any modifier in its canonical form (for order entries).
-func canonicalMember(s string) string {
-	if !HasModifier(s) {
-		return s
+func (s Schema) canonicalMember(member string) string {
+	if !HasModifier(member) {
+		return member
 	}
-	if _, _, _, key, err := splitModifier(s); err == nil {
-		return key
+	if md, err := s.resolveModifier(member); err == nil {
+		return md.key
 	}
-	return s
+	return member
 }
 
 // resolveModifier resolves one modified measure.
 func (s Schema) resolveModifier(full string) (modifier, error) {
-	member, name, args, key, err := splitModifier(full)
+	member, name, args, _, err := splitModifier(full)
 	if err != nil {
 		return modifier{}, err
 	}
-	md := modifier{key: key, name: name, args: args, info: Modifiers[name]}
+	md := modifier{name: name, args: slices.Clone(args), info: Modifiers[name]}
 	if md.base, err = s.member(member); err != nil {
 		return modifier{}, err
 	}
@@ -123,30 +124,35 @@ func (s Schema) resolveModifier(full string) (modifier, error) {
 	switch md.info.args {
 	case "year", "years":
 		var ys []int
-		for _, a := range args {
+		for i, a := range args {
 			y, err := strconv.Atoi(a)
 			if err != nil {
 				return modifier{}, fmt.Errorf("'%s': '%s' isn't a year (write it as 1990)", full, a)
 			}
 			ys = append(ys, y)
+			md.args[i] = strconv.Itoa(y) // spliced into the SQL: only the number as Go writes it
 		}
 		if len(ys) == 2 && ys[0] >= ys[1] {
 			return modifier{}, fmt.Errorf("'%s': the first year must come before the second", full)
 		}
 	case "number", "numbers":
 		var xs []float64
-		for _, a := range args {
+		for i, a := range args {
 			x, err := strconv.ParseFloat(a, 64)
-			if err != nil {
+			if err != nil || math.IsInf(x, 0) || math.IsNaN(x) {
 				return modifier{}, fmt.Errorf("'%s': '%s' isn't a number", full, a)
 			}
 			xs = append(xs, x)
+			md.args[i] = strconv.FormatFloat(x, 'g', -1, 64)
 		}
 		if len(xs) == 2 && xs[0] >= xs[1] {
 			return modifier{}, fmt.Errorf("'%s': the first threshold must be below the second", full)
 		}
 	case "measure":
 		other := args[0]
+		if !strings.Contains(other, ".") {
+			md.args[0] = md.base.cube + "." + other
+		}
 		if !strings.Contains(other, ".") {
 			other = md.base.cube + "." + other
 		}
@@ -159,6 +165,10 @@ func (s Schema) resolveModifier(full string) (modifier, error) {
 		if md.other.kind != KindMeasure {
 			return modifier{}, fmt.Errorf("'%s': share_of takes a measure, and '%s' is a %s", full, other, md.other.kind)
 		}
+	}
+	md.key = member + ":" + name
+	if len(md.args) > 0 {
+		md.key += "(" + strings.Join(md.args, ",") + ")"
 	}
 	return md, nil
 }
@@ -258,7 +268,8 @@ func (p *plan) compileModifiers(opts Options) (Compiled, error) {
 	base := *p
 	base.mods, base.order, base.limit = nil, nil, 0
 	base.dims = slices.Clone(p.dims)
-	if !slices.ContainsFunc(base.dims, func(d selected) bool { return d.key == yearKey }) {
+	needsYear := perEntity || slices.ContainsFunc(p.mods, func(md modifier) bool { return md.info.needsYear })
+	if needsYear && !slices.ContainsFunc(base.dims, func(d selected) bool { return d.key == yearKey }) {
 		y, err := p.schema.member(yearKey)
 		if err != nil {
 			return Compiled{}, err

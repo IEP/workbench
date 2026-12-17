@@ -270,7 +270,7 @@ func resolve(schema Schema, q Query) (*plan, error) {
 		p.segments = append(p.segments, s)
 	}
 	for _, o := range q.Order {
-		o.Member = canonicalMember(o.Member)
+		o.Member = schema.canonicalMember(o.Member)
 		if !keys[o.Member] {
 			return nil, fmt.Errorf("can't order by '%s': only by a selected member (time dimensions: cube.member.granularity)", o.Member)
 		}

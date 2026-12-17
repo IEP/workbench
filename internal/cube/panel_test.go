@@ -217,6 +217,7 @@ func TestModifierRules(t *testing.T) {
 		"plain + ent":   {Query{Measures: []string{"ei.co2:peak", "ei.co2"}, Dimensions: []string{"ei.entity"}}, "'ei.co2' has a value per year"},
 		"filter on mod": {Query{Measures: []string{"ei.co2:yoy"}, Filters: []Filter{{Member: "ei.co2:yoy", Operator: OpGt, Values: []string{"1"}}}}, "can't filter on 'ei.co2:yoy'"},
 		"non-additive":  {Query{Measures: []string{"ei.ci:peak"}}, "'ei.ci' isn't additive"},
+		"infinite":      {Query{Measures: []string{"ei.co2:first_year_above(Inf)"}}, "'Inf' isn't a number"},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -225,6 +226,14 @@ func TestModifierRules(t *testing.T) {
 				t.Fatalf("want %q, got %v", c.want, err)
 			}
 		})
+	}
+	// Arguments are written back as Go formats them: they go into the SQL.
+	c, err := Compile(s, Query{
+		Measures: []string{"ei.co2:index(+1990)", "ei.co2:yoy"}, Dimensions: []string{"ei.entity", "ei.year"},
+		Order: []Order{{Member: "ei.co2:index( 1990 )"}},
+	}, Options{})
+	if err != nil || c.Columns[2].Key != "ei.co2:index(1990)" || !strings.Contains(c.SQL, `= 1990) OVER`) {
+		t.Fatalf("%v %+v", err, c.Columns)
 	}
 	// share_of needs no year.
 	if _, err := Compile(s, Query{Measures: []string{"ei.solar_twh:share_of(elec_twh)"}, Dimensions: []string{"ei.entity"}}, Options{}); err != nil {

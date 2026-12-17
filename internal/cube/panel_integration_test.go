@@ -171,6 +171,18 @@ func TestPanelModifiersAgainstHandWrittenSQL(t *testing.T) {
 		sameRows(t, "share_of", got, [][]string{{"A", "1990", "0.5"}, {"A", "1991", "2"}, {"A", "1993", "12"}, {"A", "1994", "NULL"}})
 	})
 
+	t.Run("share_of and rank without the year", func(t *testing.T) {
+		// One row per entity, over all its years: no hidden year splits the rows.
+		got, c := e.cubeRows(t, Query{
+			Measures: []string{"ei.solar_twh:share_of(elec_twh)", "ei.co2:rank"}, Dimensions: []string{"ei.entity"},
+			Order: []Order{{Member: "ei.entity"}},
+		})
+		sameRows(t, "per entity", got, [][]string{{"A", "4.833333333333333", "1"}, {"B", "10.75", "2"}, {"C", "NULL", "3"}})
+		if c.Columns[1].Key != "ei.solar_twh:share_of(ei.elec_twh)" {
+			t.Fatalf("columns: %+v", c.Columns)
+		}
+	})
+
 	t.Run("cagr, peak and thresholds", func(t *testing.T) {
 		got, _ := e.cubeRows(t, Query{
 			Measures: []string{"ei.co2:cagr(1990, 1994)", "ei.co2:peak", "ei.co2:peak_year"}, Dimensions: []string{"ei.entity"},
