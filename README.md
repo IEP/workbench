@@ -11,6 +11,8 @@ Tailwind), and doubles as the command-line client agents and scripts use.
 - **Named analyses** (views and tables other SQL uses by name), lineage, scheduled refresh, column profiles, exports.
 - **Cubes**: a semantic layer defined in YAML (dimensions, measures, segments, joins, pre-aggregations), explored
   by picking measures and dimensions, in notebooks as cube cells, and from the CLI and the assistant.
+- **Workspace search** across notebooks, cell SQL and markdown, analyses, cubes, macros, tables, columns and notes
+  (Ctrl/⌘ K in the UI, `workbench search` in the CLI).
 - **AI assistant** with your own provider key; **CLI and agent skill** for the same operations.
 
 ## Install
@@ -175,6 +177,8 @@ workbench --help
   `imports file|remote|paste --replace --table NAME` swaps new rows into an existing import, keeping its name.
 - `tables note NAME [--column COL] TEXT` stores a note (a caveat, a unit, a summing rule) on a table or column. Notes show
   in `tables describe`, on the table page and in the sidebar, and in what the assistant sees of the table.
+- `search WORDS…` finds where text appears (case-insensitive substrings; every word must match, quoted text is one
+  phrase): `workbench search "'CO2 from Energy'"` lists the cells and analyses reading that sheet.
 - `notebooks push DIR` and `notebooks pull NOTEBOOK DIR` keep a notebook as a folder of `.sql`, `.md`, `.chart.yaml` and
   `.cube.json` files (plus `notebook.yaml`), matched to cells by a per-notebook key, so notebooks can live in git.
 - Not offered on purpose: creating connections (their secrets would pass through an agent), dropping cubes, and
@@ -302,6 +306,10 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   its dimensions, additive measures (`avg` is kept as sum and count; `count_distinct` only at the rollup's own grain),
   a granularity derivable from the rollup's (a week rollup serves only weeks), and date ranges on its grain;
   otherwise the cube's own tables answer. Renaming or dropping a table a cube reads is refused, as for analyses.
+- **Search** (`internal/search`, `CatalogService.SearchWorkspace`): an SQLite FTS5 index with the trigram tokenizer
+  over notebook titles, cells, analyses, cubes and macro notes, kept current by triggers, so a quoted phrase is a
+  case-insensitive substring match (a sheet name inside a string literal, part of an identifier). Table and column
+  names and notes are matched against the live DuckDB catalog at query time, so a dropped table never shows up.
 - **Scheduled refresh**: snapshot imports and table analyses can refresh every 5 minutes to 7 days. A sweep each minute
   starts what's due (at most 4 at once, one per workspace). Each run acts as whoever set the schedule and first
   re-checks they're still an active editor; if not, the schedule is cleared.

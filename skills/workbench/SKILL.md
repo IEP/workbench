@@ -31,8 +31,11 @@ export WORKBENCH_WORKSPACE=sales                      # -w/--workspace, an id or
    workbench tables describe orders     # columns, notes, kind, rows, dependencies, schedule
    workbench tables profile orders      # nulls, distinct values, min/max, quartiles, top values
    workbench lineage                    # what feeds what
+   workbench search revenue region      # where text appears: notebooks, cells, analyses, cubes, macros, tables, columns, notes
    workbench cubes list                 # agreed metrics, if the workspace defines any
    ```
+   Before you build something, search for existing work on it: `workbench search` matches case-insensitive substrings, every word must appear, and quoted text is one phrase (`workbench search "'CO2 from Energy'"` finds SQL reading that sheet). Each hit says where it is (notebook and cell, analysis, table.column) with the matching line.
+
    Notes on a table or column (`note:` lines and the NOTE column of `describe`) are caveats from the people who know the data: units, series breaks, what must not be summed. Follow them, and mention one when it affects the answer.
 
    If a cube defines the metric you're asked about, query it with `workbench cubes query` (see Cubes) instead of writing the SQL yourself: its measures are the workspace's agreed definitions.

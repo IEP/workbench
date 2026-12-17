@@ -39,6 +39,7 @@ func Register(root *cobra.Command) {
 		a.tablesCmd(),
 		a.queryCmd(),
 		a.lineageCmd(),
+		a.searchCmd(),
 		a.notebooksCmd(),
 		a.foldersCmd(),
 		a.cellsCmd(),

@@ -249,6 +249,17 @@ func (s fakeCatalog) SetTableNote(_ context.Context, req *connect.Request[v1.Set
 	return connect.NewResponse(&v1.SetTableNoteResponse{Table: &v1.TableDetail{Name: req.Msg.Table}}), nil
 }
 
+func (s fakeCatalog) SearchWorkspace(_ context.Context, req *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error) {
+	s.f.record("SearchWorkspace", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.SearchWorkspaceResponse{Hits: []*v1.SearchHit{
+		{Kind: v1.SearchHitKind_SEARCH_HIT_KIND_COLUMN, Title: "ei_series.sheet", Table: "ei_series", Column: "sheet"},
+		{
+			Kind: v1.SearchHitKind_SEARCH_HIT_KIND_CELL, Id: 12, Snippet: "FROM read_xlsx('ei.xlsx', sheet = 'CO2 from Energy')",
+			Line: 2, NotebookId: 3, NotebookTitle: "Emissions", CellPosition: 1, CellKind: v1.CellKind_CELL_KIND_SQL,
+		},
+	}}), nil
+}
+
 func (s fakeCatalog) GetTable(_ context.Context, req *connect.Request[v1.GetTableRequest]) (*connect.Response[v1.GetTableResponse], error) {
 	s.f.record("GetTable", req.Header(), req.Msg)
 	return connect.NewResponse(&v1.GetTableResponse{Table: &v1.TableDetail{
@@ -823,5 +834,25 @@ func TestImportsFileUnreadable(t *testing.T) {
 	_, _, err := runCLI(t, srv, "", "-w", "sales", "imports", "file", t.TempDir())
 	if err == nil || ExitCode(err) == ExitUnavailable || !strings.Contains(err.Error(), "read the file") {
 		t.Fatalf("got %v (exit code %d)", err, ExitCode(err))
+	}
+}
+
+func TestSearch(t *testing.T) {
+	f, srv := newFakeServer(t)
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "search", "'CO2 from", "Energy'", "-n", "5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("SearchWorkspace").(*v1.SearchWorkspaceRequest); got.Query != "'CO2 from Energy'" || got.Limit != 5 {
+		t.Errorf("request %v", got)
+	}
+	want := "column    ei_series.sheet\n" +
+		"cell      cell 12, #2 in notebook 3 \"Emissions\"\n" +
+		"          2: FROM read_xlsx('ei.xlsx', sheet = 'CO2 from Energy')\n"
+	if out != want {
+		t.Errorf("output %q, want %q", out, want)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "search"); err == nil {
+		t.Errorf("no query: %v", err)
 	}
 }

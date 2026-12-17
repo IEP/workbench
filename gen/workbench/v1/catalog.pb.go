@@ -22,6 +22,70 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type SearchHitKind int32
+
+const (
+	SearchHitKind_SEARCH_HIT_KIND_UNSPECIFIED SearchHitKind = 0
+	SearchHitKind_SEARCH_HIT_KIND_NOTEBOOK    SearchHitKind = 1
+	SearchHitKind_SEARCH_HIT_KIND_CELL        SearchHitKind = 2
+	SearchHitKind_SEARCH_HIT_KIND_ANALYSIS    SearchHitKind = 3
+	SearchHitKind_SEARCH_HIT_KIND_CUBE        SearchHitKind = 4
+	SearchHitKind_SEARCH_HIT_KIND_MACRO       SearchHitKind = 5
+	SearchHitKind_SEARCH_HIT_KIND_TABLE       SearchHitKind = 6
+	SearchHitKind_SEARCH_HIT_KIND_COLUMN      SearchHitKind = 7
+)
+
+// Enum value maps for SearchHitKind.
+var (
+	SearchHitKind_name = map[int32]string{
+		0: "SEARCH_HIT_KIND_UNSPECIFIED",
+		1: "SEARCH_HIT_KIND_NOTEBOOK",
+		2: "SEARCH_HIT_KIND_CELL",
+		3: "SEARCH_HIT_KIND_ANALYSIS",
+		4: "SEARCH_HIT_KIND_CUBE",
+		5: "SEARCH_HIT_KIND_MACRO",
+		6: "SEARCH_HIT_KIND_TABLE",
+		7: "SEARCH_HIT_KIND_COLUMN",
+	}
+	SearchHitKind_value = map[string]int32{
+		"SEARCH_HIT_KIND_UNSPECIFIED": 0,
+		"SEARCH_HIT_KIND_NOTEBOOK":    1,
+		"SEARCH_HIT_KIND_CELL":        2,
+		"SEARCH_HIT_KIND_ANALYSIS":    3,
+		"SEARCH_HIT_KIND_CUBE":        4,
+		"SEARCH_HIT_KIND_MACRO":       5,
+		"SEARCH_HIT_KIND_TABLE":       6,
+		"SEARCH_HIT_KIND_COLUMN":      7,
+	}
+)
+
+func (x SearchHitKind) Enum() *SearchHitKind {
+	p := new(SearchHitKind)
+	*p = x
+	return p
+}
+
+func (x SearchHitKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SearchHitKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_workbench_v1_catalog_proto_enumTypes[0].Descriptor()
+}
+
+func (SearchHitKind) Type() protoreflect.EnumType {
+	return &file_workbench_v1_catalog_proto_enumTypes[0]
+}
+
+func (x SearchHitKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SearchHitKind.Descriptor instead.
+func (SearchHitKind) EnumDescriptor() ([]byte, []int) {
+	return file_workbench_v1_catalog_proto_rawDescGZIP(), []int{0}
+}
+
 type ListSourcesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -1870,6 +1934,244 @@ func (x *SetTableNoteResponse) GetTable() *TableDetail {
 	return nil
 }
 
+type SearchWorkspaceRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	// At least one word (or quoted phrase) of three characters or more.
+	Query string `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	// Most hits returned: 0 means 50; at most 200.
+	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchWorkspaceRequest) Reset() {
+	*x = SearchWorkspaceRequest{}
+	mi := &file_workbench_v1_catalog_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchWorkspaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchWorkspaceRequest) ProtoMessage() {}
+
+func (x *SearchWorkspaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_catalog_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchWorkspaceRequest.ProtoReflect.Descriptor instead.
+func (*SearchWorkspaceRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_catalog_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *SearchWorkspaceRequest) GetWorkspaceId() int64 {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return 0
+}
+
+func (x *SearchWorkspaceRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchWorkspaceRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type SearchWorkspaceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hits          []*SearchHit           `protobuf:"bytes,1,rep,name=hits,proto3" json:"hits,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchWorkspaceResponse) Reset() {
+	*x = SearchWorkspaceResponse{}
+	mi := &file_workbench_v1_catalog_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchWorkspaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchWorkspaceResponse) ProtoMessage() {}
+
+func (x *SearchWorkspaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_catalog_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchWorkspaceResponse.ProtoReflect.Descriptor instead.
+func (*SearchWorkspaceResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_catalog_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *SearchWorkspaceResponse) GetHits() []*SearchHit {
+	if x != nil {
+		return x.Hits
+	}
+	return nil
+}
+
+type SearchHit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  SearchHitKind          `protobuf:"varint,1,opt,name=kind,proto3,enum=workbench.v1.SearchHitKind" json:"kind,omitempty"`
+	// The notebook, cell, analysis or cube id; 0 for macros, tables and columns (named by title, table
+	// and column).
+	Id int64 `protobuf:"varint,2,opt,name=id,proto3" json:"id,omitempty"`
+	// Notebook title, cell name (often empty), analysis, cube, macro or table name, or table.column.
+	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// The matching line of the hit's text (SQL, markdown, YAML or note), cut around the match; empty when
+	// only the name matched.
+	Snippet string `protobuf:"bytes,4,opt,name=snippet,proto3" json:"snippet,omitempty"`
+	// 1-based line of the snippet in that text; 0 without one.
+	Line int32 `protobuf:"varint,5,opt,name=line,proto3" json:"line,omitempty"`
+	// Cells: their notebook, position (0-based) and kind.
+	NotebookId    int64    `protobuf:"varint,6,opt,name=notebook_id,json=notebookId,proto3" json:"notebook_id,omitempty"`
+	NotebookTitle string   `protobuf:"bytes,7,opt,name=notebook_title,json=notebookTitle,proto3" json:"notebook_title,omitempty"`
+	CellPosition  int32    `protobuf:"varint,8,opt,name=cell_position,json=cellPosition,proto3" json:"cell_position,omitempty"`
+	CellKind      CellKind `protobuf:"varint,9,opt,name=cell_kind,json=cellKind,proto3,enum=workbench.v1.CellKind" json:"cell_kind,omitempty"`
+	// Tables and columns.
+	Table         string `protobuf:"bytes,10,opt,name=table,proto3" json:"table,omitempty"`
+	Column        string `protobuf:"bytes,11,opt,name=column,proto3" json:"column,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchHit) Reset() {
+	*x = SearchHit{}
+	mi := &file_workbench_v1_catalog_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchHit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchHit) ProtoMessage() {}
+
+func (x *SearchHit) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_catalog_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchHit.ProtoReflect.Descriptor instead.
+func (*SearchHit) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_catalog_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *SearchHit) GetKind() SearchHitKind {
+	if x != nil {
+		return x.Kind
+	}
+	return SearchHitKind_SEARCH_HIT_KIND_UNSPECIFIED
+}
+
+func (x *SearchHit) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *SearchHit) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *SearchHit) GetSnippet() string {
+	if x != nil {
+		return x.Snippet
+	}
+	return ""
+}
+
+func (x *SearchHit) GetLine() int32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
+}
+
+func (x *SearchHit) GetNotebookId() int64 {
+	if x != nil {
+		return x.NotebookId
+	}
+	return 0
+}
+
+func (x *SearchHit) GetNotebookTitle() string {
+	if x != nil {
+		return x.NotebookTitle
+	}
+	return ""
+}
+
+func (x *SearchHit) GetCellPosition() int32 {
+	if x != nil {
+		return x.CellPosition
+	}
+	return 0
+}
+
+func (x *SearchHit) GetCellKind() CellKind {
+	if x != nil {
+		return x.CellKind
+	}
+	return CellKind_CELL_KIND_UNSPECIFIED
+}
+
+func (x *SearchHit) GetTable() string {
+	if x != nil {
+		return x.Table
+	}
+	return ""
+}
+
+func (x *SearchHit) GetColumn() string {
+	if x != nil {
+		return x.Column
+	}
+	return ""
+}
+
 var File_workbench_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_catalog_proto_rawDesc = "" +
@@ -2019,7 +2321,36 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\vdescription\x18\x04 \x01(\tR\vdescriptionB\t\n" +
 	"\a_column\"G\n" +
 	"\x14SetTableNoteResponse\x12/\n" +
-	"\x05table\x18\x01 \x01(\v2\x19.workbench.v1.TableDetailR\x05table2\xce\a\n" +
+	"\x05table\x18\x01 \x01(\v2\x19.workbench.v1.TableDetailR\x05table\"g\n" +
+	"\x16SearchWorkspaceRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"F\n" +
+	"\x17SearchWorkspaceResponse\x12+\n" +
+	"\x04hits\x18\x01 \x03(\v2\x17.workbench.v1.SearchHitR\x04hits\"\xe0\x02\n" +
+	"\tSearchHit\x12/\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1b.workbench.v1.SearchHitKindR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\x03R\x02id\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x18\n" +
+	"\asnippet\x18\x04 \x01(\tR\asnippet\x12\x12\n" +
+	"\x04line\x18\x05 \x01(\x05R\x04line\x12\x1f\n" +
+	"\vnotebook_id\x18\x06 \x01(\x03R\n" +
+	"notebookId\x12%\n" +
+	"\x0enotebook_title\x18\a \x01(\tR\rnotebookTitle\x12#\n" +
+	"\rcell_position\x18\b \x01(\x05R\fcellPosition\x123\n" +
+	"\tcell_kind\x18\t \x01(\x0e2\x16.workbench.v1.CellKindR\bcellKind\x12\x14\n" +
+	"\x05table\x18\n" +
+	" \x01(\tR\x05table\x12\x16\n" +
+	"\x06column\x18\v \x01(\tR\x06column*\xf2\x01\n" +
+	"\rSearchHitKind\x12\x1f\n" +
+	"\x1bSEARCH_HIT_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18SEARCH_HIT_KIND_NOTEBOOK\x10\x01\x12\x18\n" +
+	"\x14SEARCH_HIT_KIND_CELL\x10\x02\x12\x1c\n" +
+	"\x18SEARCH_HIT_KIND_ANALYSIS\x10\x03\x12\x18\n" +
+	"\x14SEARCH_HIT_KIND_CUBE\x10\x04\x12\x19\n" +
+	"\x15SEARCH_HIT_KIND_MACRO\x10\x05\x12\x19\n" +
+	"\x15SEARCH_HIT_KIND_TABLE\x10\x06\x12\x1a\n" +
+	"\x16SEARCH_HIT_KIND_COLUMN\x10\a2\xb3\b\n" +
 	"\x0eCatalogService\x12W\n" +
 	"\vListSources\x12 .workbench.v1.ListSourcesRequest\x1a!.workbench.v1.ListSourcesResponse\"\x03\x90\x02\x01\x12X\n" +
 	"\rRefreshSource\x12\".workbench.v1.RefreshSourceRequest\x1a#.workbench.v1.RefreshSourceResponse\x12N\n" +
@@ -2031,7 +2362,8 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\fSetTableNote\x12!.workbench.v1.SetTableNoteRequest\x1a\".workbench.v1.SetTableNoteResponse\x12T\n" +
 	"\n" +
 	"ListMacros\x12\x1f.workbench.v1.ListMacrosRequest\x1a .workbench.v1.ListMacrosResponse\"\x03\x90\x02\x01\x12U\n" +
-	"\fSetMacroNote\x12!.workbench.v1.SetMacroNoteRequest\x1a\".workbench.v1.SetMacroNoteResponse\x12T\n" +
+	"\fSetMacroNote\x12!.workbench.v1.SetMacroNoteRequest\x1a\".workbench.v1.SetMacroNoteResponse\x12c\n" +
+	"\x0fSearchWorkspace\x12$.workbench.v1.SearchWorkspaceRequest\x1a%.workbench.v1.SearchWorkspaceResponse\"\x03\x90\x02\x01\x12T\n" +
 	"\n" +
 	"GetLineage\x12\x1f.workbench.v1.GetLineageRequest\x1a .workbench.v1.GetLineageResponse\"\x03\x90\x02\x01B7Z5github.com/IEP/workbench/gen/workbench/v1;workbenchv1b\x06proto3"
 
@@ -2047,98 +2379,109 @@ func file_workbench_v1_catalog_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_catalog_proto_rawDescData
 }
 
-var file_workbench_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_workbench_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_workbench_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_workbench_v1_catalog_proto_goTypes = []any{
-	(*ListSourcesRequest)(nil),    // 0: workbench.v1.ListSourcesRequest
-	(*ListSourcesResponse)(nil),   // 1: workbench.v1.ListSourcesResponse
-	(*RefreshSourceRequest)(nil),  // 2: workbench.v1.RefreshSourceRequest
-	(*RefreshSourceResponse)(nil), // 3: workbench.v1.RefreshSourceResponse
-	(*RefreshSchedule)(nil),       // 4: workbench.v1.RefreshSchedule
-	(*AnalysisRef)(nil),           // 5: workbench.v1.AnalysisRef
-	(*TableDetail)(nil),           // 6: workbench.v1.TableDetail
-	(*GetTableRequest)(nil),       // 7: workbench.v1.GetTableRequest
-	(*GetTableResponse)(nil),      // 8: workbench.v1.GetTableResponse
-	(*ValueCount)(nil),            // 9: workbench.v1.ValueCount
-	(*ColumnProfile)(nil),         // 10: workbench.v1.ColumnProfile
-	(*ProfileTableRequest)(nil),   // 11: workbench.v1.ProfileTableRequest
-	(*ProfileTableResponse)(nil),  // 12: workbench.v1.ProfileTableResponse
-	(*RefreshTableRequest)(nil),   // 13: workbench.v1.RefreshTableRequest
-	(*RefreshTableResponse)(nil),  // 14: workbench.v1.RefreshTableResponse
-	(*ScheduleTableRequest)(nil),  // 15: workbench.v1.ScheduleTableRequest
-	(*ScheduleTableResponse)(nil), // 16: workbench.v1.ScheduleTableResponse
-	(*DeleteTableRequest)(nil),    // 17: workbench.v1.DeleteTableRequest
-	(*DeleteTableResponse)(nil),   // 18: workbench.v1.DeleteTableResponse
-	(*LineageNode)(nil),           // 19: workbench.v1.LineageNode
-	(*LineageEdge)(nil),           // 20: workbench.v1.LineageEdge
-	(*GetLineageRequest)(nil),     // 21: workbench.v1.GetLineageRequest
-	(*GetLineageResponse)(nil),    // 22: workbench.v1.GetLineageResponse
-	(*MacroSignature)(nil),        // 23: workbench.v1.MacroSignature
-	(*Macro)(nil),                 // 24: workbench.v1.Macro
-	(*ListMacrosRequest)(nil),     // 25: workbench.v1.ListMacrosRequest
-	(*ListMacrosResponse)(nil),    // 26: workbench.v1.ListMacrosResponse
-	(*SetMacroNoteRequest)(nil),   // 27: workbench.v1.SetMacroNoteRequest
-	(*SetMacroNoteResponse)(nil),  // 28: workbench.v1.SetMacroNoteResponse
-	(*SetTableNoteRequest)(nil),   // 29: workbench.v1.SetTableNoteRequest
-	(*SetTableNoteResponse)(nil),  // 30: workbench.v1.SetTableNoteResponse
-	nil,                           // 31: workbench.v1.AnalysisRef.ParamsEntry
-	(*Source)(nil),                // 32: workbench.v1.Source
-	(*timestamppb.Timestamp)(nil), // 33: google.protobuf.Timestamp
-	(Materialization)(0),          // 34: workbench.v1.Materialization
-	(AnalysisStatus)(0),           // 35: workbench.v1.AnalysisStatus
-	(TableKind)(0),                // 36: workbench.v1.TableKind
-	(*Column)(nil),                // 37: workbench.v1.Column
+	(SearchHitKind)(0),              // 0: workbench.v1.SearchHitKind
+	(*ListSourcesRequest)(nil),      // 1: workbench.v1.ListSourcesRequest
+	(*ListSourcesResponse)(nil),     // 2: workbench.v1.ListSourcesResponse
+	(*RefreshSourceRequest)(nil),    // 3: workbench.v1.RefreshSourceRequest
+	(*RefreshSourceResponse)(nil),   // 4: workbench.v1.RefreshSourceResponse
+	(*RefreshSchedule)(nil),         // 5: workbench.v1.RefreshSchedule
+	(*AnalysisRef)(nil),             // 6: workbench.v1.AnalysisRef
+	(*TableDetail)(nil),             // 7: workbench.v1.TableDetail
+	(*GetTableRequest)(nil),         // 8: workbench.v1.GetTableRequest
+	(*GetTableResponse)(nil),        // 9: workbench.v1.GetTableResponse
+	(*ValueCount)(nil),              // 10: workbench.v1.ValueCount
+	(*ColumnProfile)(nil),           // 11: workbench.v1.ColumnProfile
+	(*ProfileTableRequest)(nil),     // 12: workbench.v1.ProfileTableRequest
+	(*ProfileTableResponse)(nil),    // 13: workbench.v1.ProfileTableResponse
+	(*RefreshTableRequest)(nil),     // 14: workbench.v1.RefreshTableRequest
+	(*RefreshTableResponse)(nil),    // 15: workbench.v1.RefreshTableResponse
+	(*ScheduleTableRequest)(nil),    // 16: workbench.v1.ScheduleTableRequest
+	(*ScheduleTableResponse)(nil),   // 17: workbench.v1.ScheduleTableResponse
+	(*DeleteTableRequest)(nil),      // 18: workbench.v1.DeleteTableRequest
+	(*DeleteTableResponse)(nil),     // 19: workbench.v1.DeleteTableResponse
+	(*LineageNode)(nil),             // 20: workbench.v1.LineageNode
+	(*LineageEdge)(nil),             // 21: workbench.v1.LineageEdge
+	(*GetLineageRequest)(nil),       // 22: workbench.v1.GetLineageRequest
+	(*GetLineageResponse)(nil),      // 23: workbench.v1.GetLineageResponse
+	(*MacroSignature)(nil),          // 24: workbench.v1.MacroSignature
+	(*Macro)(nil),                   // 25: workbench.v1.Macro
+	(*ListMacrosRequest)(nil),       // 26: workbench.v1.ListMacrosRequest
+	(*ListMacrosResponse)(nil),      // 27: workbench.v1.ListMacrosResponse
+	(*SetMacroNoteRequest)(nil),     // 28: workbench.v1.SetMacroNoteRequest
+	(*SetMacroNoteResponse)(nil),    // 29: workbench.v1.SetMacroNoteResponse
+	(*SetTableNoteRequest)(nil),     // 30: workbench.v1.SetTableNoteRequest
+	(*SetTableNoteResponse)(nil),    // 31: workbench.v1.SetTableNoteResponse
+	(*SearchWorkspaceRequest)(nil),  // 32: workbench.v1.SearchWorkspaceRequest
+	(*SearchWorkspaceResponse)(nil), // 33: workbench.v1.SearchWorkspaceResponse
+	(*SearchHit)(nil),               // 34: workbench.v1.SearchHit
+	nil,                             // 35: workbench.v1.AnalysisRef.ParamsEntry
+	(*Source)(nil),                  // 36: workbench.v1.Source
+	(*timestamppb.Timestamp)(nil),   // 37: google.protobuf.Timestamp
+	(Materialization)(0),            // 38: workbench.v1.Materialization
+	(AnalysisStatus)(0),             // 39: workbench.v1.AnalysisStatus
+	(TableKind)(0),                  // 40: workbench.v1.TableKind
+	(*Column)(nil),                  // 41: workbench.v1.Column
+	(CellKind)(0),                   // 42: workbench.v1.CellKind
 }
 var file_workbench_v1_catalog_proto_depIdxs = []int32{
-	32, // 0: workbench.v1.ListSourcesResponse.sources:type_name -> workbench.v1.Source
-	32, // 1: workbench.v1.RefreshSourceResponse.source:type_name -> workbench.v1.Source
-	33, // 2: workbench.v1.RefreshSchedule.last_attempt_at:type_name -> google.protobuf.Timestamp
-	34, // 3: workbench.v1.AnalysisRef.materialization:type_name -> workbench.v1.Materialization
-	33, // 4: workbench.v1.AnalysisRef.refreshed_at:type_name -> google.protobuf.Timestamp
-	31, // 5: workbench.v1.AnalysisRef.params:type_name -> workbench.v1.AnalysisRef.ParamsEntry
-	35, // 6: workbench.v1.AnalysisRef.status:type_name -> workbench.v1.AnalysisStatus
-	36, // 7: workbench.v1.TableDetail.kind:type_name -> workbench.v1.TableKind
-	37, // 8: workbench.v1.TableDetail.columns:type_name -> workbench.v1.Column
-	32, // 9: workbench.v1.TableDetail.source:type_name -> workbench.v1.Source
-	5,  // 10: workbench.v1.TableDetail.analysis:type_name -> workbench.v1.AnalysisRef
-	4,  // 11: workbench.v1.TableDetail.schedule:type_name -> workbench.v1.RefreshSchedule
-	6,  // 12: workbench.v1.GetTableResponse.table:type_name -> workbench.v1.TableDetail
-	9,  // 13: workbench.v1.ColumnProfile.top:type_name -> workbench.v1.ValueCount
-	10, // 14: workbench.v1.ProfileTableResponse.columns:type_name -> workbench.v1.ColumnProfile
-	4,  // 15: workbench.v1.ScheduleTableResponse.schedule:type_name -> workbench.v1.RefreshSchedule
-	35, // 16: workbench.v1.LineageNode.status:type_name -> workbench.v1.AnalysisStatus
-	19, // 17: workbench.v1.GetLineageResponse.nodes:type_name -> workbench.v1.LineageNode
-	20, // 18: workbench.v1.GetLineageResponse.edges:type_name -> workbench.v1.LineageEdge
-	23, // 19: workbench.v1.Macro.signatures:type_name -> workbench.v1.MacroSignature
-	24, // 20: workbench.v1.ListMacrosResponse.macros:type_name -> workbench.v1.Macro
-	24, // 21: workbench.v1.SetMacroNoteResponse.macro:type_name -> workbench.v1.Macro
-	6,  // 22: workbench.v1.SetTableNoteResponse.table:type_name -> workbench.v1.TableDetail
-	0,  // 23: workbench.v1.CatalogService.ListSources:input_type -> workbench.v1.ListSourcesRequest
-	2,  // 24: workbench.v1.CatalogService.RefreshSource:input_type -> workbench.v1.RefreshSourceRequest
-	7,  // 25: workbench.v1.CatalogService.GetTable:input_type -> workbench.v1.GetTableRequest
-	11, // 26: workbench.v1.CatalogService.ProfileTable:input_type -> workbench.v1.ProfileTableRequest
-	13, // 27: workbench.v1.CatalogService.RefreshTable:input_type -> workbench.v1.RefreshTableRequest
-	15, // 28: workbench.v1.CatalogService.ScheduleTable:input_type -> workbench.v1.ScheduleTableRequest
-	17, // 29: workbench.v1.CatalogService.DeleteTable:input_type -> workbench.v1.DeleteTableRequest
-	29, // 30: workbench.v1.CatalogService.SetTableNote:input_type -> workbench.v1.SetTableNoteRequest
-	25, // 31: workbench.v1.CatalogService.ListMacros:input_type -> workbench.v1.ListMacrosRequest
-	27, // 32: workbench.v1.CatalogService.SetMacroNote:input_type -> workbench.v1.SetMacroNoteRequest
-	21, // 33: workbench.v1.CatalogService.GetLineage:input_type -> workbench.v1.GetLineageRequest
-	1,  // 34: workbench.v1.CatalogService.ListSources:output_type -> workbench.v1.ListSourcesResponse
-	3,  // 35: workbench.v1.CatalogService.RefreshSource:output_type -> workbench.v1.RefreshSourceResponse
-	8,  // 36: workbench.v1.CatalogService.GetTable:output_type -> workbench.v1.GetTableResponse
-	12, // 37: workbench.v1.CatalogService.ProfileTable:output_type -> workbench.v1.ProfileTableResponse
-	14, // 38: workbench.v1.CatalogService.RefreshTable:output_type -> workbench.v1.RefreshTableResponse
-	16, // 39: workbench.v1.CatalogService.ScheduleTable:output_type -> workbench.v1.ScheduleTableResponse
-	18, // 40: workbench.v1.CatalogService.DeleteTable:output_type -> workbench.v1.DeleteTableResponse
-	30, // 41: workbench.v1.CatalogService.SetTableNote:output_type -> workbench.v1.SetTableNoteResponse
-	26, // 42: workbench.v1.CatalogService.ListMacros:output_type -> workbench.v1.ListMacrosResponse
-	28, // 43: workbench.v1.CatalogService.SetMacroNote:output_type -> workbench.v1.SetMacroNoteResponse
-	22, // 44: workbench.v1.CatalogService.GetLineage:output_type -> workbench.v1.GetLineageResponse
-	34, // [34:45] is the sub-list for method output_type
-	23, // [23:34] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	36, // 0: workbench.v1.ListSourcesResponse.sources:type_name -> workbench.v1.Source
+	36, // 1: workbench.v1.RefreshSourceResponse.source:type_name -> workbench.v1.Source
+	37, // 2: workbench.v1.RefreshSchedule.last_attempt_at:type_name -> google.protobuf.Timestamp
+	38, // 3: workbench.v1.AnalysisRef.materialization:type_name -> workbench.v1.Materialization
+	37, // 4: workbench.v1.AnalysisRef.refreshed_at:type_name -> google.protobuf.Timestamp
+	35, // 5: workbench.v1.AnalysisRef.params:type_name -> workbench.v1.AnalysisRef.ParamsEntry
+	39, // 6: workbench.v1.AnalysisRef.status:type_name -> workbench.v1.AnalysisStatus
+	40, // 7: workbench.v1.TableDetail.kind:type_name -> workbench.v1.TableKind
+	41, // 8: workbench.v1.TableDetail.columns:type_name -> workbench.v1.Column
+	36, // 9: workbench.v1.TableDetail.source:type_name -> workbench.v1.Source
+	6,  // 10: workbench.v1.TableDetail.analysis:type_name -> workbench.v1.AnalysisRef
+	5,  // 11: workbench.v1.TableDetail.schedule:type_name -> workbench.v1.RefreshSchedule
+	7,  // 12: workbench.v1.GetTableResponse.table:type_name -> workbench.v1.TableDetail
+	10, // 13: workbench.v1.ColumnProfile.top:type_name -> workbench.v1.ValueCount
+	11, // 14: workbench.v1.ProfileTableResponse.columns:type_name -> workbench.v1.ColumnProfile
+	5,  // 15: workbench.v1.ScheduleTableResponse.schedule:type_name -> workbench.v1.RefreshSchedule
+	39, // 16: workbench.v1.LineageNode.status:type_name -> workbench.v1.AnalysisStatus
+	20, // 17: workbench.v1.GetLineageResponse.nodes:type_name -> workbench.v1.LineageNode
+	21, // 18: workbench.v1.GetLineageResponse.edges:type_name -> workbench.v1.LineageEdge
+	24, // 19: workbench.v1.Macro.signatures:type_name -> workbench.v1.MacroSignature
+	25, // 20: workbench.v1.ListMacrosResponse.macros:type_name -> workbench.v1.Macro
+	25, // 21: workbench.v1.SetMacroNoteResponse.macro:type_name -> workbench.v1.Macro
+	7,  // 22: workbench.v1.SetTableNoteResponse.table:type_name -> workbench.v1.TableDetail
+	34, // 23: workbench.v1.SearchWorkspaceResponse.hits:type_name -> workbench.v1.SearchHit
+	0,  // 24: workbench.v1.SearchHit.kind:type_name -> workbench.v1.SearchHitKind
+	42, // 25: workbench.v1.SearchHit.cell_kind:type_name -> workbench.v1.CellKind
+	1,  // 26: workbench.v1.CatalogService.ListSources:input_type -> workbench.v1.ListSourcesRequest
+	3,  // 27: workbench.v1.CatalogService.RefreshSource:input_type -> workbench.v1.RefreshSourceRequest
+	8,  // 28: workbench.v1.CatalogService.GetTable:input_type -> workbench.v1.GetTableRequest
+	12, // 29: workbench.v1.CatalogService.ProfileTable:input_type -> workbench.v1.ProfileTableRequest
+	14, // 30: workbench.v1.CatalogService.RefreshTable:input_type -> workbench.v1.RefreshTableRequest
+	16, // 31: workbench.v1.CatalogService.ScheduleTable:input_type -> workbench.v1.ScheduleTableRequest
+	18, // 32: workbench.v1.CatalogService.DeleteTable:input_type -> workbench.v1.DeleteTableRequest
+	30, // 33: workbench.v1.CatalogService.SetTableNote:input_type -> workbench.v1.SetTableNoteRequest
+	26, // 34: workbench.v1.CatalogService.ListMacros:input_type -> workbench.v1.ListMacrosRequest
+	28, // 35: workbench.v1.CatalogService.SetMacroNote:input_type -> workbench.v1.SetMacroNoteRequest
+	32, // 36: workbench.v1.CatalogService.SearchWorkspace:input_type -> workbench.v1.SearchWorkspaceRequest
+	22, // 37: workbench.v1.CatalogService.GetLineage:input_type -> workbench.v1.GetLineageRequest
+	2,  // 38: workbench.v1.CatalogService.ListSources:output_type -> workbench.v1.ListSourcesResponse
+	4,  // 39: workbench.v1.CatalogService.RefreshSource:output_type -> workbench.v1.RefreshSourceResponse
+	9,  // 40: workbench.v1.CatalogService.GetTable:output_type -> workbench.v1.GetTableResponse
+	13, // 41: workbench.v1.CatalogService.ProfileTable:output_type -> workbench.v1.ProfileTableResponse
+	15, // 42: workbench.v1.CatalogService.RefreshTable:output_type -> workbench.v1.RefreshTableResponse
+	17, // 43: workbench.v1.CatalogService.ScheduleTable:output_type -> workbench.v1.ScheduleTableResponse
+	19, // 44: workbench.v1.CatalogService.DeleteTable:output_type -> workbench.v1.DeleteTableResponse
+	31, // 45: workbench.v1.CatalogService.SetTableNote:output_type -> workbench.v1.SetTableNoteResponse
+	27, // 46: workbench.v1.CatalogService.ListMacros:output_type -> workbench.v1.ListMacrosResponse
+	29, // 47: workbench.v1.CatalogService.SetMacroNote:output_type -> workbench.v1.SetMacroNoteResponse
+	33, // 48: workbench.v1.CatalogService.SearchWorkspace:output_type -> workbench.v1.SearchWorkspaceResponse
+	23, // 49: workbench.v1.CatalogService.GetLineage:output_type -> workbench.v1.GetLineageResponse
+	38, // [38:50] is the sub-list for method output_type
+	26, // [26:38] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_catalog_proto_init() }
@@ -2159,13 +2502,14 @@ func file_workbench_v1_catalog_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_catalog_proto_rawDesc), len(file_workbench_v1_catalog_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   32,
+			NumEnums:      1,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_workbench_v1_catalog_proto_goTypes,
 		DependencyIndexes: file_workbench_v1_catalog_proto_depIdxs,
+		EnumInfos:         file_workbench_v1_catalog_proto_enumTypes,
 		MessageInfos:      file_workbench_v1_catalog_proto_msgTypes,
 	}.Build()
 	File_workbench_v1_catalog_proto = out.File

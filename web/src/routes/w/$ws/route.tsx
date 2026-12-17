@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { notebooksQuery, requireSession } from '@/lib/queries'
 import { AppSidebar } from '@/components/app-sidebar'
+import { SearchDialog } from '@/components/search-dialog'
 import { ThemeMenu } from '@/components/theme-menu'
 import { storedSidebarWidth } from '@/lib/sidebar-width'
 import { useWorkspaceLive } from '@/lib/live'
@@ -31,6 +32,7 @@ const sidebarWasOpen = () => !/(?:^|;\s*)sidebar_state=false(?:;|$)/.test(docume
 function WorkspaceLayout() {
   const { workspace, session } = Route.useRouteContext()
   const [sidebarWidth, setSidebarWidth] = useState(storedSidebarWidth)
+  const [searchOpen, setSearchOpen] = useState(false)
   useWorkspaceLive(workspace.id)
   return (
     <NotebookFoldersProvider key={workspace.id} wsId={workspace.id} canEdit={workspace.role !== 'viewer'}>
@@ -39,7 +41,7 @@ function WorkspaceLayout() {
         className="h-svh min-h-0"
         style={{ '--sidebar-width': `${sidebarWidth}px` } as React.CSSProperties}
       >
-        <AppSidebar workspace={workspace} session={session} onResize={setSidebarWidth} />
+        <AppSidebar workspace={workspace} session={session} onResize={setSidebarWidth} onSearch={() => setSearchOpen(true)} />
         <SidebarInset className="min-h-0 min-w-0 overflow-hidden">
           <header className="flex h-10 shrink-0 items-center gap-2 border-b px-3 print:hidden">
             <Tooltip>
@@ -62,6 +64,7 @@ function WorkspaceLayout() {
           </div>
         </SidebarInset>
       </SidebarProvider>
+      <SearchDialog key={workspace.id} wsId={workspace.id} open={searchOpen} onOpenChange={setSearchOpen} />
     </NotebookFoldersProvider>
   )
 }

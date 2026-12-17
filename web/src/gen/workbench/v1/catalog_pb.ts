@@ -2,11 +2,11 @@
 // @generated from file workbench/v1/catalog.proto (package workbench.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { AnalysisStatus, Column, Materialization, Source, TableKind } from "./common_pb";
+import type { AnalysisStatus, CellKind, Column, Materialization, Source, TableKind } from "./common_pb";
 import { file_workbench_v1_common } from "./common_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/catalog.proto.
  */
 export const file_workbench_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("Chp3b3JrYmVuY2gvdjEvY2F0YWxvZy5wcm90bxIMd29ya2JlbmNoLnYxIioKEkxpc3RTb3VyY2VzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiPAoTTGlzdFNvdXJjZXNSZXNwb25zZRIlCgdzb3VyY2VzGAEgAygLMhQud29ya2JlbmNoLnYxLlNvdXJjZSI/ChRSZWZyZXNoU291cmNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEQoJc291cmNlX2lkGAIgASgDIj0KFVJlZnJlc2hTb3VyY2VSZXNwb25zZRIkCgZzb3VyY2UYASABKAsyFC53b3JrYmVuY2gudjEuU291cmNlIpwBCg9SZWZyZXNoU2NoZWR1bGUSGgoNZXZlcnlfbWludXRlcxgBIAEoBUgAiAEBEjMKD2xhc3RfYXR0ZW1wdF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoKbGFzdF9lcnJvchgDIAEoCUgBiAEBQhAKDl9ldmVyeV9taW51dGVzQg0KC19sYXN0X2Vycm9yIs4CCgtBbmFseXNpc1JlZhIKCgJpZBgBIAEoAxI2Cg9tYXRlcmlhbGl6YXRpb24YAiABKA4yHS53b3JrYmVuY2gudjEuTWF0ZXJpYWxpemF0aW9uEgsKA3NxbBgDIAEoCRIwCgxyZWZyZXNoZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKBnBhcmFtcxgFIAMoCzIlLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZi5QYXJhbXNFbnRyeRIsCgZzdGF0dXMYBiABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXMSGAoLc3RhdHVzX25vdGUYByABKAlIAIgBARotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg4KDF9zdGF0dXNfbm90ZSKNAwoLVGFibGVEZXRhaWwSDAoEbmFtZRgBIAEoCRIlCgRraW5kGAIgASgOMhcud29ya2JlbmNoLnYxLlRhYmxlS2luZBIOCgZlbmdpbmUYAyABKAkSEQoEcm93cxgEIAEoA0gAiAEBEhIKBWJ5dGVzGAUgASgDSAGIAQESJQoHY29sdW1ucxgGIAMoCzIULndvcmtiZW5jaC52MS5Db2x1bW4SJAoGc291cmNlGAcgASgLMhQud29ya2JlbmNoLnYxLlNvdXJjZRIrCghhbmFseXNpcxgIIAEoCzIZLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZhISCgpkZXBlbmRzX29uGAkgAygJEg8KB3VzZWRfYnkYCiADKAkSLwoIc2NoZWR1bGUYCyABKAsyHS53b3JrYmVuY2gudjEuUmVmcmVzaFNjaGVkdWxlEhEKBGN1YmUYDCABKAlIAogBARITCgtkZXNjcmlwdGlvbhgNIAEoCUIHCgVfcm93c0IICgZfYnl0ZXNCBwoFX2N1YmUiNQoPR2V0VGFibGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIjwKEEdldFRhYmxlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwiKgoKVmFsdWVDb3VudBINCgV2YWx1ZRgBIAEoCRINCgVjb3VudBgCIAEoAyLiAQoNQ29sdW1uUHJvZmlsZRIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDQoFbnVsbHMYAyABKAMSEAoIZGlzdGluY3QYBCABKAMSEAoDbWluGAUgASgJSACIAQESEAoDbWF4GAYgASgJSAGIAQESEQoJcXVhcnRpbGVzGAcgAygBEhUKDWhhc19xdWFydGlsZXMYCCABKAgSJQoDdG9wGAkgAygLMhgud29ya2JlbmNoLnYxLlZhbHVlQ291bnQSDwoHaGFzX3RvcBgKIAEoCEIGCgRfbWluQgYKBF9tYXgiOQoTUHJvZmlsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCSJjChRQcm9maWxlVGFibGVSZXNwb25zZRIMCgRyb3dzGAEgASgDEg8KB3NhbXBsZWQYAiABKAgSLAoHY29sdW1ucxgDIAMoCzIbLndvcmtiZW5jaC52MS5Db2x1bW5Qcm9maWxlIjkKE1JlZnJlc2hUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkiJwoUUmVmcmVzaFRhYmxlUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCSJoChRTY2hlZHVsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIaCg1ldmVyeV9taW51dGVzGAMgASgFSACIAQFCEAoOX2V2ZXJ5X21pbnV0ZXMiSAoVU2NoZWR1bGVUYWJsZVJlc3BvbnNlEi8KCHNjaGVkdWxlGAEgASgLMh0ud29ya2JlbmNoLnYxLlJlZnJlc2hTY2hlZHVsZSJJChJEZWxldGVUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDwoHY2FzY2FkZRgDIAEoCCImChNEZWxldGVUYWJsZVJlc3BvbnNlEg8KB2Ryb3BwZWQYASADKAkivAEKC0xpbmVhZ2VOb2RlEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSDQoFbGFiZWwYAyABKAkSEwoGZGV0YWlsGAQgASgJSACIAQESDgoGYnJva2VuGAYgASgIEhEKBHJvd3MYByABKANIAYgBARIsCgZzdGF0dXMYCCABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXNCCQoHX2RldGFpbEIHCgVfcm93c0oECAUQBlIEbGl2ZSInCgtMaW5lYWdlRWRnZRIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIikKEUdldExpbmVhZ2VSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyJoChJHZXRMaW5lYWdlUmVzcG9uc2USKAoFbm9kZXMYASADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZU5vZGUSKAoFZWRnZXMYAiADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZUVkZ2UiNAoOTWFjcm9TaWduYXR1cmUSDgoGcGFyYW1zGAEgAygJEhIKCmRlZmluaXRpb24YAiABKAkigAEKBU1hY3JvEgwKBG5hbWUYASABKAkSMAoKc2lnbmF0dXJlcxgCIAMoCzIcLndvcmtiZW5jaC52MS5NYWNyb1NpZ25hdHVyZRITCgtkZXNjcmlwdGlvbhgDIAEoCRIPCgd1c2VkX2J5GAQgAygJEhEKCW5vdGVib29rcxgFIAMoCSIpChFMaXN0TWFjcm9zUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiOQoSTGlzdE1hY3Jvc1Jlc3BvbnNlEiMKBm1hY3JvcxgBIAMoCzITLndvcmtiZW5jaC52MS5NYWNybyJOChNTZXRNYWNyb05vdGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIjoKFFNldE1hY3JvTm90ZVJlc3BvbnNlEiIKBW1hY3JvGAEgASgLMhMud29ya2JlbmNoLnYxLk1hY3JvIm8KE1NldFRhYmxlTm90ZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEg0KBXRhYmxlGAIgASgJEhMKBmNvbHVtbhgDIAEoCUgAiAEBEhMKC2Rlc2NyaXB0aW9uGAQgASgJQgkKB19jb2x1bW4iQAoUU2V0VGFibGVOb3RlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwyzgcKDkNhdGFsb2dTZXJ2aWNlElcKC0xpc3RTb3VyY2VzEiAud29ya2JlbmNoLnYxLkxpc3RTb3VyY2VzUmVxdWVzdBohLndvcmtiZW5jaC52MS5MaXN0U291cmNlc1Jlc3BvbnNlIgOQAgESWAoNUmVmcmVzaFNvdXJjZRIiLndvcmtiZW5jaC52MS5SZWZyZXNoU291cmNlUmVxdWVzdBojLndvcmtiZW5jaC52MS5SZWZyZXNoU291cmNlUmVzcG9uc2USTgoIR2V0VGFibGUSHS53b3JrYmVuY2gudjEuR2V0VGFibGVSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLkdldFRhYmxlUmVzcG9uc2UiA5ACARJaCgxQcm9maWxlVGFibGUSIS53b3JrYmVuY2gudjEuUHJvZmlsZVRhYmxlUmVxdWVzdBoiLndvcmtiZW5jaC52MS5Qcm9maWxlVGFibGVSZXNwb25zZSIDkAIBElUKDFJlZnJlc2hUYWJsZRIhLndvcmtiZW5jaC52MS5SZWZyZXNoVGFibGVSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlJlZnJlc2hUYWJsZVJlc3BvbnNlElgKDVNjaGVkdWxlVGFibGUSIi53b3JrYmVuY2gudjEuU2NoZWR1bGVUYWJsZVJlcXVlc3QaIy53b3JrYmVuY2gudjEuU2NoZWR1bGVUYWJsZVJlc3BvbnNlElIKC0RlbGV0ZVRhYmxlEiAud29ya2JlbmNoLnYxLkRlbGV0ZVRhYmxlUmVxdWVzdBohLndvcmtiZW5jaC52MS5EZWxldGVUYWJsZVJlc3BvbnNlElUKDFNldFRhYmxlTm90ZRIhLndvcmtiZW5jaC52MS5TZXRUYWJsZU5vdGVSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlNldFRhYmxlTm90ZVJlc3BvbnNlElQKCkxpc3RNYWNyb3MSHy53b3JrYmVuY2gudjEuTGlzdE1hY3Jvc1JlcXVlc3QaIC53b3JrYmVuY2gudjEuTGlzdE1hY3Jvc1Jlc3BvbnNlIgOQAgESVQoMU2V0TWFjcm9Ob3RlEiEud29ya2JlbmNoLnYxLlNldE1hY3JvTm90ZVJlcXVlc3QaIi53b3JrYmVuY2gudjEuU2V0TWFjcm9Ob3RlUmVzcG9uc2USVAoKR2V0TGluZWFnZRIfLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVxdWVzdBogLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVzcG9uc2UiA5ACAUI3WjVnaXRodWIuY29tL0lFUC93b3JrYmVuY2gvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chp3b3JrYmVuY2gvdjEvY2F0YWxvZy5wcm90bxIMd29ya2JlbmNoLnYxIioKEkxpc3RTb3VyY2VzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiPAoTTGlzdFNvdXJjZXNSZXNwb25zZRIlCgdzb3VyY2VzGAEgAygLMhQud29ya2JlbmNoLnYxLlNvdXJjZSI/ChRSZWZyZXNoU291cmNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEQoJc291cmNlX2lkGAIgASgDIj0KFVJlZnJlc2hTb3VyY2VSZXNwb25zZRIkCgZzb3VyY2UYASABKAsyFC53b3JrYmVuY2gudjEuU291cmNlIpwBCg9SZWZyZXNoU2NoZWR1bGUSGgoNZXZlcnlfbWludXRlcxgBIAEoBUgAiAEBEjMKD2xhc3RfYXR0ZW1wdF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoKbGFzdF9lcnJvchgDIAEoCUgBiAEBQhAKDl9ldmVyeV9taW51dGVzQg0KC19sYXN0X2Vycm9yIs4CCgtBbmFseXNpc1JlZhIKCgJpZBgBIAEoAxI2Cg9tYXRlcmlhbGl6YXRpb24YAiABKA4yHS53b3JrYmVuY2gudjEuTWF0ZXJpYWxpemF0aW9uEgsKA3NxbBgDIAEoCRIwCgxyZWZyZXNoZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKBnBhcmFtcxgFIAMoCzIlLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZi5QYXJhbXNFbnRyeRIsCgZzdGF0dXMYBiABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXMSGAoLc3RhdHVzX25vdGUYByABKAlIAIgBARotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg4KDF9zdGF0dXNfbm90ZSKNAwoLVGFibGVEZXRhaWwSDAoEbmFtZRgBIAEoCRIlCgRraW5kGAIgASgOMhcud29ya2JlbmNoLnYxLlRhYmxlS2luZBIOCgZlbmdpbmUYAyABKAkSEQoEcm93cxgEIAEoA0gAiAEBEhIKBWJ5dGVzGAUgASgDSAGIAQESJQoHY29sdW1ucxgGIAMoCzIULndvcmtiZW5jaC52MS5Db2x1bW4SJAoGc291cmNlGAcgASgLMhQud29ya2JlbmNoLnYxLlNvdXJjZRIrCghhbmFseXNpcxgIIAEoCzIZLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZhISCgpkZXBlbmRzX29uGAkgAygJEg8KB3VzZWRfYnkYCiADKAkSLwoIc2NoZWR1bGUYCyABKAsyHS53b3JrYmVuY2gudjEuUmVmcmVzaFNjaGVkdWxlEhEKBGN1YmUYDCABKAlIAogBARITCgtkZXNjcmlwdGlvbhgNIAEoCUIHCgVfcm93c0IICgZfYnl0ZXNCBwoFX2N1YmUiNQoPR2V0VGFibGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIjwKEEdldFRhYmxlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwiKgoKVmFsdWVDb3VudBINCgV2YWx1ZRgBIAEoCRINCgVjb3VudBgCIAEoAyLiAQoNQ29sdW1uUHJvZmlsZRIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDQoFbnVsbHMYAyABKAMSEAoIZGlzdGluY3QYBCABKAMSEAoDbWluGAUgASgJSACIAQESEAoDbWF4GAYgASgJSAGIAQESEQoJcXVhcnRpbGVzGAcgAygBEhUKDWhhc19xdWFydGlsZXMYCCABKAgSJQoDdG9wGAkgAygLMhgud29ya2JlbmNoLnYxLlZhbHVlQ291bnQSDwoHaGFzX3RvcBgKIAEoCEIGCgRfbWluQgYKBF9tYXgiOQoTUHJvZmlsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCSJjChRQcm9maWxlVGFibGVSZXNwb25zZRIMCgRyb3dzGAEgASgDEg8KB3NhbXBsZWQYAiABKAgSLAoHY29sdW1ucxgDIAMoCzIbLndvcmtiZW5jaC52MS5Db2x1bW5Qcm9maWxlIjkKE1JlZnJlc2hUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkiJwoUUmVmcmVzaFRhYmxlUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCSJoChRTY2hlZHVsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIaCg1ldmVyeV9taW51dGVzGAMgASgFSACIAQFCEAoOX2V2ZXJ5X21pbnV0ZXMiSAoVU2NoZWR1bGVUYWJsZVJlc3BvbnNlEi8KCHNjaGVkdWxlGAEgASgLMh0ud29ya2JlbmNoLnYxLlJlZnJlc2hTY2hlZHVsZSJJChJEZWxldGVUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDwoHY2FzY2FkZRgDIAEoCCImChNEZWxldGVUYWJsZVJlc3BvbnNlEg8KB2Ryb3BwZWQYASADKAkivAEKC0xpbmVhZ2VOb2RlEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSDQoFbGFiZWwYAyABKAkSEwoGZGV0YWlsGAQgASgJSACIAQESDgoGYnJva2VuGAYgASgIEhEKBHJvd3MYByABKANIAYgBARIsCgZzdGF0dXMYCCABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXNCCQoHX2RldGFpbEIHCgVfcm93c0oECAUQBlIEbGl2ZSInCgtMaW5lYWdlRWRnZRIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIikKEUdldExpbmVhZ2VSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyJoChJHZXRMaW5lYWdlUmVzcG9uc2USKAoFbm9kZXMYASADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZU5vZGUSKAoFZWRnZXMYAiADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZUVkZ2UiNAoOTWFjcm9TaWduYXR1cmUSDgoGcGFyYW1zGAEgAygJEhIKCmRlZmluaXRpb24YAiABKAkigAEKBU1hY3JvEgwKBG5hbWUYASABKAkSMAoKc2lnbmF0dXJlcxgCIAMoCzIcLndvcmtiZW5jaC52MS5NYWNyb1NpZ25hdHVyZRITCgtkZXNjcmlwdGlvbhgDIAEoCRIPCgd1c2VkX2J5GAQgAygJEhEKCW5vdGVib29rcxgFIAMoCSIpChFMaXN0TWFjcm9zUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiOQoSTGlzdE1hY3Jvc1Jlc3BvbnNlEiMKBm1hY3JvcxgBIAMoCzITLndvcmtiZW5jaC52MS5NYWNybyJOChNTZXRNYWNyb05vdGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIjoKFFNldE1hY3JvTm90ZVJlc3BvbnNlEiIKBW1hY3JvGAEgASgLMhMud29ya2JlbmNoLnYxLk1hY3JvIm8KE1NldFRhYmxlTm90ZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEg0KBXRhYmxlGAIgASgJEhMKBmNvbHVtbhgDIAEoCUgAiAEBEhMKC2Rlc2NyaXB0aW9uGAQgASgJQgkKB19jb2x1bW4iQAoUU2V0VGFibGVOb3RlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwiTAoWU2VhcmNoV29ya3NwYWNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDQoFcXVlcnkYAiABKAkSDQoFbGltaXQYAyABKAUiQAoXU2VhcmNoV29ya3NwYWNlUmVzcG9uc2USJQoEaGl0cxgBIAMoCzIXLndvcmtiZW5jaC52MS5TZWFyY2hIaXQi/gEKCVNlYXJjaEhpdBIpCgRraW5kGAEgASgOMhsud29ya2JlbmNoLnYxLlNlYXJjaEhpdEtpbmQSCgoCaWQYAiABKAMSDQoFdGl0bGUYAyABKAkSDwoHc25pcHBldBgEIAEoCRIMCgRsaW5lGAUgASgFEhMKC25vdGVib29rX2lkGAYgASgDEhYKDm5vdGVib29rX3RpdGxlGAcgASgJEhUKDWNlbGxfcG9zaXRpb24YCCABKAUSKQoJY2VsbF9raW5kGAkgASgOMhYud29ya2JlbmNoLnYxLkNlbGxLaW5kEg0KBXRhYmxlGAogASgJEg4KBmNvbHVtbhgLIAEoCSryAQoNU2VhcmNoSGl0S2luZBIfChtTRUFSQ0hfSElUX0tJTkRfVU5TUEVDSUZJRUQQABIcChhTRUFSQ0hfSElUX0tJTkRfTk9URUJPT0sQARIYChRTRUFSQ0hfSElUX0tJTkRfQ0VMTBACEhwKGFNFQVJDSF9ISVRfS0lORF9BTkFMWVNJUxADEhgKFFNFQVJDSF9ISVRfS0lORF9DVUJFEAQSGQoVU0VBUkNIX0hJVF9LSU5EX01BQ1JPEAUSGQoVU0VBUkNIX0hJVF9LSU5EX1RBQkxFEAYSGgoWU0VBUkNIX0hJVF9LSU5EX0NPTFVNThAHMrMICg5DYXRhbG9nU2VydmljZRJXCgtMaXN0U291cmNlcxIgLndvcmtiZW5jaC52MS5MaXN0U291cmNlc1JlcXVlc3QaIS53b3JrYmVuY2gudjEuTGlzdFNvdXJjZXNSZXNwb25zZSIDkAIBElgKDVJlZnJlc2hTb3VyY2USIi53b3JrYmVuY2gudjEuUmVmcmVzaFNvdXJjZVJlcXVlc3QaIy53b3JrYmVuY2gudjEuUmVmcmVzaFNvdXJjZVJlc3BvbnNlEk4KCEdldFRhYmxlEh0ud29ya2JlbmNoLnYxLkdldFRhYmxlUmVxdWVzdBoeLndvcmtiZW5jaC52MS5HZXRUYWJsZVJlc3BvbnNlIgOQAgESWgoMUHJvZmlsZVRhYmxlEiEud29ya2JlbmNoLnYxLlByb2ZpbGVUYWJsZVJlcXVlc3QaIi53b3JrYmVuY2gudjEuUHJvZmlsZVRhYmxlUmVzcG9uc2UiA5ACARJVCgxSZWZyZXNoVGFibGUSIS53b3JrYmVuY2gudjEuUmVmcmVzaFRhYmxlUmVxdWVzdBoiLndvcmtiZW5jaC52MS5SZWZyZXNoVGFibGVSZXNwb25zZRJYCg1TY2hlZHVsZVRhYmxlEiIud29ya2JlbmNoLnYxLlNjaGVkdWxlVGFibGVSZXF1ZXN0GiMud29ya2JlbmNoLnYxLlNjaGVkdWxlVGFibGVSZXNwb25zZRJSCgtEZWxldGVUYWJsZRIgLndvcmtiZW5jaC52MS5EZWxldGVUYWJsZVJlcXVlc3QaIS53b3JrYmVuY2gudjEuRGVsZXRlVGFibGVSZXNwb25zZRJVCgxTZXRUYWJsZU5vdGUSIS53b3JrYmVuY2gudjEuU2V0VGFibGVOb3RlUmVxdWVzdBoiLndvcmtiZW5jaC52MS5TZXRUYWJsZU5vdGVSZXNwb25zZRJUCgpMaXN0TWFjcm9zEh8ud29ya2JlbmNoLnYxLkxpc3RNYWNyb3NSZXF1ZXN0GiAud29ya2JlbmNoLnYxLkxpc3RNYWNyb3NSZXNwb25zZSIDkAIBElUKDFNldE1hY3JvTm90ZRIhLndvcmtiZW5jaC52MS5TZXRNYWNyb05vdGVSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlNldE1hY3JvTm90ZVJlc3BvbnNlEmMKD1NlYXJjaFdvcmtzcGFjZRIkLndvcmtiZW5jaC52MS5TZWFyY2hXb3Jrc3BhY2VSZXF1ZXN0GiUud29ya2JlbmNoLnYxLlNlYXJjaFdvcmtzcGFjZVJlc3BvbnNlIgOQAgESVAoKR2V0TGluZWFnZRIfLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVxdWVzdBogLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVzcG9uc2UiA5ACAUI3WjVnaXRodWIuY29tL0lFUC93b3JrYmVuY2gvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.ListSourcesRequest
@@ -873,6 +873,186 @@ export const SetTableNoteResponseSchema: GenMessage<SetTableNoteResponse> = /*@_
   messageDesc(file_workbench_v1_catalog, 30);
 
 /**
+ * @generated from message workbench.v1.SearchWorkspaceRequest
+ */
+export type SearchWorkspaceRequest = Message<"workbench.v1.SearchWorkspaceRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * At least one word (or quoted phrase) of three characters or more.
+   *
+   * @generated from field: string query = 2;
+   */
+  query: string;
+
+  /**
+   * Most hits returned: 0 means 50; at most 200.
+   *
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message workbench.v1.SearchWorkspaceRequest.
+ * Use `create(SearchWorkspaceRequestSchema)` to create a new message.
+ */
+export const SearchWorkspaceRequestSchema: GenMessage<SearchWorkspaceRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 31);
+
+/**
+ * @generated from message workbench.v1.SearchWorkspaceResponse
+ */
+export type SearchWorkspaceResponse = Message<"workbench.v1.SearchWorkspaceResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.SearchHit hits = 1;
+   */
+  hits: SearchHit[];
+};
+
+/**
+ * Describes the message workbench.v1.SearchWorkspaceResponse.
+ * Use `create(SearchWorkspaceResponseSchema)` to create a new message.
+ */
+export const SearchWorkspaceResponseSchema: GenMessage<SearchWorkspaceResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 32);
+
+/**
+ * @generated from message workbench.v1.SearchHit
+ */
+export type SearchHit = Message<"workbench.v1.SearchHit"> & {
+  /**
+   * @generated from field: workbench.v1.SearchHitKind kind = 1;
+   */
+  kind: SearchHitKind;
+
+  /**
+   * The notebook, cell, analysis or cube id; 0 for macros, tables and columns (named by title, table
+   * and column).
+   *
+   * @generated from field: int64 id = 2;
+   */
+  id: bigint;
+
+  /**
+   * Notebook title, cell name (often empty), analysis, cube, macro or table name, or table.column.
+   *
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * The matching line of the hit's text (SQL, markdown, YAML or note), cut around the match; empty when
+   * only the name matched.
+   *
+   * @generated from field: string snippet = 4;
+   */
+  snippet: string;
+
+  /**
+   * 1-based line of the snippet in that text; 0 without one.
+   *
+   * @generated from field: int32 line = 5;
+   */
+  line: number;
+
+  /**
+   * Cells: their notebook, position (0-based) and kind.
+   *
+   * @generated from field: int64 notebook_id = 6;
+   */
+  notebookId: bigint;
+
+  /**
+   * @generated from field: string notebook_title = 7;
+   */
+  notebookTitle: string;
+
+  /**
+   * @generated from field: int32 cell_position = 8;
+   */
+  cellPosition: number;
+
+  /**
+   * @generated from field: workbench.v1.CellKind cell_kind = 9;
+   */
+  cellKind: CellKind;
+
+  /**
+   * Tables and columns.
+   *
+   * @generated from field: string table = 10;
+   */
+  table: string;
+
+  /**
+   * @generated from field: string column = 11;
+   */
+  column: string;
+};
+
+/**
+ * Describes the message workbench.v1.SearchHit.
+ * Use `create(SearchHitSchema)` to create a new message.
+ */
+export const SearchHitSchema: GenMessage<SearchHit> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 33);
+
+/**
+ * @generated from enum workbench.v1.SearchHitKind
+ */
+export enum SearchHitKind {
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_NOTEBOOK = 1;
+   */
+  NOTEBOOK = 1,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_CELL = 2;
+   */
+  CELL = 2,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_ANALYSIS = 3;
+   */
+  ANALYSIS = 3,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_CUBE = 4;
+   */
+  CUBE = 4,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_MACRO = 5;
+   */
+  MACRO = 5,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_TABLE = 6;
+   */
+  TABLE = 6,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_COLUMN = 7;
+   */
+  COLUMN = 7,
+}
+
+/**
+ * Describes the enum workbench.v1.SearchHitKind.
+ */
+export const SearchHitKindSchema: GenEnum<SearchHitKind> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_catalog, 0);
+
+/**
  * The workspace's tables: imports, analyses and anything else in its database, how they depend on each
  * other, and their refresh schedules.
  *
@@ -982,6 +1162,18 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof SetMacroNoteRequestSchema;
     output: typeof SetMacroNoteResponseSchema;
+  },
+  /**
+   * Finds where text appears in the workspace: notebook titles, cells (SQL, markdown, prompts), analyses,
+   * cubes, macro notes, and table and column names and notes. Case-insensitive substring matches; every
+   * word must appear, and quoted text ('CO2 from Energy') is one phrase. Name matches come first.
+   *
+   * @generated from rpc workbench.v1.CatalogService.SearchWorkspace
+   */
+  searchWorkspace: {
+    methodKind: "unary";
+    input: typeof SearchWorkspaceRequestSchema;
+    output: typeof SearchWorkspaceResponseSchema;
   },
   /**
    * Imports, their remote origins, analyses and other tables, with their dependencies.

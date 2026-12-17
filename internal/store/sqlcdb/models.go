@@ -202,6 +202,13 @@ type ProviderKey struct {
 	CreatedAt time.Time
 }
 
+type SearchDoc struct {
+	Title       string
+	Body        string
+	WorkspaceID string
+	Kind        string
+}
+
 type TableNote struct {
 	ID          int64
 	WorkspaceID int64

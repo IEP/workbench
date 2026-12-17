@@ -62,6 +62,9 @@ const (
 	// CatalogServiceSetMacroNoteProcedure is the fully-qualified name of the CatalogService's
 	// SetMacroNote RPC.
 	CatalogServiceSetMacroNoteProcedure = "/workbench.v1.CatalogService/SetMacroNote"
+	// CatalogServiceSearchWorkspaceProcedure is the fully-qualified name of the CatalogService's
+	// SearchWorkspace RPC.
+	CatalogServiceSearchWorkspaceProcedure = "/workbench.v1.CatalogService/SearchWorkspace"
 	// CatalogServiceGetLineageProcedure is the fully-qualified name of the CatalogService's GetLineage
 	// RPC.
 	CatalogServiceGetLineageProcedure = "/workbench.v1.CatalogService/GetLineage"
@@ -93,6 +96,10 @@ type CatalogServiceClient interface {
 	ListMacros(context.Context, *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error)
 	// Sets the note on a macro, or clears it with an empty description (editors).
 	SetMacroNote(context.Context, *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error)
+	// Finds where text appears in the workspace: notebook titles, cells (SQL, markdown, prompts), analyses,
+	// cubes, macro notes, and table and column names and notes. Case-insensitive substring matches; every
+	// word must appear, and quoted text ('CO2 from Energy') is one phrase. Name matches come first.
+	SearchWorkspace(context.Context, *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error)
 	// Imports, their remote origins, analyses and other tables, with their dependencies.
 	GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error)
 }
@@ -172,6 +179,13 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("SetMacroNote")),
 			connect.WithClientOptions(opts...),
 		),
+		searchWorkspace: connect.NewClient[v1.SearchWorkspaceRequest, v1.SearchWorkspaceResponse](
+			httpClient,
+			baseURL+CatalogServiceSearchWorkspaceProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("SearchWorkspace")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		getLineage: connect.NewClient[v1.GetLineageRequest, v1.GetLineageResponse](
 			httpClient,
 			baseURL+CatalogServiceGetLineageProcedure,
@@ -184,17 +198,18 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // catalogServiceClient implements CatalogServiceClient.
 type catalogServiceClient struct {
-	listSources   *connect.Client[v1.ListSourcesRequest, v1.ListSourcesResponse]
-	refreshSource *connect.Client[v1.RefreshSourceRequest, v1.RefreshSourceResponse]
-	getTable      *connect.Client[v1.GetTableRequest, v1.GetTableResponse]
-	profileTable  *connect.Client[v1.ProfileTableRequest, v1.ProfileTableResponse]
-	refreshTable  *connect.Client[v1.RefreshTableRequest, v1.RefreshTableResponse]
-	scheduleTable *connect.Client[v1.ScheduleTableRequest, v1.ScheduleTableResponse]
-	deleteTable   *connect.Client[v1.DeleteTableRequest, v1.DeleteTableResponse]
-	setTableNote  *connect.Client[v1.SetTableNoteRequest, v1.SetTableNoteResponse]
-	listMacros    *connect.Client[v1.ListMacrosRequest, v1.ListMacrosResponse]
-	setMacroNote  *connect.Client[v1.SetMacroNoteRequest, v1.SetMacroNoteResponse]
-	getLineage    *connect.Client[v1.GetLineageRequest, v1.GetLineageResponse]
+	listSources     *connect.Client[v1.ListSourcesRequest, v1.ListSourcesResponse]
+	refreshSource   *connect.Client[v1.RefreshSourceRequest, v1.RefreshSourceResponse]
+	getTable        *connect.Client[v1.GetTableRequest, v1.GetTableResponse]
+	profileTable    *connect.Client[v1.ProfileTableRequest, v1.ProfileTableResponse]
+	refreshTable    *connect.Client[v1.RefreshTableRequest, v1.RefreshTableResponse]
+	scheduleTable   *connect.Client[v1.ScheduleTableRequest, v1.ScheduleTableResponse]
+	deleteTable     *connect.Client[v1.DeleteTableRequest, v1.DeleteTableResponse]
+	setTableNote    *connect.Client[v1.SetTableNoteRequest, v1.SetTableNoteResponse]
+	listMacros      *connect.Client[v1.ListMacrosRequest, v1.ListMacrosResponse]
+	setMacroNote    *connect.Client[v1.SetMacroNoteRequest, v1.SetMacroNoteResponse]
+	searchWorkspace *connect.Client[v1.SearchWorkspaceRequest, v1.SearchWorkspaceResponse]
+	getLineage      *connect.Client[v1.GetLineageRequest, v1.GetLineageResponse]
 }
 
 // ListSources calls workbench.v1.CatalogService.ListSources.
@@ -247,6 +262,11 @@ func (c *catalogServiceClient) SetMacroNote(ctx context.Context, req *connect.Re
 	return c.setMacroNote.CallUnary(ctx, req)
 }
 
+// SearchWorkspace calls workbench.v1.CatalogService.SearchWorkspace.
+func (c *catalogServiceClient) SearchWorkspace(ctx context.Context, req *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error) {
+	return c.searchWorkspace.CallUnary(ctx, req)
+}
+
 // GetLineage calls workbench.v1.CatalogService.GetLineage.
 func (c *catalogServiceClient) GetLineage(ctx context.Context, req *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error) {
 	return c.getLineage.CallUnary(ctx, req)
@@ -278,6 +298,10 @@ type CatalogServiceHandler interface {
 	ListMacros(context.Context, *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error)
 	// Sets the note on a macro, or clears it with an empty description (editors).
 	SetMacroNote(context.Context, *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error)
+	// Finds where text appears in the workspace: notebook titles, cells (SQL, markdown, prompts), analyses,
+	// cubes, macro notes, and table and column names and notes. Case-insensitive substring matches; every
+	// word must appear, and quoted text ('CO2 from Energy') is one phrase. Name matches come first.
+	SearchWorkspace(context.Context, *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error)
 	// Imports, their remote origins, analyses and other tables, with their dependencies.
 	GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error)
 }
@@ -353,6 +377,13 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("SetMacroNote")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceSearchWorkspaceHandler := connect.NewUnaryHandler(
+		CatalogServiceSearchWorkspaceProcedure,
+		svc.SearchWorkspace,
+		connect.WithSchema(catalogServiceMethods.ByName("SearchWorkspace")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceGetLineageHandler := connect.NewUnaryHandler(
 		CatalogServiceGetLineageProcedure,
 		svc.GetLineage,
@@ -382,6 +413,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceListMacrosHandler.ServeHTTP(w, r)
 		case CatalogServiceSetMacroNoteProcedure:
 			catalogServiceSetMacroNoteHandler.ServeHTTP(w, r)
+		case CatalogServiceSearchWorkspaceProcedure:
+			catalogServiceSearchWorkspaceHandler.ServeHTTP(w, r)
 		case CatalogServiceGetLineageProcedure:
 			catalogServiceGetLineageHandler.ServeHTTP(w, r)
 		default:
@@ -431,6 +464,10 @@ func (UnimplementedCatalogServiceHandler) ListMacros(context.Context, *connect.R
 
 func (UnimplementedCatalogServiceHandler) SetMacroNote(context.Context, *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.SetMacroNote is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) SearchWorkspace(context.Context, *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.SearchWorkspace is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error) {

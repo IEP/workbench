@@ -30,6 +30,7 @@ export type Materialization = 'view' | 'table'
 /** Certified: reviewed by an owner, safe to build on. Deprecated: kept for what reads it; building on it warns. */
 export type AnalysisStatus = 'certified' | 'deprecated' | null
 export type CellKind = 'sql' | 'chart' | 'markdown' | 'ai' | 'cube'
+export type SearchHitKind = 'notebook' | 'cell' | 'analysis' | 'cube' | 'macro' | 'table' | 'column'
 export type WorkspaceTopic = 'all' | 'data' | 'catalog' | 'notebooks' | 'cubes' | 'connections' | 'workspace' | 'assistant' | 'results'
 
 // Full tables over every proto enum value, so a new enum member fails to compile until it is mapped.
@@ -77,6 +78,16 @@ const TOPICS: Record<workspacePb.WorkspaceTopic, WorkspaceTopic> = {
   [workspacePb.WorkspaceTopic.ASSISTANT]: 'assistant',
   [workspacePb.WorkspaceTopic.RESULTS]: 'results',
 }
+const SEARCH_HIT_KINDS: Record<catalogPb.SearchHitKind, SearchHitKind> = {
+  [catalogPb.SearchHitKind.UNSPECIFIED]: 'notebook',
+  [catalogPb.SearchHitKind.NOTEBOOK]: 'notebook',
+  [catalogPb.SearchHitKind.CELL]: 'cell',
+  [catalogPb.SearchHitKind.ANALYSIS]: 'analysis',
+  [catalogPb.SearchHitKind.CUBE]: 'cube',
+  [catalogPb.SearchHitKind.MACRO]: 'macro',
+  [catalogPb.SearchHitKind.TABLE]: 'table',
+  [catalogPb.SearchHitKind.COLUMN]: 'column',
+}
 const ENUMS: Record<string, Record<number, unknown>> = {
   [commonPb.RoleSchema.typeName]: ROLES,
   [commonPb.TableKindSchema.typeName]: TABLE_KINDS,
@@ -84,6 +95,7 @@ const ENUMS: Record<string, Record<number, unknown>> = {
   [commonPb.MaterializationSchema.typeName]: MATERIALIZATIONS,
   [commonPb.AnalysisStatusSchema.typeName]: ANALYSIS_STATUSES,
   [workspacePb.WorkspaceTopicSchema.typeName]: TOPICS,
+  [catalogPb.SearchHitKindSchema.typeName]: SEARCH_HIT_KINDS,
 }
 
 // The other direction, for requests.
@@ -144,6 +156,7 @@ type EnumOf<V> =
   : V extends commonPb.Materialization ? Materialization
   : V extends commonPb.AnalysisStatus ? AnalysisStatus
   : V extends workspacePb.WorkspaceTopic ? WorkspaceTopic
+  : V extends catalogPb.SearchHitKind ? SearchHitKind
   : number
 
 type PlainValue<V> =
@@ -236,6 +249,8 @@ export type TableDetail = Plain<catalogPb.TableDetail>
 export type RefreshSchedule = Plain<catalogPb.RefreshSchedule>
 export type LineageNode = Plain<catalogPb.LineageNode>
 export type Lineage = Plain<catalogPb.GetLineageResponse>
+/** Where text appears: snippet is the matching line (line is 1-based; 0 and '' when only the name matched). */
+export type SearchHit = Plain<catalogPb.SearchHit>
 export type Source = Plain<commonPb.Source>
 export type Cell = Plain<commonPb.Cell>
 export type Revision = Plain<notebookPb.Revision>
@@ -812,6 +827,8 @@ export const api = {
     ({ dropped: (await rpc.catalog.deleteTable({ ...W(wsId), name, cascade })).dropped }),
   lineage: async (wsId: number): Promise<Lineage> => rpc.catalog.getLineage(W(wsId)),
   macros: async (wsId: number) => (await rpc.catalog.listMacros(W(wsId))).macros,
+  /** Case-insensitive substrings; every word must match, quoted text is one phrase. Name matches first. */
+  search: async (wsId: number, query: string, limit = 0) => (await rpc.catalog.searchWorkspace({ ...W(wsId), query, limit })).hits,
   /** Editors; an empty description clears the note. */
   setMacroNote: async (wsId: number, name: string, description: string) =>
     must((await rpc.catalog.setMacroNote({ ...W(wsId), name, description })).macro, 'macro'),

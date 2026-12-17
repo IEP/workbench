@@ -12,6 +12,7 @@ import (
 	"github.com/IEP/workbench/internal/domain"
 	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/refresh"
+	"github.com/IEP/workbench/internal/search"
 )
 
 // CatalogHandler serves CatalogService: the workspace's tables, sources, profiles, refreshes and
@@ -24,18 +25,57 @@ type CatalogHandler struct {
 	sources   domain.DataSourceRepo
 	imports   refresh.SourceRefresher
 	macros    *analysis.MacroLibrary
+	search    *search.Service
 }
 
 var _ workbenchv1connect.CatalogServiceHandler = (*CatalogHandler)(nil)
 
 // NewCatalogHandler builds the handler; imports refreshes snapshot sources.
 func NewCatalogHandler(access *Access, catalog *analysis.Catalog, profiler *analysis.Profiler, refresher *refresh.Refresher,
-	sources domain.DataSourceRepo, imports refresh.SourceRefresher, macros *analysis.MacroLibrary,
+	sources domain.DataSourceRepo, imports refresh.SourceRefresher, macros *analysis.MacroLibrary, search *search.Service,
 ) *CatalogHandler {
 	return &CatalogHandler{
 		access: access, catalog: catalog, profiler: profiler, refresher: refresher, sources: sources, imports: imports,
-		macros: macros,
+		macros: macros, search: search,
 	}
+}
+
+func (h *CatalogHandler) SearchWorkspace(ctx context.Context, req *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	hits, err := h.search.Search(ctx, a, req.Msg.Query, int(req.Msg.Limit))
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.SearchWorkspaceResponse{Hits: make([]*v1.SearchHit, len(hits))}
+	for i, hit := range hits {
+		out.Hits[i] = searchHitToProto(hit)
+	}
+	return connect.NewResponse(out), nil
+}
+
+var searchKinds = map[entities.SearchKind]v1.SearchHitKind{
+	entities.SearchNotebook: v1.SearchHitKind_SEARCH_HIT_KIND_NOTEBOOK,
+	entities.SearchCell:     v1.SearchHitKind_SEARCH_HIT_KIND_CELL,
+	entities.SearchAnalysis: v1.SearchHitKind_SEARCH_HIT_KIND_ANALYSIS,
+	entities.SearchCube:     v1.SearchHitKind_SEARCH_HIT_KIND_CUBE,
+	entities.SearchMacro:    v1.SearchHitKind_SEARCH_HIT_KIND_MACRO,
+	entities.SearchTable:    v1.SearchHitKind_SEARCH_HIT_KIND_TABLE,
+	entities.SearchColumn:   v1.SearchHitKind_SEARCH_HIT_KIND_COLUMN,
+}
+
+func searchHitToProto(h entities.SearchHit) *v1.SearchHit {
+	p := &v1.SearchHit{
+		Kind: searchKinds[h.Kind], Id: h.ID, Title: h.Title, Snippet: h.Snippet, Line: toInt32(h.Line),
+		NotebookId: h.NotebookID, NotebookTitle: h.NotebookTitle, CellPosition: toInt32(h.CellPosition),
+		Table: h.Table, Column: h.Column,
+	}
+	if h.Kind == entities.SearchCell {
+		p.CellKind = cellKindToProto(h.CellKind)
+	}
+	return p
 }
 
 func (h *CatalogHandler) ListMacros(ctx context.Context, req *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error) {
