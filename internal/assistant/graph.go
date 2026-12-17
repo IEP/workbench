@@ -12,6 +12,7 @@ import (
 	"github.com/IEP/workbench/internal/checks"
 	"github.com/IEP/workbench/internal/cube"
 	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/search"
 )
 
 // The workspace graph tools: search, lineage, a cube's members in full and the entity registry. They
@@ -40,7 +41,10 @@ func (t *Tools) searchWorkspace(ctx context.Context, access entities.WorkspaceAc
 		return fmt.Sprintf("Nothing in the workspace matches '%s'.", q), nil
 	}
 	var status map[string]entities.AnalysisStatus
-	if slices.ContainsFunc(hits, func(h entities.SearchHit) bool { return h.Kind == entities.SearchAnalysis }) {
+	named := func(h entities.SearchHit) bool {
+		return h.Kind != entities.SearchCell && h.Kind != entities.SearchNotebook
+	}
+	if slices.ContainsFunc(hits, named) {
 		if status, err = t.statuses(ctx, access); err != nil {
 			return "", err
 		}
@@ -52,8 +56,10 @@ func (t *Tools) searchWorkspace(ctx context.Context, access entities.WorkspaceAc
 		switch h.Kind {
 		case entities.SearchCell:
 			where = fmt.Sprintf("notebook %q cell %d (%s)", oneLine(h.NotebookTitle), h.CellPosition+1, h.CellKind)
+		case entities.SearchTable:
+			where = "table" + statusNote(status[strings.ToLower(h.Table)])
 		case entities.SearchColumn:
-			where = "column of " + h.Table
+			where = "column of " + h.Table + statusNote(status[strings.ToLower(h.Table)])
 		case entities.SearchAnalysis:
 			where = "analysis" + statusNote(status[strings.ToLower(h.Title)])
 		case entities.SearchEntity:
@@ -270,7 +276,7 @@ func (t *Tools) mentions(ctx context.Context, access entities.WorkspaceAccess, n
 	if t.search == nil {
 		return nil, nil
 	}
-	hits, err := t.search.Search(ctx, access, `"`+strings.ReplaceAll(name, `"`, "")+`"`, mentionedCells*3)
+	hits, err := t.search.Search(ctx, access, `"`+strings.ReplaceAll(name, `"`, "")+`"`, search.MaxLimit)
 	if apperr.KindOf(err) == apperr.KindInvalid {
 		return nil, nil // too short to look up
 	}

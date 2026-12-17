@@ -178,7 +178,8 @@ func TestGraphTools(t *testing.T) {
 			"analysis\tsales_by_region\tanalysis, certified: reuse it\t",
 			"analysis\told_sales_totals\tanalysis, DEPRECATED: don't build on it\t",
 			"cell\t", `notebook "Quarterly report" cell 1 (sql)`+"\tSELECT * FROM sales_by_region",
-			"cube\tsales\tcube\t")
+			"cube\tsales\tcube\t",
+			"table\told_sales_totals\ttable, DEPRECATED: don't build on it\t")
 		has("entity", run("search_workspace", map[string]any{"query": "Viet Nam"}), "entity\t")
 		has("nothing", run("search_workspace", map[string]any{"query": "zebra"}), "Nothing in the workspace matches 'zebra'.")
 		refused("no query", run("search_workspace", map[string]any{}), "'query' is required")
