@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { ago, cn } from '@/lib/utils'
 import { VisualBuilder } from './visual-builder'
+import { shortcut } from '@/lib/keys'
 
 /**
  * A cube's YAML, checked as you type (problems show on their lines), with the members it defines and
@@ -190,7 +191,7 @@ export function CubeEditor({ wsId, canEdit, cube, initialYaml = '', onChangeSour
           )}
           {cube && canEdit && <Button size="icon-sm" variant="ghost" onClick={() => setDeleting(true)} aria-label="Delete cube"><Trash2Icon /></Button>}
           {canEdit && (
-            <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || save.isPending} title="⌘S">
+            <Button size="sm" onClick={() => save.mutate()} disabled={!dirty || save.isPending} title={shortcut('S')}>
               {save.isPending ? <Spinner /> : <SaveIcon />} {cube ? 'Save' : 'Create cube'}
             </Button>
           )}

@@ -11,6 +11,7 @@ import { acceptCompletion, type Completion, type CompletionSource } from '@codem
 import { indentUnit } from '@codemirror/language'
 import { type Diagnostic, forceLinting, linter } from '@codemirror/lint'
 import { api, type QueryProblem, type TableInfo } from '@/lib/api'
+import { shortcut } from '@/lib/keys'
 
 /** Common DuckDB functions, for completion on top of the SQL keywords. */
 const DUCKDB_FUNCTIONS = [
@@ -187,7 +188,7 @@ export function SqlEditor({ value, onChange, onRun, tables, cells, wsId, cellId,
       theme={dark ? 'dark' : 'light'}
       basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: false, highlightActiveLineGutter: false }}
       minHeight="64px"
-      placeholder="SELECT … — ⌘↵ to run"
+      placeholder={`SELECT … — ${shortcut('↵')} to run`}
     />
   )
 }

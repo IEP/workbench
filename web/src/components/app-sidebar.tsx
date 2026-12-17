@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { cn, formatCount } from '@/lib/utils'
+import { modKey } from '@/lib/keys'
 
 export function AppSidebar({ workspace, session, onResize, onSearch }: {
   workspace: Workspace
@@ -56,8 +57,6 @@ export function AppSidebar({ workspace, session, onResize, onSearch }: {
     </Sidebar>
   )
 }
-
-const modKey = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl'
 
 const DESTINATIONS = [
   { to: '/w/$ws', label: 'Overview', icon: HomeIcon, exact: true },

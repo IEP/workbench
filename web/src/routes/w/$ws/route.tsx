@@ -13,6 +13,7 @@ import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
+import { modKey } from '@/lib/keys'
 
 export const Route = createFileRoute('/w/$ws')({
   beforeLoad: async ({ context, params, location }) => {
@@ -23,8 +24,6 @@ export const Route = createFileRoute('/w/$ws')({
   },
   component: WorkspaceLayout,
 })
-
-const modKey = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl'
 
 /** Whether the sidebar was expanded last time; the sidebar remembers it in a cookie. */
 const sidebarWasOpen = () => !/(?:^|;\s*)sidebar_state=false(?:;|$)/.test(document.cookie)

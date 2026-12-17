@@ -26,6 +26,7 @@ import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ago, cn, formatCount, formatDuration } from '@/lib/utils'
+import { shortcut } from '@/lib/keys'
 
 export const Route = createFileRoute('/w/$ws/sql')({ component: SqlConsole })
 
@@ -142,7 +143,7 @@ function TabPane({ wsId, tab, canEdit }: { wsId: number; tab: ConsoleTab; canEdi
           {running ? (
             <Button size="sm" variant="outline" onClick={() => void cancelQuery(wsId, key)}><SquareIcon className="size-3" /> Stop</Button>
           ) : (
-            <Button size="sm" variant="run" onClick={run} disabled={!sql.trim()}><PlayIcon className="size-3" /> Run <Kbd className="ml-1 h-auto min-w-0 bg-transparent px-0 text-[10px] font-normal text-current opacity-70">⌘↵</Kbd></Button>
+            <Button size="sm" variant="run" onClick={run} disabled={!sql.trim()}><PlayIcon className="size-3" /> Run <Kbd className="ml-1 h-auto min-w-0 bg-transparent px-0 text-[10px] font-normal text-current opacity-70">{shortcut('↵')}</Kbd></Button>
           )}
           <QueryStatus result={result} />
           <div className="ml-auto flex items-center gap-1">
@@ -193,7 +194,7 @@ function TabPane({ wsId, tab, canEdit }: { wsId: number; tab: ConsoleTab; canEdi
           </>
         ) : (
           <div className="grid h-40 place-items-center text-sm text-muted-foreground">
-            {running ? 'Running…' : 'Write a query and press ⌘↵. Nothing here is saved to a notebook unless you choose to.'}
+            {running ? 'Running…' : `Write a query and press ${shortcut('↵')}. Nothing here is saved to a notebook unless you choose to.`}
           </div>
         )}
       </div>
