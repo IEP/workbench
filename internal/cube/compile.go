@@ -53,6 +53,8 @@ type Compiled struct {
 	// The pre-aggregation serving it (cube.name), if any, and when its table was last built.
 	PreAggregation string
 	RefreshedAt    time.Time
+	// What the reader should know about how the result was computed (the double-counting guard).
+	Notes []string
 }
 
 // maxQueryParams stays within the query service's limit on parameters.
@@ -88,6 +90,9 @@ type plan struct {
 	segments []selected
 	order    []Order
 	limit    int64
+	// Registry panels whose rows are kept to countries (guard), and the notes saying so.
+	guarded map[string]bool
+	notes   []string
 }
 
 type resolvedFilter struct {
@@ -111,7 +116,7 @@ func Compile(schema Schema, q Query, opts Options) (Compiled, error) {
 	if len(p.mods) > 0 {
 		return p.compileModifiers(opts)
 	}
-	if err := p.checkAdditive(); err != nil {
+	if err := p.checkEntities(); err != nil {
 		return Compiled{}, err
 	}
 	return p.stage(opts, &sqlBuilder{})
@@ -692,7 +697,11 @@ func (p *plan) from(e *expander, used []string) (string, error) {
 	}
 	joined := map[string]bool{p.root: true}
 	var sb strings.Builder
-	sb.WriteString(source(p.schema[p.root]) + " AS " + Alias(p.root))
+	root, err := p.source(p.root)
+	if err != nil {
+		return "", err
+	}
+	sb.WriteString(root + " AS " + Alias(p.root))
 	for _, ed := range edges {
 		before := len(e.used)
 		on, err := e.render(ed.from, ed.join.SQL, rowLevel)
@@ -705,7 +714,11 @@ func (p *plan) from(e *expander, used []string) (string, error) {
 				return "", fmt.Errorf("the join from '%s' to '%s' uses cube '%s', which isn't joined yet", ed.from, ed.to, c)
 			}
 		}
-		sb.WriteString("\nLEFT JOIN " + source(p.schema[ed.to]) + " AS " + Alias(ed.to) + " ON " + on)
+		src, err := p.source(ed.to)
+		if err != nil {
+			return "", err
+		}
+		sb.WriteString("\nLEFT JOIN " + src + " AS " + Alias(ed.to) + " ON " + on)
 	}
 	return sb.String(), nil
 }
@@ -741,6 +754,14 @@ func (p *plan) raw(b *sqlBuilder) (Compiled, error) {
 			st.having = append(st.having, b.condition(expr, f))
 			continue
 		}
+		if p.isGroupFilter(f) {
+			cond, err := p.groupCondition(e, b, f)
+			if err != nil {
+				return Compiled{}, err
+			}
+			st.where = append(st.where, cond)
+			continue
+		}
 		expr, err := e.Dimension(f.member.cube, f.member.name)
 		if err != nil {
 			return Compiled{}, err
@@ -766,9 +787,10 @@ func (p *plan) raw(b *sqlBuilder) (Compiled, error) {
 		return Compiled{}, err
 	}
 	st.from = from
+	st.where = append(st.where, p.guardConditions()...)
 	st.group = len(p.dims) > 0
 	if len(b.params) > maxQueryParams {
 		return Compiled{}, fmt.Errorf("too many filter values (%d; at most %d)", len(b.params), maxQueryParams)
 	}
-	return Compiled{SQL: st.String(), Params: b.params, Columns: p.columns()}, nil
+	return Compiled{SQL: st.String(), Params: b.params, Columns: p.columns(), Notes: p.notes}, nil
 }

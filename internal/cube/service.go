@@ -33,6 +33,7 @@ type Service struct {
 	deps      *analysis.Dependencies
 	refresher *refresh.Refresher
 	tx        tx.Runner
+	registry  Registry
 
 	// Background builds of pre-aggregations, one per cube at a time; ctx ends at shutdown.
 	ctx    context.Context
@@ -52,15 +53,29 @@ type build struct {
 	again  bool
 }
 
+// Registry keeps the entity registry's tables in a workspace database current; registry panels read
+// them.
+type Registry interface {
+	EnsureMirror(ctx context.Context, workspaceID int64) error
+}
+
 // NewService is the cube service.
 func NewService(cubes domain.CubeRepo, analyses domain.AnalysisRepo, an *analysis.Service, catalog *analysis.Catalog,
-	deps *analysis.Dependencies, refresher *refresh.Refresher, tx tx.Runner,
+	deps *analysis.Dependencies, refresher *refresh.Refresher, tx tx.Runner, registry Registry,
 ) *Service {
 	ctx, stop := context.WithCancel(context.Background())
 	return &Service{
 		cubes: cubes, analyses: analyses, analysis: an, catalog: catalog, deps: deps, refresher: refresher, tx: tx,
-		ctx: ctx, stop: stop, builds: map[int64]*build{},
+		registry: registry, ctx: ctx, stop: stop, builds: map[int64]*build{},
 	}
+}
+
+// ensureRegistry makes the registry's tables current before SQL over a registry panel compiles or runs.
+func (s *Service) ensureRegistry(ctx context.Context, access entities.WorkspaceAccess, schema Schema) error {
+	if !schema.UsesRegistry() {
+		return nil
+	}
+	return s.registry.EnsureMirror(ctx, access.WorkspaceID())
 }
 
 // startBuild builds the cube's pre-aggregations in the background. A save during a build makes it run
@@ -103,7 +118,13 @@ func (s *Service) buildOnce(ctx context.Context, access entities.WorkspaceAccess
 	if err != nil {
 		return // deleted meanwhile, or shutting down
 	}
-	warnings := s.reconcile(ctx, access, c)
+	var warnings []string
+	if m, err := Parse(c.YAML); err == nil {
+		if err := s.ensureRegistry(ctx, access, Schema{c.Name: &m}); err != nil {
+			warnings = append(warnings, err.Error())
+		}
+	}
+	warnings = append(warnings, s.reconcile(ctx, access, c)...)
 	msg := null.String{}
 	switch {
 	case s.ctx.Err() != nil:
@@ -332,6 +353,9 @@ func (s *Service) Validate(ctx context.Context, access entities.WorkspaceAccess,
 		return v, nil
 	}
 	schema[m.Name] = &m
+	if err := s.ensureRegistry(ctx, access, schema); err != nil {
+		return Validation{}, err
+	}
 	deps, ps, err := s.probe(ctx, access, schema, m)
 	if err != nil {
 		return Validation{}, err
@@ -687,6 +711,9 @@ func (s *Service) Compile(ctx context.Context, access entities.WorkspaceAccess, 
 	if err != nil {
 		return Compiled{}, err
 	}
+	if err := s.ensureRegistry(ctx, access, schema); err != nil {
+		return Compiled{}, err
+	}
 	c, err := Compile(schema, q, Options{Rollups: states})
 	if err != nil {
 		return Compiled{}, apperr.Invalid("%s", err)
@@ -714,6 +741,9 @@ func (s *Service) CompileDraft(ctx context.Context, access entities.WorkspaceAcc
 		if _, ok := schema[c]; !ok {
 			return Compiled{}, apperr.Invalid("There is no cube named '%s'", c)
 		}
+	}
+	if err := s.ensureRegistry(ctx, access, schema); err != nil {
+		return Compiled{}, err
 	}
 	c, err := Compile(schema, q, Options{})
 	if err != nil {

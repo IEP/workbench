@@ -34,6 +34,7 @@ var Module = fx.Module("store",
 		fx.Annotate(NewTableNoteRepo, fx.As(new(domain.TableNoteRepo))),
 		fx.Annotate(NewMacroNoteRepo, fx.As(new(domain.MacroNoteRepo))),
 		fx.Annotate(NewReferenceRepo, fx.As(new(domain.ReferenceRepo))),
+		fx.Annotate(NewEntityRepo, fx.As(new(domain.EntityRepo))),
 		fx.Annotate(NewSearchIndex, fx.As(new(domain.SearchIndex))),
 	),
 )

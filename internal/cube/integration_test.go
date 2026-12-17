@@ -15,6 +15,7 @@ import (
 	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/query"
 	"github.com/IEP/workbench/internal/refresh"
+	"github.com/IEP/workbench/internal/registry"
 	"github.com/IEP/workbench/internal/store"
 	"github.com/IEP/workbench/internal/workspace"
 )
@@ -33,6 +34,7 @@ type env struct {
 	catalog  *analysis.Catalog
 	analyses *analysis.Service
 	cubes    *Service
+	registry *registry.Service
 }
 
 func setup(t *testing.T) env {
@@ -70,11 +72,12 @@ func setup(t *testing.T) env {
 	access := entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleOwner}
 	viewer := access
 	viewer.Role = entities.RoleViewer
-	svc := NewService(cubes, analyses, an, catalog, deps, r, db.Tx())
+	reg := registry.NewService(engine, catalog, store.NewEntityRepo(db), db.Tx())
+	svc := NewService(cubes, analyses, an, catalog, deps, r, db.Tx(), reg)
 	t.Cleanup(func() { _ = svc.Stop(context.Background()) })
 	return env{
 		ctx: ctx, access: access, viewer: viewer, queries: query.NewService(engine, cfg), catalog: catalog, analyses: an,
-		cubes: svc,
+		cubes: svc, registry: reg,
 	}
 }
 

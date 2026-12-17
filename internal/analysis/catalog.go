@@ -119,6 +119,9 @@ func (c *Catalog) RequireNewName(ctx context.Context, access entities.WorkspaceA
 	if strings.HasSuffix(strings.ToLower(name), workspace.TempSuffix) {
 		return "", apperr.Invalid("Names ending in %s are reserved", workspace.TempSuffix)
 	}
+	if workspace.IsRegistryTable(name) {
+		return "", apperr.Invalid("'%s' is reserved for the entity registry's copy", name)
+	}
 	taken := apperr.Conflict("Something named '%s' already exists in this workspace", name)
 	if _, err := c.sources.ByTable(ctx, access.WorkspaceID(), name); err == nil {
 		return "", taken
@@ -391,6 +394,9 @@ func (c *Catalog) delete(ctx context.Context, access entities.WorkspaceAccess, n
 		return nil, apperr.NotFound("No table named '%s'", name)
 	}
 	name = obj.Name
+	if workspace.IsRegistryTable(name) {
+		return nil, apperr.Conflict("'%s' is the entity registry's copy, rebuilt from the registry: change the registry instead (workbench entities)", name)
+	}
 	all, err := c.analyses.List(ctx, access.WorkspaceID())
 	if err != nil {
 		return nil, err

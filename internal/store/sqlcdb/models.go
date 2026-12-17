@@ -141,6 +141,35 @@ type DataSource struct {
 	RefreshScheduledBy  null.Int
 }
 
+type Entity struct {
+	ID          int64
+	WorkspaceID int64
+	Code        string
+	Name        string
+	Kind        string
+}
+
+type EntityAlias struct {
+	ID          int64
+	WorkspaceID int64
+	Code        string
+	Alias       string
+	AliasKey    string
+	Source      null.String
+}
+
+type EntityGroup struct {
+	ID          int64
+	WorkspaceID int64
+	Name        string
+	Title       string
+}
+
+type EntityRegistryRevision struct {
+	WorkspaceID int64
+	Revision    int64
+}
+
 type Folder struct {
 	ID          int64
 	WorkspaceID int64
@@ -149,6 +178,15 @@ type Folder struct {
 	CreatedBy   null.Int
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+type GroupMember struct {
+	ID          int64
+	WorkspaceID int64
+	GroupName   string
+	Code        string
+	FromYear    null.Int
+	ToYear      null.Int
 }
 
 type ImportDraft struct {

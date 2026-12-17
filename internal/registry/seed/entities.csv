@@ -1,0 +1,251 @@
+code,name,kind,aliases
+ABW,Aruba,country,
+AFG,Afghanistan,country,
+AGO,Angola,country,
+AIA,Anguilla,country,
+ALA,Åland Islands,country,Aland Islands
+ALB,Albania,country,
+AND,Andorra,country,
+ARE,United Arab Emirates,country,UAE
+ARG,Argentina,country,
+ARM,Armenia,country,
+ASM,American Samoa,country,Samoa (American)
+ATA,Antarctica,country,
+ATF,French Southern Territories,country,French S. Terr.
+ATG,Antigua and Barbuda,country,Antigua & Barbuda
+AUS,Australia,country,
+AUT,Austria,country,
+AZE,Azerbaijan,country,
+BDI,Burundi,country,
+BEL,Belgium,country,
+BEN,Benin,country,
+BES,Caribbean Netherlands,country,Caribbean NL
+BFA,Burkina Faso,country,
+BGD,Bangladesh,country,
+BGR,Bulgaria,country,
+BHR,Bahrain,country,
+BHS,Bahamas,country,"Bahamas, The|The Bahamas"
+BIH,Bosnia and Herzegovina,country,Bosnia & Herzegovina
+BLM,Saint Barthélemy,country,St. Barthélemy|St Barthelemy|Saint Barthelemy
+BLR,Belarus,country,
+BLZ,Belize,country,
+BMU,Bermuda,country,
+BOL,Bolivia,country,Bolivia (Plurinational State of)|Plurinational State of Bolivia
+BRA,Brazil,country,
+BRB,Barbados,country,
+BRN,Brunei,country,Brunei Darussalam
+BTN,Bhutan,country,
+BVT,Bouvet Island,country,
+BWA,Botswana,country,
+CAF,Central African Republic,country,Central African Rep.
+CAN,Canada,country,
+CCK,Cocos (Keeling) Islands,country,
+CHE,Switzerland,country,
+CHL,Chile,country,
+CHN,China,country,
+CIV,Côte d'Ivoire,country,Côte d’Ivoire|Cote d'Ivoire|Ivory Coast
+CMR,Cameroon,country,
+COD,Democratic Republic of the Congo,country,"Congo - Kinshasa|Congo (Dem. Rep.)|DR Congo|DRC|Congo, Dem. Rep.|Congo (Kinshasa)|Democratic Republic of Congo"
+COG,Republic of the Congo,country,"Congo - Brazzaville|Congo (Rep.)|Congo, Rep.|Congo (Brazzaville)|Republic of Congo"
+COK,Cook Islands,country,
+COL,Colombia,country,
+COM,Comoros,country,
+CPV,Cabo Verde,country,Cape Verde
+CRI,Costa Rica,country,
+CUB,Cuba,country,
+CUW,Curaçao,country,Curacao
+CXR,Christmas Island,country,
+CYM,Cayman Islands,country,
+CYP,Cyprus,country,
+CZE,Czechia,country,Czech Republic
+DEU,Germany,country,
+DJI,Djibouti,country,
+DMA,Dominica,country,
+DNK,Denmark,country,
+DOM,Dominican Republic,country,
+DZA,Algeria,country,
+ECU,Ecuador,country,
+EGY,Egypt,country,"Egypt, Arab Rep."
+ERI,Eritrea,country,
+ESH,Western Sahara,country,
+ESP,Spain,country,
+EST,Estonia,country,
+ETH,Ethiopia,country,
+FIN,Finland,country,
+FJI,Fiji,country,
+FLK,Falkland Islands,country,
+FRA,France,country,
+FRO,Faroe Islands,country,
+FSM,Micronesia,country,"Micronesia, Fed. Sts.|Federated States of Micronesia"
+GAB,Gabon,country,
+GBR,United Kingdom,country,Britain (UK)|UK|Great Britain|Britain|United Kingdom of Great Britain and Northern Ireland
+GEO,Georgia,country,
+GGY,Guernsey,country,
+GHA,Ghana,country,
+GIB,Gibraltar,country,
+GIN,Guinea,country,
+GLP,Guadeloupe,country,
+GMB,Gambia,country,"Gambia, The|The Gambia"
+GNB,Guinea-Bissau,country,
+GNQ,Equatorial Guinea,country,
+GRC,Greece,country,
+GRD,Grenada,country,
+GRL,Greenland,country,
+GTM,Guatemala,country,
+GUF,French Guiana,country,
+GUM,Guam,country,
+GUY,Guyana,country,
+HKG,Hong Kong,country,"Hong Kong SAR China|Hong Kong SAR, China|China Hong Kong SAR|Hong Kong, China"
+HMD,Heard and McDonald Islands,country,Heard & McDonald Islands|Heard Island & McDonald Islands|Heard Island and McDonald Islands
+HND,Honduras,country,
+HRV,Croatia,country,
+HTI,Haiti,country,
+HUN,Hungary,country,
+IDN,Indonesia,country,
+IMN,Isle of Man,country,
+IND,India,country,
+IOT,British Indian Ocean Territory,country,
+IRL,Ireland,country,
+IRN,Iran,country,"Iran, Islamic Rep.|Islamic Republic of Iran|Iran (Islamic Republic of)"
+IRQ,Iraq,country,
+ISL,Iceland,country,
+ISR,Israel,country,
+ITA,Italy,country,
+JAM,Jamaica,country,
+JEY,Jersey,country,
+JOR,Jordan,country,
+JPN,Japan,country,
+KAZ,Kazakhstan,country,
+KEN,Kenya,country,
+KGZ,Kyrgyzstan,country,Kyrgyz Republic
+KHM,Cambodia,country,
+KIR,Kiribati,country,
+KNA,Saint Kitts and Nevis,country,St. Kitts & Nevis|St Kitts & Nevis|St. Kitts and Nevis|St Kitts and Nevis
+KOR,South Korea,country,"Korea (South)|Korea, Rep.|Republic of Korea|Korea"
+KWT,Kuwait,country,
+LAO,Laos,country,Lao PDR|Lao People's Democratic Republic
+LBN,Lebanon,country,
+LBR,Liberia,country,
+LBY,Libya,country,
+LCA,Saint Lucia,country,St. Lucia|St Lucia
+LIE,Liechtenstein,country,
+LKA,Sri Lanka,country,
+LSO,Lesotho,country,
+LTU,Lithuania,country,
+LUX,Luxembourg,country,
+LVA,Latvia,country,
+MAC,Macao,country,"Macau SAR China|Macau|Macao SAR, China|China Macao SAR"
+MAF,Saint Martin,country,St. Martin|St Martin (French)
+MAR,Morocco,country,
+MCO,Monaco,country,
+MDA,Moldova,country,Republic of Moldova
+MDG,Madagascar,country,
+MDV,Maldives,country,
+MEX,Mexico,country,
+MHL,Marshall Islands,country,
+MKD,North Macedonia,country,"Macedonia|FYR Macedonia|North Macedonia, Republic of"
+MLI,Mali,country,
+MLT,Malta,country,
+MMR,Myanmar,country,Myanmar (Burma)|Burma
+MNE,Montenegro,country,
+MNG,Mongolia,country,
+MNP,Northern Mariana Islands,country,
+MOZ,Mozambique,country,
+MRT,Mauritania,country,
+MSR,Montserrat,country,
+MTQ,Martinique,country,
+MUS,Mauritius,country,
+MWI,Malawi,country,
+MYS,Malaysia,country,
+MYT,Mayotte,country,
+NAM,Namibia,country,
+NCL,New Caledonia,country,
+NER,Niger,country,
+NFK,Norfolk Island,country,
+NGA,Nigeria,country,
+NIC,Nicaragua,country,
+NIU,Niue,country,
+NLD,Netherlands,country,The Netherlands|Holland
+NOR,Norway,country,
+NPL,Nepal,country,
+NRU,Nauru,country,
+NZL,New Zealand,country,
+OMN,Oman,country,
+PAK,Pakistan,country,
+PAN,Panama,country,
+PCN,Pitcairn Islands,country,Pitcairn
+PER,Peru,country,
+PHL,Philippines,country,
+PLW,Palau,country,
+PNG,Papua New Guinea,country,
+POL,Poland,country,
+PRI,Puerto Rico,country,
+PRK,North Korea,country,"Korea (North)|Korea, Dem. People's Rep.|Democratic People's Republic of Korea"
+PRT,Portugal,country,
+PRY,Paraguay,country,
+PSE,Palestine,country,Palestinian Territories|West Bank and Gaza|State of Palestine
+PYF,French Polynesia,country,
+QAT,Qatar,country,
+REU,Réunion,country,Reunion
+ROU,Romania,country,
+RUS,Russia,country,Russian Federation
+RWA,Rwanda,country,
+SAU,Saudi Arabia,country,
+SDN,Sudan,country,
+SEN,Senegal,country,
+SGP,Singapore,country,
+SGS,South Georgia and South Sandwich Islands,country,South Georgia & South Sandwich Islands|South Georgia & the South Sandwich Islands|South Georgia and the South Sandwich Islands
+SHN,Saint Helena,country,St. Helena|St Helena
+SJM,Svalbard and Jan Mayen,country,Svalbard & Jan Mayen
+SLB,Solomon Islands,country,
+SLE,Sierra Leone,country,
+SLV,El Salvador,country,
+SMR,San Marino,country,
+SOM,Somalia,country,
+SPM,Saint Pierre and Miquelon,country,St. Pierre & Miquelon|St Pierre & Miquelon|St. Pierre and Miquelon|St Pierre and Miquelon
+SRB,Serbia,country,
+SSD,South Sudan,country,
+STP,São Tomé and Príncipe,country,São Tomé & Príncipe|Sao Tome & Principe|Sao Tome and Principe
+SUR,Suriname,country,
+SVK,Slovakia,country,Slovak Republic
+SVN,Slovenia,country,
+SWE,Sweden,country,
+SWZ,Eswatini,country,Swaziland|Eswatini (Swaziland)
+SXM,Sint Maarten,country,St Maarten (Dutch)
+SYC,Seychelles,country,
+SYR,Syria,country,Syrian Arab Republic
+TCA,Turks and Caicos Islands,country,Turks & Caicos Islands|Turks & Caicos Is|Turks and Caicos Is
+TCD,Chad,country,
+TGO,Togo,country,
+THA,Thailand,country,
+TJK,Tajikistan,country,
+TKL,Tokelau,country,
+TKM,Turkmenistan,country,
+TLS,Timor-Leste,country,East Timor
+TON,Tonga,country,
+TTO,Trinidad and Tobago,country,Trinidad & Tobago
+TUN,Tunisia,country,
+TUR,Türkiye,country,Turkey|Turkiye
+TUV,Tuvalu,country,
+TWN,Taiwan,country,"Chinese Taipei|Taiwan, China"
+TZA,Tanzania,country,United Republic of Tanzania
+UGA,Uganda,country,
+UKR,Ukraine,country,
+UMI,United States Minor Outlying Islands,country,U.S. Outlying Islands|US minor outlying islands
+URY,Uruguay,country,
+USA,United States,country,US|U.S.|United States of America|USA
+UZB,Uzbekistan,country,
+VAT,Vatican City,country,Holy See
+VCT,Saint Vincent and Grenadines,country,St. Vincent & Grenadines|St Vincent|St. Vincent and Grenadines
+VEN,Venezuela,country,"Venezuela, RB|Venezuela (Bolivarian Republic of)"
+VGB,British Virgin Islands,country,Virgin Islands (UK)
+VIR,United States Virgin Islands,country,U.S. Virgin Islands|Virgin Islands (US)
+VNM,Vietnam,country,Viet Nam
+VUT,Vanuatu,country,
+WLD,World,aggregate,Total World|World total
+WLF,Wallis and Futuna,country,Wallis & Futuna
+WSM,Samoa,country,Samoa (western)
+YEM,Yemen,country,"Yemen, Rep."
+ZAF,South Africa,country,
+ZMB,Zambia,country,
+ZWE,Zimbabwe,country,

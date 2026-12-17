@@ -80,7 +80,8 @@ func TestSlug(t *testing.T) {
 func TestPanelChecks(t *testing.T) {
 	cases := map[string]struct{ yaml, want string }{
 		"missing column": {"name: p\nsql_table: t\npanel:\n  entity: c\n  time: y\n  measure: m\n", "panel needs value"},
-		"registry":       {"name: p\nsql_table: t\npanel: {entity: c, time: y, measure: m, value: v, entities: registry}\n", "isn't available yet"},
+		"entities":       {"name: p\nsql_table: t\npanel: {entity: c, time: y, measure: m, value: v, entities: names}\n", "panel entities: 'names' isn't known"},
+		"group clash":    {"name: p\nsql_table: t\npanel: {entity: c, time: y, measure: m, value: v, entities: registry}\ndimensions:\n  - {name: group, sql: g, type: string}\n", "line 5: 'group' is also derived from the panel block"},
 		"clash":          {"name: p\nsql_table: t\npanel: {entity: c, time: y, measure: m, value: v}\ndimensions:\n  - {name: year, sql: y, type: number}\n", "line 5: 'year' is also derived from the panel block"},
 		"no from":        {"name: p\nsql_table: t\npanel:\n  entity: c\n  time: y\n  measure: m\n  value: v\n  measures:\n    co2: {unit: Mt}\n", "line 9: panel measure 'co2' needs from"},
 		"non-additive rollup": {

@@ -22,6 +22,7 @@ import (
 	"github.com/IEP/workbench/internal/query"
 	"github.com/IEP/workbench/internal/reference"
 	"github.com/IEP/workbench/internal/refresh"
+	"github.com/IEP/workbench/internal/registry"
 	"github.com/IEP/workbench/internal/search"
 	"github.com/IEP/workbench/internal/server"
 	"github.com/IEP/workbench/internal/server/rpc"
@@ -98,6 +99,7 @@ func Modules(configFile string, useHome bool) fx.Option {
 		analysis.Module,
 		search.Module,
 		reference.Module,
+		registry.Module,
 		refresh.Module,
 		cube.Module,
 		ingest.Module,

@@ -2,7 +2,9 @@ package cube
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -24,11 +26,13 @@ type Panel struct {
 	Value   string `yaml:"value"`
 	// The column holding each row's unit: scaffold reads it to fill each measure's unit.
 	Unit string `yaml:"unit"`
-	// "registry": entity names resolve through the workspace's entity registry. Not built yet: Check
-	// refuses it until the registry exists.
-	Entities string        `yaml:"entities"`
-	Measures PanelMeasures `yaml:"measures"`
-	Line     int           `yaml:"-"`
+	// "registry": entity names resolve through the workspace's entity registry (registry.go).
+	Entities string `yaml:"entities"`
+	// Without the registry: a column saying what each entity is (country, region, total). Summing
+	// over entities is then refused unless the query picks a kind (registry.go).
+	KindColumn string        `yaml:"kind_column"`
+	Measures   PanelMeasures `yaml:"measures"`
+	Line       int           `yaml:"-"`
 }
 
 // Defined reports whether the cube has a panel block.
@@ -87,10 +91,14 @@ type PanelSource struct {
 
 func (s PanelSource) set() bool { return s.Value != "" }
 
-// The panel's derived dimensions.
+// The panel's derived dimensions. EntityName and Group come with the registry, EntityKind with the
+// registry or a kind column.
 const (
-	PanelEntity = "entity"
-	PanelYear   = "year"
+	PanelEntity     = "entity"
+	PanelYear       = "year"
+	PanelEntityName = "entity_name"
+	PanelEntityKind = "entity_kind"
+	PanelGroup      = "group"
 )
 
 // derivePanel adds the members the panel block implies; Check reports what's wrong with the block.
@@ -99,10 +107,25 @@ func (m *Model) derivePanel() {
 	if !p.Defined() {
 		return
 	}
+	entity := p.Entity
+	if p.Registry() {
+		entity = regCode
+	}
 	m.Dimensions = append(m.Dimensions,
-		Dimension{Name: PanelEntity, Title: "Entity", SQL: p.Entity, Type: TypeString, Line: p.Line, Derived: true},
+		Dimension{Name: PanelEntity, Title: "Entity", SQL: entity, Type: TypeString, Line: p.Line, Derived: true},
 		Dimension{Name: PanelYear, Title: "Year", SQL: p.Time, Type: TypeNumber, Line: p.Line, Derived: true},
 	)
+	switch {
+	case p.Registry():
+		m.Dimensions = append(m.Dimensions,
+			Dimension{Name: PanelEntityName, Title: "Entity name", SQL: regName, Type: TypeString, Line: p.Line, Derived: true},
+			Dimension{Name: PanelEntityKind, Title: "Entity kind", SQL: regKind, Type: TypeString, Line: p.Line, Derived: true},
+			Dimension{Name: PanelGroup, Title: "Group", SQL: regGroup, Type: TypeString, Line: p.Line, Derived: true},
+		)
+	case strings.TrimSpace(p.KindColumn) != "":
+		m.Dimensions = append(m.Dimensions,
+			Dimension{Name: PanelEntityKind, Title: "Entity kind", SQL: p.KindColumn, Type: TypeString, Line: p.Line, Derived: true})
+	}
 	for _, pm := range p.Measures {
 		m.Measures = append(m.Measures, panelMeasure(p, pm.Name, PanelSource{Value: pm.From, NonAdditive: !pm.Additive},
 			TitleOr(pm.Title, pm.From), pm.Description, pm.Format, pm.Unit, pm.Line))
@@ -178,12 +201,11 @@ func checkPanel(m Model, add func(int, string, ...any)) {
 		checkNoPlaceholders(p.Line, "panel "+f.key, f.value, add)
 	}
 	switch p.Entities {
-	case "":
-	case "registry":
-		add(p.Line, "panel entities: registry needs the workspace's entity registry, which isn't available yet: remove the line")
+	case "", EntitiesRegistry:
 	default:
 		add(p.Line, "panel entities: '%s' isn't known (leave it out, or registry)", p.Entities)
 	}
+	checkNoPlaceholders(p.Line, "panel kind_column", p.KindColumn, add)
 	from := map[string]string{}
 	for _, pm := range p.Measures {
 		if strings.TrimSpace(pm.From) == "" {
@@ -209,17 +231,16 @@ func (s Schema) isPanelYear(sel selected) bool {
 }
 
 // spansEntities reports whether a query plan combines several entities of panel cube into one row: it
-// neither groups by the entity nor filters it to one value. The entity registry's double-counting guard
-// (keeping only kind = 'country' rows when it does) belongs here too.
+// groups by neither the entity nor (registry) its name, and filters neither to one value.
 func (p *plan) spansEntities(cube string) bool {
-	key := panelEntity(cube)
+	keys := []string{panelEntity(cube), cube + "." + PanelEntityName}
 	for _, d := range p.dims {
-		if d.key == key {
+		if slices.Contains(keys, d.key) {
 			return false
 		}
 	}
 	for _, f := range p.filters {
-		if f.member.key == key && f.op == OpEquals && len(f.values) == 1 {
+		if slices.Contains(keys, f.member.key) && f.op == OpEquals && len(f.values) == 1 {
 			return false
 		}
 	}
@@ -241,22 +262,35 @@ func NonAdditive(m *Model, name string) bool {
 	return false
 }
 
-// checkAdditive refuses a non-additive panel measure combined over several entities.
-func (p *plan) checkAdditive() error {
+// checkEntities guards a query against combining entities wrongly: a non-additive panel measure over
+// several entities is refused, and an additive one keeps only countries (registry) or is refused
+// (kind column) unless the query picks the kinds itself.
+func (p *plan) checkEntities() error {
 	need := append([]selected(nil), p.measures...)
 	for _, f := range p.filters {
 		if f.member.kind == KindMeasure {
 			need = append(need, f.member)
 		}
 	}
+	additive := map[string]string{} // panel cube → an additive measure it sums over several entities
 	for _, m := range need {
 		for _, base := range p.schema.measureRefs(m.cube, m.name, map[string]bool{}) {
 			c, n := splitMember(m.cube, base)
 			x, ok := p.schema[c].lookupMeasure(n)
-			if !ok || !x.Panel.NonAdditive || !p.spansEntities(c) {
+			if !ok || !x.Panel.set() || !p.spansEntities(c) {
 				continue
 			}
-			return fmt.Errorf("'%s' isn't additive (additive: false in the panel block), so it can't be combined over several entities: add %s as a dimension, or filter it to one entity", base, panelEntity(c))
+			if x.Panel.NonAdditive {
+				return fmt.Errorf("'%s' isn't additive (additive: false in the panel block), so it can't be combined over several entities: add %s as a dimension, or filter it to one entity", base, panelEntity(c))
+			}
+			if _, ok := additive[c]; !ok {
+				additive[c] = base
+			}
+		}
+	}
+	for _, c := range slices.Sorted(maps.Keys(additive)) {
+		if err := p.guard(c, additive[c]); err != nil {
+			return err
 		}
 	}
 	return nil

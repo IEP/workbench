@@ -285,7 +285,7 @@ func (p *plan) compileModifiers(opts Options) (Compiled, error) {
 			base.filters = append(base.filters, f)
 		}
 	}
-	if err := base.checkAdditive(); err != nil {
+	if err := base.checkEntities(); err != nil {
 		return Compiled{}, err
 	}
 	b := &sqlBuilder{}
@@ -394,7 +394,7 @@ func (p *plan) compileModifiers(opts Options) (Compiled, error) {
 	if len(b.params) > maxQueryParams {
 		return Compiled{}, fmt.Errorf("too many filter values (%d; at most %d)", len(b.params), maxQueryParams)
 	}
-	return Compiled{SQL: sb.String(), Params: b.params, Columns: columns, PreAggregation: inner.PreAggregation, RefreshedAt: inner.RefreshedAt}, nil
+	return Compiled{SQL: sb.String(), Params: b.params, Columns: columns, PreAggregation: inner.PreAggregation, RefreshedAt: inner.RefreshedAt, Notes: base.notes}, nil
 }
 
 // measureColumn is the output column of a plain measure the query selects.
