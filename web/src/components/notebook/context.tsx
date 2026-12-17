@@ -19,6 +19,17 @@ export function useNotebook() {
   return ctx
 }
 
+/**
+ * The name other SQL cells read a SQL cell by (FROM revenue_by_region): its name, else its key, when it
+ * is a plain identifier. The server decides what a name reads; this is for completion.
+ */
+export function readableName(cell: Cell): string | null {
+  if (cell.kind !== 'sql') return null
+  const ident = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/
+  for (const n of [cell.name?.trim(), cell.key]) if (n && ident.test(n)) return n
+  return null
+}
+
 /** Human label for a cell, used when a chart picks its source. */
 export function cellLabel(cell: Cell, cells: Cell[]) {
   return cell.name || defaultLabel(cell, cells)

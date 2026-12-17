@@ -84,7 +84,7 @@ func TestWatchWorkspaceStreamsChanges(t *testing.T) {
 	wh.heartbeat = 20 * time.Millisecond
 	for _, s := range []Service{
 		wh,
-		NewNotebookHandler(access, notebooks, nil, nil),
+		NewNotebookHandler(access, notebooks, nil, nil, nil),
 	} {
 		path, h := s.Mount(opts)
 		mux.Handle(path, h)

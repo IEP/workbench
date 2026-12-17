@@ -317,3 +317,40 @@ func (d *Dependencies) Check(ctx context.Context, access entities.WorkspaceAcces
 	}
 	return found, err
 }
+
+// Reads is what one SELECT's parse tree (json_serialize_sql) reads by bare name: the unqualified
+// tables, lowercased, each once, in order of first use, without its own CTEs. ctes are those CTE names
+// (any scope). ok is false when the tree isn't one SELECT that changes nothing: DuckDB couldn't parse
+// it (or it isn't a SELECT), or it holds several statements.
+func Reads(tree string) (names, ctes []string, ok bool, err error) {
+	var s serialized
+	if err := json.Unmarshal([]byte(tree), &s); err != nil {
+		return nil, nil, false, fmt.Errorf("read the parse tree: %w", err)
+	}
+	if s.Error || len(s.Statements) != 1 {
+		return nil, nil, false, nil
+	}
+	var root any
+	dec := json.NewDecoder(strings.NewReader(string(s.Statements[0])))
+	dec.UseNumber()
+	if err := dec.Decode(&root); err != nil {
+		return nil, nil, false, fmt.Errorf("read the parse tree: %w", err)
+	}
+	w := walker{ctes: map[string]bool{}}
+	w.collectCTEs(root)
+	if w.err != nil {
+		return nil, nil, false, nil
+	}
+	w.walk(root)
+	slices.SortStableFunc(w.tables, func(a, b tableRef) int { return cmp.Compare(a.at, b.at) })
+	seen := map[string]bool{}
+	for _, r := range w.tables {
+		k := strings.ToLower(r.name)
+		if r.catalog != "" || r.schema != "" || w.ctes[k] || seen[k] {
+			continue
+		}
+		seen[k] = true
+		names = append(names, k)
+	}
+	return names, slices.Sorted(maps.Keys(w.ctes)), true, nil
+}

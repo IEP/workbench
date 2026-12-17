@@ -91,7 +91,7 @@
     statement with CTEs, so it stays single-statement and ReadOnly-safe, with no temporary tables.
   category: [authoring]
   priority: high
-  done: false
+  done: true
 
 - name: Typed parameters and input widgets
   description: >-

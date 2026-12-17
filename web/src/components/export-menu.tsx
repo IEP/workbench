@@ -14,12 +14,20 @@ const FORMATS: { format: ExportFormat; label: string }[] = [
 ]
 
 /** Downloads the query's whole result (not just the rows shown), written by DuckDB. */
-export function ExportMenu({ wsId, sql, filename, params, size = 'xs' }: { wsId: number; sql: string; filename: string; params?: Record<string, string>; size?: 'xs' | 'sm' }) {
+export function ExportMenu({ wsId, sql, filename, params, cellId, size = 'xs' }: {
+  wsId: number
+  sql: string
+  filename: string
+  params?: Record<string, string>
+  /** The notebook SQL cell the SQL is: the cells it reads by name are compiled in. */
+  cellId?: number
+  size?: 'xs' | 'sm'
+}) {
   const [busy, setBusy] = useState(false)
   const run = async (format: ExportFormat) => {
     setBusy(true)
     try {
-      await downloadExport(wsId, sql, format, filename, params)
+      await downloadExport(wsId, sql, format, filename, params, cellId)
     } catch (e) {
       toast.error((e as Error).message, { duration: 10_000 })
     } finally {

@@ -1,6 +1,6 @@
-import { type QueryClient, queryOptions } from '@tanstack/react-query'
+import { type QueryClient, keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { redirect } from '@tanstack/react-router'
-import { ApiError, api } from './api'
+import { ApiError, api, type Cell } from './api'
 
 export const sessionQuery = queryOptions({ queryKey: ['session'], queryFn: api.session, staleTime: 60_000 })
 export const tablesQuery = (ws: number) => queryOptions({ queryKey: ['tables', ws], queryFn: () => api.tables(ws) })
@@ -59,4 +59,28 @@ export const cubeQuery = (ws: number, name: string) =>
 export function invalidateCubes(qc: QueryClient, ws: number) {
   for (const key of ['cubes', 'cube', 'cube-compile']) void qc.invalidateQueries({ queryKey: [key, ws] })
   invalidateCatalog(qc, ws)
+}
+
+/**
+ * Which SQL cells each SQL cell reads by name. Keyed by the cells' names and SQL, so an edit that could
+ * change what reads what fetches it again; the previous answer shows meanwhile.
+ */
+export const cellDependenciesQuery = (ws: number, nb: number, cells: Cell[]) =>
+  queryOptions({
+    queryKey: ['cell-dependencies', ws, nb, cellsSignature(cells)],
+    queryFn: () => api.cellDependencies(ws, nb),
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+  })
+
+/** A short hash of the SQL cells' ids, names, keys and SQL. */
+function cellsSignature(cells: Cell[]) {
+  let h = 0x811c9dc5
+  for (const c of cells) {
+    if (c.kind !== 'sql') continue
+    for (const ch of `${c.id}\u0000${c.name ?? ''}\u0000${c.key ?? ''}\u0000${c.content}\u0001`) {
+      h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193)
+    }
+  }
+  return (h >>> 0).toString(36)
 }

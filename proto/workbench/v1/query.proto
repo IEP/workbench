@@ -37,7 +37,8 @@ message RunQueryRequest {
   optional int64 limit = 3;
   // Client-chosen id ([A-Za-z0-9-], up to 64) to cancel with.
   optional string query_id = 4;
-  // The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs.
+  // The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs. A SQL cell's
+  // SQL may read SQL cells above it by name (FROM revenue_by_region): those run as CTEs of the statement.
   optional int64 cell_id = 5;
   // Values for {name:Type} placeholders (Type a DuckDB type: {region:VARCHAR}, {since:DATE}), by name.
   // Each is cast to its type.
@@ -91,6 +92,8 @@ message ExportQueryRequest {
   optional string filename = 4;
   optional string query_id = 5;
   map<string, string> params = 6;
+  // The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+  optional int64 cell_id = 7;
 }
 
 message ExportQueryResponse {
@@ -113,6 +116,8 @@ message EstimateQueryRequest {
   int64 workspace_id = 1;
   string sql = 2;
   map<string, string> params = 3;
+  // The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+  optional int64 cell_id = 4;
 }
 
 message TableEstimate {

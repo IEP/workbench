@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -31,7 +32,7 @@ func parseCellKind(s string) (v1.CellKind, error) {
 
 func (a *app) cellsCmd() *cobra.Command {
 	return group("cells", "Add, edit, move, delete and run notebook cells", []string{"cell"},
-		a.cellAddCmd(), a.cellNoteCmd(), a.cellUpdateCmd(), a.cellDeleteCmd(), a.cellMoveCmd(), a.cellRunCmd())
+		a.cellAddCmd(), a.cellNoteCmd(), a.cellUpdateCmd(), a.cellDeleteCmd(), a.cellMoveCmd(), a.cellRunCmd(), a.cellReadsCmd())
 }
 
 func (a *app) cellAddCmd() *cobra.Command {
@@ -261,4 +262,45 @@ func cellQuery(nb *v1.GetNotebookResponse, cellID int64) (*v1.RunQueryRequest, e
 	}
 	id := c.Id
 	return &v1.RunQueryRequest{Sql: c.Content, CellId: &id, Params: nb.Notebook.Params}, nil
+}
+
+func (a *app) cellReadsCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "reads NOTEBOOK",
+		Short: "Which SQL cells each SQL cell reads by name (FROM revenue_by_region)",
+		Long: "A SQL cell can read a SQL cell above it as a table, by the cell's name or key when that is a plain\n" +
+			"identifier (any case). Running the cell runs those cells too, as CTEs of one statement. The cell's\n" +
+			"name wins over a table of the same name, for the cells below it.",
+		Example: "  workbench cells reads 12\n" +
+			"  workbench cells reads 12 --json",
+		Args: cobra.ExactArgs(1),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			ws, nb, err := a.notebookArg(ctx, args[0])
+			if err != nil {
+				return err
+			}
+			res, err := a.clients().notebooks.GetCellDependencies(ctx, connect.NewRequest(&v1.GetCellDependenciesRequest{WorkspaceId: ws, NotebookId: nb}))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			t := newTable(cmd.OutOrStdout(), "CELL", "READS")
+			for _, c := range res.Msg.Cells {
+				var reads []string
+				for _, r := range c.Reads {
+					reads = append(reads, fmt.Sprintf("%s (cell %d)", r.Name, r.CellId))
+				}
+				if c.Error != nil {
+					reads = append(reads, "error: "+c.GetError())
+				}
+				if len(reads) == 0 {
+					reads = []string{"-"}
+				}
+				t.row(strconv.FormatInt(c.CellId, 10), strings.Join(reads, ", "))
+			}
+			return t.flush()
+		}),
+	}
 }

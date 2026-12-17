@@ -31,6 +31,7 @@ This server has **no MCP endpoint**. Agents use the `workbench` command-line cli
 ## Rules
 
 - Query parameters are placeholders with a DuckDB type (`{region:VARCHAR}`, `{since:DATE}`) whose values are sent separately (`-p region=North`) and cast to that type; never paste values into SQL.
+- A notebook SQL cell can read a SQL cell above it by name, as a table (`FROM paid_orders`); `workbench cells run` compiles those in, `workbench cells reads <notebook>` lists what reads what.
 - Run one statement at a time; use `--json` or `workbench query export` for other output formats.
 - Each notebook change made through the CLI is kept in the notebook's history, so a person can undo it.
 - Not available to agents on purpose: creating connections (their secrets would pass through the agent), dropping tables, analyses or cubes, and account, token and member management. Ask the user to do those in the web UI.

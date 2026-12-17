@@ -1,0 +1,237 @@
+package notebook
+
+import (
+	"context"
+	"log/slog"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guregu/null/v6"
+
+	"github.com/IEP/workbench/internal/apperr"
+	"github.com/IEP/workbench/internal/config"
+	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/duck"
+	"github.com/IEP/workbench/internal/query"
+	"github.com/IEP/workbench/internal/store"
+)
+
+type chainEnv struct {
+	ctx     context.Context
+	svc     *Service
+	chains  *Chains
+	queries *query.Service
+	editor  entities.WorkspaceAccess
+	viewer  entities.WorkspaceAccess
+	nb      int64
+}
+
+func newChainEnv(t *testing.T) chainEnv {
+	t.Helper()
+	ctx := context.Background()
+	cfg := &config.Config{
+		DataDir: t.TempDir(),
+		DuckDB:  config.DuckDB{MemoryLimitBytes: 256 << 20, Threads: 2, IdleClose: time.Hour, MaxExecutionTimeSeconds: 60},
+		Query:   config.Query{MaxResultRows: 1000, MaxExecutionTimeSeconds: 30, MaxExportRows: 100, MaxExportBytes: 1 << 20, WarnRows: 50},
+	}
+	engine := duck.New(cfg, slog.New(slog.DiscardHandler))
+	t.Cleanup(func() { _ = engine.Shutdown(context.Background()) })
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "wb.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	users := store.NewUserRepo(db)
+	uid, err := users.Create(ctx, entities.User{Username: "ann", CreatedAt: entities.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wsID, err := store.NewWorkspaceRepo(db).Create(ctx, entities.Workspace{Slug: "w", Name: "W", CreatedAt: entities.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws := entities.Workspace{ID: wsID}
+	e := chainEnv{
+		ctx:     ctx,
+		svc:     NewService(db.Tx(), store.NewNotebookRepo(db), store.NewCellRepo(db), store.NewRevisionRepo(db), store.NewFolderRepo(db), users),
+		queries: query.NewService(engine, cfg),
+		editor:  entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleEditor, Via: entities.ViaCLI},
+		viewer:  entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleViewer},
+	}
+	e.chains = NewChains(engine, e.svc)
+	nb, err := e.svc.Create(ctx, e.editor, "Chain", null.Int{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.nb = nb.ID
+	if _, err := e.queries.RunSmall(ctx, e.editor, `CREATE TABLE orders AS
+		SELECT * FROM (VALUES (1, 'north', 10), (2, 'south', 20), (3, 'north', 30), (4, 'east', 5)) t(id, region, amount)`, nil); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+func (e chainEnv) add(t *testing.T, name, sql string) entities.Cell {
+	t.Helper()
+	c, err := e.svc.AddCell(e.ctx, e.editor, e.nb, NewCell{Kind: entities.CellSQL, Name: null.NewString(name, name != ""), Content: sql})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// run compiles the cell's saved SQL, checks it is one statement, and runs it as a viewer.
+func (e chainEnv) run(t *testing.T, c entities.Cell, params map[string]string) []string {
+	t.Helper()
+	sql, err := e.chains.Compile(e.ctx, e.viewer, c.ID, c.Content)
+	if err != nil {
+		t.Fatalf("compile: %v", err)
+	}
+	res, err := e.queries.RunSmall(e.ctx, e.viewer, sql, params)
+	if err != nil {
+		t.Fatalf("run %s: %v", sql, err)
+	}
+	rows := make([]string, len(res.Rows))
+	for i, r := range res.Rows {
+		rows[i] = string(r)
+	}
+	return rows
+}
+
+func TestChainOfThreeCellsWithAParameterUpstream(t *testing.T) {
+	e := newChainEnv(t)
+	e.add(t, "", "SELECT 1") // unnamed: never read
+	paid := e.add(t, "paid", "SELECT * FROM orders WHERE amount >= {min:INTEGER} -- big enough;\n;")
+	byRegion := e.add(t, "by_region", "SELECT region, sum(amount)::INT AS total FROM paid GROUP BY region")
+	top := e.add(t, "Top", "WITH ranked AS (SELECT * FROM By_Region ORDER BY total DESC)\nSELECT region, total FROM ranked LIMIT 1")
+
+	sql, err := e.chains.Compile(e.ctx, e.viewer, top.ID, top.Content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(sql, "WITH\n\"paid\" AS (") || !strings.Contains(sql, "\"by_region\" AS (") || strings.Count(sql, "WITH") != 1 {
+		t.Errorf("compiled:\n%s", sql)
+	}
+	if got := e.run(t, top, map[string]string{"min": "10"}); strings.Join(got, ",") != `["north",40]` {
+		t.Errorf("top: %v", got)
+	}
+	if got := e.run(t, top, map[string]string{"min": "15"}); strings.Join(got, ",") != `["north",30]` {
+		t.Errorf("top, min 15: %v", got)
+	}
+	if got := e.run(t, byRegion, map[string]string{"min": "25"}); strings.Join(got, ",") != `["north",30]` {
+		t.Errorf("by_region: %v", got)
+	}
+	// The cell runs as sent, not as saved.
+	if sql, err := e.chains.Compile(e.ctx, e.viewer, byRegion.ID, "SELECT count(*) FROM paid"); err != nil || !strings.HasSuffix(sql, "\nSELECT count(*) FROM paid") {
+		t.Errorf("draft: %q %v", sql, err)
+	}
+
+	deps, err := e.chains.Dependencies(e.ctx, e.viewer, e.nb)
+	if err != nil || len(deps) != 4 {
+		t.Fatalf("%+v %v", deps, err)
+	}
+	if len(deps[1].Reads) != 0 || deps[2].Reads[0] != (CellRead{CellID: paid.ID, Name: "paid"}) || deps[3].Reads[0].CellID != byRegion.ID {
+		t.Errorf("deps: %+v", deps)
+	}
+}
+
+func TestChainLeavesUnrelatedSQLAlone(t *testing.T) {
+	e := newChainEnv(t)
+	e.add(t, "paid", "SELECT * FROM orders")
+	for _, sql := range []string{
+		"SELECT * FROM orders  -- no cell here\n",
+		"CREATE TABLE x AS SELECT 1",
+		"SELECT 1; SELECT 2",
+		"SELEC broken",
+	} {
+		c := e.add(t, "", sql)
+		if got, err := e.chains.Compile(e.ctx, e.viewer, c.ID, sql); err != nil || got != sql {
+			t.Errorf("%q: %q %v", sql, got, err)
+		}
+	}
+	cube, err := e.svc.AddCell(e.ctx, e.editor, e.nb, NewCell{Kind: entities.CellCube})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.chains.Compile(e.ctx, e.viewer, cube.ID, "SELECT * FROM paid"); err != nil || got != "SELECT * FROM paid" {
+		t.Errorf("cube cell: %q %v", got, err)
+	}
+}
+
+func TestChainForwardReferenceAndCycle(t *testing.T) {
+	e := newChainEnv(t)
+	a := e.add(t, "a", "SELECT * FROM b")
+	b := e.add(t, "b", "SELECT * FROM a")
+	c := e.add(t, "c", "SELECT * FROM later")
+	e.add(t, "later", "SELECT 1")
+
+	_, err := e.chains.Compile(e.ctx, e.viewer, a.ID, a.Content)
+	if apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "read each other") || !strings.Contains(err.Error(), "(b)") {
+		t.Errorf("cycle: %v", err)
+	}
+	// b reads a, which reads b below it: the cycle is a's error, named.
+	if _, err := e.chains.Compile(e.ctx, e.viewer, b.ID, b.Content); apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "(a)") {
+		t.Errorf("cycle from b: %v", err)
+	}
+	_, err = e.chains.Compile(e.ctx, e.viewer, c.ID, c.Content)
+	if apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "'later'") || !strings.Contains(err.Error(), "below") {
+		t.Errorf("forward: %v", err)
+	}
+	deps, err := e.chains.Dependencies(e.ctx, e.viewer, e.nb)
+	if err != nil || deps[0].Error == "" || deps[2].Error == "" || deps[3].Error != "" {
+		t.Errorf("deps: %+v %v", deps, err)
+	}
+}
+
+func TestChainCellNameShadowsTable(t *testing.T) {
+	e := newChainEnv(t)
+	// A cell below named like a table doesn't change what an earlier cell reads.
+	first := e.add(t, "", "SELECT count(*)::INT FROM orders")
+	// In the cell itself, its own name is the table.
+	e.add(t, "orders", "SELECT * FROM orders WHERE region = 'north'")
+	below := e.add(t, "", "SELECT count(*)::INT FROM orders")
+	if got := e.run(t, first, nil); got[0] != "[4]" {
+		t.Errorf("above: %v", got)
+	}
+	if got := e.run(t, below, nil); got[0] != "[2]" {
+		t.Errorf("below reads the cell: %v", got)
+	}
+	// A qualified name is always the table.
+	q := e.add(t, "", "SELECT count(*)::INT FROM main.orders")
+	if got := e.run(t, q, nil); got[0] != "[4]" {
+		t.Errorf("qualified: %v", got)
+	}
+	// Two cells above with the name: ambiguous.
+	e.add(t, "orders", "SELECT 1")
+	amb := e.add(t, "", "SELECT * FROM orders")
+	if _, err := e.chains.Compile(e.ctx, e.viewer, amb.ID, amb.Content); apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "rename") {
+		t.Errorf("ambiguous: %v", err)
+	}
+}
+
+func TestChainSplicesIntoTheCellsWith(t *testing.T) {
+	e := newChainEnv(t)
+	e.add(t, "", "")
+	e.add(t, "north", "SELECT * FROM orders WHERE region = 'north'")
+	c := e.add(t, "", "/* the cell's own WITH */ with recursive n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2)\nSELECT count(*)::INT AS c, 1 AS c FROM n, north")
+	sql, err := e.chains.Compile(e.ctx, e.viewer, c.ID, c.Content)
+	if err != nil || !strings.HasPrefix(sql, "/* the cell's own WITH */ with recursive\n\"north\" AS (") {
+		t.Fatalf("%q %v", sql, err)
+	}
+	res, err := e.queries.RunSmall(e.ctx, e.viewer, sql, nil)
+	if err != nil || string(res.Rows[0]) != "[4,1]" {
+		t.Errorf("%+v %v", res, err)
+	}
+	// An empty cell above can't be read.
+	e.add(t, "", "")
+	empty, err := e.svc.AddCell(e.ctx, e.editor, e.nb, NewCell{Kind: entities.CellSQL, Key: null.StringFrom("blank")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := e.add(t, "", "SELECT * FROM blank")
+	if _, err := e.chains.Compile(e.ctx, e.viewer, r.ID, r.Content); apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "empty") {
+		t.Errorf("empty upstream (cell %d): %v", empty.ID, err)
+	}
+}

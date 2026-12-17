@@ -7,7 +7,8 @@ Tailwind), and doubles as the command-line client agents and scripts use.
 - **Import:** CSV, TSV, JSON lines and Parquet uploads, paste, messy Excel workbooks, web URLs, S3 objects and
   PostgreSQL / MySQL tables, each with a preview step.
 - **Notebooks**, organized in nested folders: SQL cells with streamed, virtualized results, charts and markdown notes;
-  query parameters, history with restore, a report view.
+  cells that build on each other (`FROM revenue_by_region` reads the cell above), query parameters, history with
+  restore, a report view.
 - **Named analyses** (views and tables other SQL uses by name), lineage, scheduled refresh, column profiles, exports.
 - **Cubes**: a semantic layer defined in YAML (dimensions, measures, segments, joins, pre-aggregations), explored
   by picking measures and dimensions, in notebooks as cube cells, and from the CLI and the assistant.
@@ -257,6 +258,15 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   `CAST($name AS Type)` and its value is bound, so nothing is spliced into SQL. Only a DuckDB type name makes a
   placeholder: braces with anything else (`{k: 1}`, `{'k': date}`) are struct literals and stay as written. Viewers can
   try values without saving them.
+- **Cells that build on each other** (`internal/notebook/chain.go`): a SQL cell reads a SQL cell above it as a table, by
+  the cell's name or key when that is a plain identifier (any case). Run, export, estimate and chart checks send the
+  cell's id, and the server puts the cells it reads, and those they read, first in its `WITH` as CTEs, in position
+  order: still one read-only SELECT, nothing stored in between, kept results keyed by the compiled text (so editing an
+  upstream cell makes them stale). Only cells above count: a name only a cell below has is an error naming both cells
+  (unless a table has it), as is a name two cells above share. A cell's name wins over a table of the same name for
+  the cells below it; in the cell itself the name is the table, and `main.orders` always is. Names are found in
+  DuckDB's parse tree, not by pattern. `NotebookService.GetCellDependencies` (and `workbench cells reads`) lists what
+  reads what; the notebook shows it as chips on each cell.
 - **Parameterized analyses**: a *view* analysis with placeholders becomes a DuckDB table macro, the way to reuse a
   parameterized query across notebooks. Arguments go by position, in order of first use in its SQL:
   `region_daily('North')` or, from a notebook, `region_daily({region:VARCHAR})`. A *table* analysis can't have

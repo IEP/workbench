@@ -254,6 +254,7 @@ export type SearchHit = Plain<catalogPb.SearchHit>
 export type Source = Plain<commonPb.Source>
 export type Cell = Plain<commonPb.Cell>
 export type Revision = Plain<notebookPb.Revision>
+export type CellDependencies = Plain<notebookPb.CellDependencies>
 export type ColumnProfile = Omit<Plain<catalogPb.ColumnProfile>, 'quartiles' | 'hasQuartiles' | 'top' | 'hasTop'> & {
   /** A null entry means no value. */
   quartiles: (number | null)[] | null
@@ -669,11 +670,11 @@ export async function* watchWorkspace(wsId: number, signal: AbortSignal): AsyncG
  * sending, and the file is only saved once the stream ends cleanly, so an error never leaves a
  * truncated download.
  */
-export async function downloadExport(wsId: number, sql: string, format: ExportFormat, filename: string, params?: Record<string, string>) {
+export async function downloadExport(wsId: number, sql: string, format: ExportFormat, filename: string, params?: Record<string, string>, cellId?: number) {
   let name = `result.${format}`
   let type = 'application/octet-stream'
   const chunks: Uint8Array<ArrayBuffer>[] = []
-  const messages = rpc.query.exportQuery({ workspaceId: big(wsId), sql, format, filename, params: params ?? {} })
+  const messages = rpc.query.exportQuery({ workspaceId: big(wsId), sql, format, filename, params: params ?? {}, cellId: optBig(cellId) })
   for await (const m of stream(messages)) {
     if (m.event.case === 'header') {
       name = m.event.value.filename || name
@@ -854,6 +855,9 @@ export const api = {
     must((await rpc.notebook.moveNotebook({ ...W(wsId), notebookId: big(id), folderId: optBig(folderId) })).notebook, 'notebook'),
   notebookHistory: async (wsId: number, id: number) =>
     (await rpc.notebook.getHistory({ ...W(wsId), notebookId: big(id) })).revisions,
+  /** Which SQL cells each SQL cell of the notebook reads by name, by position. */
+  cellDependencies: async (wsId: number, id: number): Promise<CellDependencies[]> =>
+    (await rpc.notebook.getCellDependencies({ ...W(wsId), notebookId: big(id) })).cells,
   restoreRevision: async (wsId: number, id: number, revision: number) =>
     must((await rpc.notebook.restoreRevision({ ...W(wsId), notebookId: big(id), revisionId: big(revision) })).cell, 'cell'),
   /** Replaces every parameter value of the notebook. */
@@ -899,8 +903,9 @@ export const api = {
   reorderCells: async (wsId: number, nb: number, orderedIds: number[]) =>
     (await rpc.notebook.reorderCells({ ...W(wsId), notebookId: big(nb), orderedIds: orderedIds.map(big) })).cells,
 
-  estimateQuery: async (wsId: number, sql: string, params?: Record<string, string>): Promise<QueryEstimate> =>
-    rpc.query.estimateQuery({ ...W(wsId), sql, params: params ?? {} }),
+  /** `cellId`: the SQL is that notebook cell's, so the cells it reads by name are compiled in. */
+  estimateQuery: async (wsId: number, sql: string, params?: Record<string, string>, cellId?: number): Promise<QueryEstimate> =>
+    rpc.query.estimateQuery({ ...W(wsId), sql, params: params ?? {}, cellId: optBig(cellId) }),
   cancelQuery: async (wsId: number, queryId: string) => void (await rpc.query.cancelQuery({ ...W(wsId), queryId })),
 
   cubes: async (wsId: number) => (await rpc.cube.listCubes(W(wsId))).cubes,

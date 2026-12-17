@@ -30,7 +30,8 @@ type RunQueryRequest struct {
 	Limit *int64 `protobuf:"varint,3,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	// Client-chosen id ([A-Za-z0-9-], up to 64) to cancel with.
 	QueryId *string `protobuf:"bytes,4,opt,name=query_id,json=queryId,proto3,oneof" json:"query_id,omitempty"`
-	// The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs.
+	// The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs. A SQL cell's
+	// SQL may read SQL cells above it by name (FROM revenue_by_region): those run as CTEs of the statement.
 	CellId *int64 `protobuf:"varint,5,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
 	// Values for {name:Type} placeholders (Type a DuckDB type: {region:VARCHAR}, {since:DATE}), by name.
 	// Each is cast to its type.
@@ -416,9 +417,11 @@ type ExportQueryRequest struct {
 	// csv, tsv, jsonl or parquet
 	Format string `protobuf:"bytes,3,opt,name=format,proto3" json:"format,omitempty"`
 	// Download name without extension (default "result").
-	Filename      *string           `protobuf:"bytes,4,opt,name=filename,proto3,oneof" json:"filename,omitempty"`
-	QueryId       *string           `protobuf:"bytes,5,opt,name=query_id,json=queryId,proto3,oneof" json:"query_id,omitempty"`
-	Params        map[string]string `protobuf:"bytes,6,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Filename *string           `protobuf:"bytes,4,opt,name=filename,proto3,oneof" json:"filename,omitempty"`
+	QueryId  *string           `protobuf:"bytes,5,opt,name=query_id,json=queryId,proto3,oneof" json:"query_id,omitempty"`
+	Params   map[string]string `protobuf:"bytes,6,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+	CellId        *int64 `protobuf:"varint,7,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -493,6 +496,13 @@ func (x *ExportQueryRequest) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *ExportQueryRequest) GetCellId() int64 {
+	if x != nil && x.CellId != nil {
+		return *x.CellId
+	}
+	return 0
 }
 
 type ExportQueryResponse struct {
@@ -641,10 +651,12 @@ func (x *ExportHeader) GetQueryId() string {
 }
 
 type EstimateQueryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	Sql           string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
-	Params        map[string]string      `protobuf:"bytes,3,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Sql         string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	Params      map[string]string      `protobuf:"bytes,3,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+	CellId        *int64 `protobuf:"varint,4,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -698,6 +710,13 @@ func (x *EstimateQueryRequest) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *EstimateQueryRequest) GetCellId() int64 {
+	if x != nil && x.CellId != nil {
+		return *x.CellId
+	}
+	return 0
 }
 
 type TableEstimate struct {
@@ -955,19 +974,22 @@ const file_workbench_v1_query_proto_rawDesc = "" +
 	"ResultDone\x12\x12\n" +
 	"\x04rows\x18\x01 \x01(\x03R\x04rows\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x127\n" +
-	"\tcached_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bcachedAt\"\xbd\x02\n" +
+	"\tcached_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bcachedAt\"\xe7\x02\n" +
 	"\x12ExportQueryRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x16\n" +
 	"\x06format\x18\x03 \x01(\tR\x06format\x12\x1f\n" +
 	"\bfilename\x18\x04 \x01(\tH\x00R\bfilename\x88\x01\x01\x12\x1e\n" +
 	"\bquery_id\x18\x05 \x01(\tH\x01R\aqueryId\x88\x01\x01\x12D\n" +
-	"\x06params\x18\x06 \x03(\v2,.workbench.v1.ExportQueryRequest.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\x06 \x03(\v2,.workbench.v1.ExportQueryRequest.ParamsEntryR\x06params\x12\x1c\n" +
+	"\acell_id\x18\a \x01(\x03H\x02R\x06cellId\x88\x01\x01\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\v\n" +
 	"\t_filenameB\v\n" +
-	"\t_query_id\"l\n" +
+	"\t_query_idB\n" +
+	"\n" +
+	"\b_cell_id\"l\n" +
 	"\x13ExportQueryResponse\x124\n" +
 	"\x06header\x18\x01 \x01(\v2\x1a.workbench.v1.ExportHeaderH\x00R\x06header\x12\x16\n" +
 	"\x05chunk\x18\x02 \x01(\fH\x00R\x05chunkB\a\n" +
@@ -975,14 +997,17 @@ const file_workbench_v1_query_proto_rawDesc = "" +
 	"\fExportHeader\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x19\n" +
-	"\bquery_id\x18\x03 \x01(\tR\aqueryId\"\xce\x01\n" +
+	"\bquery_id\x18\x03 \x01(\tR\aqueryId\"\xf8\x01\n" +
 	"\x14EstimateQueryRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x12F\n" +
-	"\x06params\x18\x03 \x03(\v2..workbench.v1.EstimateQueryRequest.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\x03 \x03(\v2..workbench.v1.EstimateQueryRequest.ParamsEntryR\x06params\x12\x1c\n" +
+	"\acell_id\x18\x04 \x01(\x03H\x00R\x06cellId\x88\x01\x01\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"S\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\n" +
+	"\n" +
+	"\b_cell_id\"S\n" +
 	"\rTableEstimate\x12\x14\n" +
 	"\x05table\x18\x01 \x01(\tR\x05table\x12\x12\n" +
 	"\x04rows\x18\x02 \x01(\x03R\x04rowsJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\x05partsR\x05marks\"\xae\x01\n" +
@@ -1080,6 +1105,7 @@ func file_workbench_v1_query_proto_init() {
 		(*ExportQueryResponse_Header)(nil),
 		(*ExportQueryResponse_Chunk)(nil),
 	}
+	file_workbench_v1_query_proto_msgTypes[8].OneofWrappers = []any{}
 	file_workbench_v1_query_proto_msgTypes[10].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

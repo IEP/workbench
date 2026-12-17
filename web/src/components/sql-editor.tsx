@@ -33,11 +33,13 @@ const insertIndentAtCursor: StateCommand = ({ state, dispatch }) => {
   return true
 }
 
-export function SqlEditor({ value, onChange, onRun, tables, wsId, autoFocus, readOnly }: {
+export function SqlEditor({ value, onChange, onRun, tables, cells, wsId, autoFocus, readOnly }: {
   value: string
   onChange: (v: string) => void
   onRun?: () => void
   tables?: TableInfo[]
+  /** Notebook cells this one can read by name, with their result columns, completed like tables. */
+  cells?: Record<string, string[]>
   /** The workspace whose macros complete as functions. */
   wsId?: number
   autoFocus?: boolean
@@ -53,7 +55,7 @@ export function SqlEditor({ value, onChange, onRun, tables, wsId, autoFocus, rea
   }, [onRun])
 
   const extensions = useMemo(() => {
-    const schema = Object.fromEntries((tables ?? []).map((t) => [t.name, t.columns.map((c) => c.name)]))
+    const schema = { ...Object.fromEntries((tables ?? []).map((t) => [t.name, t.columns.map((c) => c.name)])), ...cells }
     // No DuckDB dialect ships with CodeMirror; DuckDB follows PostgreSQL's syntax (double-quoted names).
     const dialect = PostgreSQL
     return [
@@ -80,7 +82,7 @@ export function SqlEditor({ value, onChange, onRun, tables, wsId, autoFocus, rea
       ),
       EditorView.lineWrapping,
     ]
-  }, [tables, macros])
+  }, [tables, cells, macros])
 
   return (
     <CodeMirror

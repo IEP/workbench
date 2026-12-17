@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { AlertCircleIcon, PlayIcon, SquareIcon, UploadIcon, WorkflowIcon } from 'lucide-react'
+import { useCallback, useMemo, useState } from 'react'
+import { AlertCircleIcon, CornerLeftUpIcon, PlayIcon, SquareIcon, UploadIcon, WorkflowIcon } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -7,18 +7,18 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { SaveAnalysisDialog } from '@/components/save-analysis-dialog'
 import { api } from '@/lib/api'
-import { analysesQuery, invalidateCatalog } from '@/lib/queries'
+import { analysesQuery, cellDependenciesQuery, invalidateCatalog } from '@/lib/queries'
 import { normalizeSql } from '@/lib/sql'
 import { Button } from '@/components/ui/button'
 import { SqlEditor } from '@/components/sql-editor'
 import { ResultGrid } from '@/components/result-grid'
-import { cancelQuery, cellKey, runQuery, useQueryResult } from '@/lib/query-runner'
+import { cancelQuery, cellKey, getResult, runQuery, useQueryResult } from '@/lib/query-runner'
 import type { Cell } from '@/lib/api'
 import { QueryStatus } from '@/components/query-status'
 import { ExportMenu } from '@/components/export-menu'
 import { warnIfLarge } from '@/lib/cost-guard'
 import { CellShell } from './cell-shell'
-import { defaultLabel, useNotebook } from './context'
+import { cellLabel, defaultLabel, readableName, useNotebook } from './context'
 import { useCellSave, useServerCell } from './use-cell-save'
 
 export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1 | 1) => void; onDelete: () => void }) {
@@ -35,6 +35,19 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
   const { data: analyses = [] } = useQuery(analysesQuery(wsId))
   const analysis = analyses.find((a) => a.id === cell.analysisId)
   const stale = analysis && normalizeSql(analysis.sql) !== normalizeSql(sql)
+
+  // The SQL cells above, which this one can read by name (FROM revenue_by_region), and what it reads.
+  const { data: dependencies } = useQuery(cellDependenciesQuery(wsId, notebookId, cells))
+  const deps = dependencies?.find((d) => d.cellId === cell.id)
+  const above = useMemo(() => {
+    const out: Record<string, string[]> = {}
+    for (const c of cells) {
+      if (c.id === cell.id) break
+      const name = readableName(c)
+      if (name) out[name] = getResult(cellKey(c.id)).columns
+    }
+    return out
+  }, [cells, cell.id])
   const publish = useMutation({
     mutationFn: () => api.updateAnalysis(wsId, analysis!.id, { sql }),
     onSuccess: (a) => {
@@ -49,7 +62,7 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
     if (!sql.trim()) return
     save({ content: sql }, true)
     void runQuery(wsId, key, sql, { cellId: cell.id, params })
-    void warnIfLarge(wsId, key, sql, params)
+    void warnIfLarge(wsId, key, sql, params, cell.id)
   }, [sql, save, wsId, key, cell.id, params])
 
   return (
@@ -69,6 +82,17 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
               <Badge variant="run" className="font-mono">→ {analysis.name} · {analysis.materialization}</Badge>
             </Link>
           )}
+          {deps?.reads.map((r) => {
+            const src = cells.find((c) => c.id === r.cellId)
+            return (
+              <Badge key={r.cellId} asChild variant="outline" className="font-mono">
+                <a href={`#cell-${r.cellId}`} title={`Reads ${src ? cellLabel(src, cells) : `cell ${r.cellId}`}, above`}>
+                  <CornerLeftUpIcon className="size-3" />{r.name}
+                </a>
+              </Badge>
+            )
+          })}
+          {deps?.error && <Badge variant="destructive" title={deps.error}>Can't read a cell</Badge>}
           <QueryStatus result={result} />
         </>
       }
@@ -84,7 +108,7 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
               <UploadIcon className="size-3" /> Update {analysis!.name}
             </Button>
           )}
-          <ExportMenu wsId={wsId} sql={sql} params={params} filename={analysis?.name ?? cell.name ?? `cell-${cell.id}`} />
+          <ExportMenu wsId={wsId} sql={sql} params={params} cellId={cell.id} filename={analysis?.name ?? cell.name ?? `cell-${cell.id}`} />
           {running ? (
           <Button size="xs" variant="outline" onClick={() => void cancelQuery(wsId, key)}>
             <SquareIcon className="size-3" /> Stop
@@ -101,6 +125,7 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
         <SqlEditor
           value={sql}
           tables={tables}
+          cells={above}
           wsId={wsId}
           onRun={run}
           readOnly={!canEdit}

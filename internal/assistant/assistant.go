@@ -54,9 +54,11 @@ type Service struct {
 	tx        tx.Runner
 	threads   domain.AIThreadRepo
 	notebooks *notebook.Service
-	keys      *Keys
-	tools     toolRunner
-	cfg       *config.Config
+	// What each SQL cell reads of the cells above it; nil leaves that out of the context.
+	chains *notebook.Chains
+	keys   *Keys
+	tools  toolRunner
+	cfg    *config.Config
 
 	mu sync.Mutex
 	// Threads with a reply running → when it started.
@@ -64,8 +66,8 @@ type Service struct {
 }
 
 // NewService is the assistant over its keys and tools; replies are limited by cfg.LLM.
-func NewService(tx tx.Runner, threads domain.AIThreadRepo, notebooks *notebook.Service, keys *Keys, tools *Tools, cfg *config.Config) *Service {
-	return &Service{tx: tx, threads: threads, notebooks: notebooks, keys: keys, tools: tools, cfg: cfg, busy: map[int64]time.Time{}}
+func NewService(tx tx.Runner, threads domain.AIThreadRepo, notebooks *notebook.Service, chains *notebook.Chains, keys *Keys, tools *Tools, cfg *config.Config) *Service {
+	return &Service{tx: tx, threads: threads, notebooks: notebooks, chains: chains, keys: keys, tools: tools, cfg: cfg, busy: map[int64]time.Time{}}
 }
 
 // Thread is the caller's conversation for the notebook (null: the free-standing one), created when
@@ -280,9 +282,10 @@ func (s *Service) withContext(ctx context.Context, access entities.WorkspaceAcce
 	if err != nil {
 		return "", err
 	}
+	reads := s.cellReads(ctx, access, notebookID.Int64)
 	var sb strings.Builder
 	sb.WriteString("The notebook currently has these cells:\n")
-	n := 0
+	n, named := 0, false
 	for _, c := range cells {
 		if strings.TrimSpace(c.Content) == "" {
 			continue
@@ -292,7 +295,19 @@ func (s *Service) withContext(ctx context.Context, access entities.WorkspaceAcce
 		if r := []rune(body); len(r) > 1500 {
 			body = string(r[:1500]) + " …"
 		}
-		fmt.Fprintf(&sb, "[%d %s] %s\n", n, strings.ToLower(string(c.Kind)), body)
+		head := fmt.Sprintf("%d %s", n, strings.ToLower(string(c.Kind)))
+		if name := notebook.ReferableName(c); name != "" && s.chains != nil {
+			named = true
+			head += ", read as " + name
+		}
+		if r := reads[c.ID]; len(r) > 0 {
+			head += "; reads " + strings.Join(r, ", ")
+		}
+		fmt.Fprintf(&sb, "[%s] %s\n", head, body)
+	}
+	if named {
+		sb.WriteString("A SQL cell reads a named SQL cell above it as a table (FROM its name), so a proposed SQL cell " +
+			"(added last) can too. Your run_query doesn't know cells: put the cells it reads in its WITH.\n")
 	}
 	if len(nb.Params) > 0 {
 		sb.WriteString("Query parameters ({name:Type} placeholders; your run_query doesn't fill them, so write" +
@@ -306,6 +321,25 @@ func (s *Service) withContext(ctx context.Context, access entities.WorkspaceAcce
 		return text, nil
 	}
 	return sb.String() + "\n" + text, nil
+}
+
+// cellReads are the names each SQL cell reads of the cells above it. Best effort: the context goes
+// without them if they can't be read.
+func (s *Service) cellReads(ctx context.Context, access entities.WorkspaceAccess, notebookID int64) map[int64][]string {
+	out := map[int64][]string{}
+	if s.chains == nil {
+		return out
+	}
+	deps, err := s.chains.Dependencies(ctx, access, notebookID)
+	if err != nil {
+		return out
+	}
+	for _, d := range deps {
+		for _, r := range d.Reads {
+			out[d.CellID] = append(out[d.CellID], r.Name)
+		}
+	}
+	return out
 }
 
 func (s *Service) save(ctx context.Context, threadID int64, nativeFor string, h history, userText string, reply Entry) error {

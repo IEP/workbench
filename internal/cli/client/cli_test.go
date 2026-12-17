@@ -185,6 +185,15 @@ func (s fakeNotebooks) MoveNotebook(_ context.Context, req *connect.Request[v1.M
 	return connect.NewResponse(&v1.MoveNotebookResponse{Notebook: &v1.Notebook{Id: 12}}), nil
 }
 
+func (s fakeNotebooks) GetCellDependencies(_ context.Context, req *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error) {
+	s.f.record("GetCellDependencies", req.Header(), req.Msg)
+	bad := "Cell 42 reads 'later', which is cell 43 (later) below it"
+	return connect.NewResponse(&v1.GetCellDependenciesResponse{Cells: []*v1.CellDependencies{
+		{CellId: 41},
+		{CellId: 42, Reads: []*v1.CellRead{{CellId: 41, Name: "by_country"}}, Error: &bad},
+	}}), nil
+}
+
 type fakeImports struct {
 	workbenchv1connect.UnimplementedImportServiceHandler
 	f *fakeServer
@@ -490,6 +499,12 @@ func TestNotebookCommands(t *testing.T) {
 	if got := f.request("RunQuery").(*v1.RunQueryRequest); got.GetLimit() != uiCellRows {
 		t.Errorf("cell run limit %d, want %d", got.GetLimit(), uiCellRows)
 	}
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "cells", "reads", "12")
+	if err != nil || f.request("GetCellDependencies").(*v1.GetCellDependenciesRequest).NotebookId != 12 ||
+		!strings.Contains(out, "41    -") || !strings.Contains(out, "42    by_country (cell 41), error: Cell 42 reads 'later'") {
+		t.Errorf("cells reads: %v\n%s", err, out)
+	}
+
 	f.rows = []string{`["DE"]`, `["FR"]`, `["IT"]`}
 	out, errOut, err := runCLI(t, srv, "", "-w", "sales", "cells", "run", "12", "41", "--limit", "2")
 	if err != nil {

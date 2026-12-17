@@ -86,6 +86,9 @@ const (
 	// NotebookServiceUpdateChartProcedure is the fully-qualified name of the NotebookService's
 	// UpdateChart RPC.
 	NotebookServiceUpdateChartProcedure = "/workbench.v1.NotebookService/UpdateChart"
+	// NotebookServiceGetCellDependenciesProcedure is the fully-qualified name of the NotebookService's
+	// GetCellDependencies RPC.
+	NotebookServiceGetCellDependenciesProcedure = "/workbench.v1.NotebookService/GetCellDependencies"
 	// NotebookServiceGetHistoryProcedure is the fully-qualified name of the NotebookService's
 	// GetHistory RPC.
 	NotebookServiceGetHistoryProcedure = "/workbench.v1.NotebookService/GetHistory"
@@ -131,6 +134,10 @@ type NotebookServiceClient interface {
 	CreateChart(context.Context, *connect.Request[v1.CreateChartRequest]) (*connect.Response[v1.CreateChartResponse], error)
 	// Changes a chart cell; unset fields stay as they are. Columns are checked as in CreateChart.
 	UpdateChart(context.Context, *connect.Request[v1.UpdateChartRequest]) (*connect.Response[v1.UpdateChartResponse], error)
+	// Which SQL cells each SQL cell reads by name (FROM revenue_by_region), from their parse trees: a cell
+	// reads SQL cells above it by name or key (a plain identifier, any case); the name wins over a table
+	// of the same name for the cells below it.
+	GetCellDependencies(context.Context, *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error)
 	// Saved cell states, newest first: before each edit (a person's autosave bursts count once) and delete.
 	GetHistory(context.Context, *connect.Request[v1.GetHistoryRequest]) (*connect.Response[v1.GetHistoryResponse], error)
 	// Puts a saved state back into its cell (saving the current one first), or re-adds a deleted cell.
@@ -258,6 +265,13 @@ func NewNotebookServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(notebookServiceMethods.ByName("UpdateChart")),
 			connect.WithClientOptions(opts...),
 		),
+		getCellDependencies: connect.NewClient[v1.GetCellDependenciesRequest, v1.GetCellDependenciesResponse](
+			httpClient,
+			baseURL+NotebookServiceGetCellDependenciesProcedure,
+			connect.WithSchema(notebookServiceMethods.ByName("GetCellDependencies")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
 		getHistory: connect.NewClient[v1.GetHistoryRequest, v1.GetHistoryResponse](
 			httpClient,
 			baseURL+NotebookServiceGetHistoryProcedure,
@@ -276,26 +290,27 @@ func NewNotebookServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // notebookServiceClient implements NotebookServiceClient.
 type notebookServiceClient struct {
-	listNotebooks    *connect.Client[v1.ListNotebooksRequest, v1.ListNotebooksResponse]
-	createNotebook   *connect.Client[v1.CreateNotebookRequest, v1.CreateNotebookResponse]
-	getNotebook      *connect.Client[v1.GetNotebookRequest, v1.GetNotebookResponse]
-	updateNotebook   *connect.Client[v1.UpdateNotebookRequest, v1.UpdateNotebookResponse]
-	setNotebookParam *connect.Client[v1.SetNotebookParamRequest, v1.SetNotebookParamResponse]
-	moveNotebook     *connect.Client[v1.MoveNotebookRequest, v1.MoveNotebookResponse]
-	deleteNotebook   *connect.Client[v1.DeleteNotebookRequest, v1.DeleteNotebookResponse]
-	createFolder     *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
-	renameFolder     *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
-	moveFolder       *connect.Client[v1.MoveFolderRequest, v1.MoveFolderResponse]
-	deleteFolder     *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
-	addCell          *connect.Client[v1.AddCellRequest, v1.AddCellResponse]
-	updateCell       *connect.Client[v1.UpdateCellRequest, v1.UpdateCellResponse]
-	deleteCell       *connect.Client[v1.DeleteCellRequest, v1.DeleteCellResponse]
-	reorderCells     *connect.Client[v1.ReorderCellsRequest, v1.ReorderCellsResponse]
-	moveCell         *connect.Client[v1.MoveCellRequest, v1.MoveCellResponse]
-	createChart      *connect.Client[v1.CreateChartRequest, v1.CreateChartResponse]
-	updateChart      *connect.Client[v1.UpdateChartRequest, v1.UpdateChartResponse]
-	getHistory       *connect.Client[v1.GetHistoryRequest, v1.GetHistoryResponse]
-	restoreRevision  *connect.Client[v1.RestoreRevisionRequest, v1.RestoreRevisionResponse]
+	listNotebooks       *connect.Client[v1.ListNotebooksRequest, v1.ListNotebooksResponse]
+	createNotebook      *connect.Client[v1.CreateNotebookRequest, v1.CreateNotebookResponse]
+	getNotebook         *connect.Client[v1.GetNotebookRequest, v1.GetNotebookResponse]
+	updateNotebook      *connect.Client[v1.UpdateNotebookRequest, v1.UpdateNotebookResponse]
+	setNotebookParam    *connect.Client[v1.SetNotebookParamRequest, v1.SetNotebookParamResponse]
+	moveNotebook        *connect.Client[v1.MoveNotebookRequest, v1.MoveNotebookResponse]
+	deleteNotebook      *connect.Client[v1.DeleteNotebookRequest, v1.DeleteNotebookResponse]
+	createFolder        *connect.Client[v1.CreateFolderRequest, v1.CreateFolderResponse]
+	renameFolder        *connect.Client[v1.RenameFolderRequest, v1.RenameFolderResponse]
+	moveFolder          *connect.Client[v1.MoveFolderRequest, v1.MoveFolderResponse]
+	deleteFolder        *connect.Client[v1.DeleteFolderRequest, v1.DeleteFolderResponse]
+	addCell             *connect.Client[v1.AddCellRequest, v1.AddCellResponse]
+	updateCell          *connect.Client[v1.UpdateCellRequest, v1.UpdateCellResponse]
+	deleteCell          *connect.Client[v1.DeleteCellRequest, v1.DeleteCellResponse]
+	reorderCells        *connect.Client[v1.ReorderCellsRequest, v1.ReorderCellsResponse]
+	moveCell            *connect.Client[v1.MoveCellRequest, v1.MoveCellResponse]
+	createChart         *connect.Client[v1.CreateChartRequest, v1.CreateChartResponse]
+	updateChart         *connect.Client[v1.UpdateChartRequest, v1.UpdateChartResponse]
+	getCellDependencies *connect.Client[v1.GetCellDependenciesRequest, v1.GetCellDependenciesResponse]
+	getHistory          *connect.Client[v1.GetHistoryRequest, v1.GetHistoryResponse]
+	restoreRevision     *connect.Client[v1.RestoreRevisionRequest, v1.RestoreRevisionResponse]
 }
 
 // ListNotebooks calls workbench.v1.NotebookService.ListNotebooks.
@@ -388,6 +403,11 @@ func (c *notebookServiceClient) UpdateChart(ctx context.Context, req *connect.Re
 	return c.updateChart.CallUnary(ctx, req)
 }
 
+// GetCellDependencies calls workbench.v1.NotebookService.GetCellDependencies.
+func (c *notebookServiceClient) GetCellDependencies(ctx context.Context, req *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error) {
+	return c.getCellDependencies.CallUnary(ctx, req)
+}
+
 // GetHistory calls workbench.v1.NotebookService.GetHistory.
 func (c *notebookServiceClient) GetHistory(ctx context.Context, req *connect.Request[v1.GetHistoryRequest]) (*connect.Response[v1.GetHistoryResponse], error) {
 	return c.getHistory.CallUnary(ctx, req)
@@ -435,6 +455,10 @@ type NotebookServiceHandler interface {
 	CreateChart(context.Context, *connect.Request[v1.CreateChartRequest]) (*connect.Response[v1.CreateChartResponse], error)
 	// Changes a chart cell; unset fields stay as they are. Columns are checked as in CreateChart.
 	UpdateChart(context.Context, *connect.Request[v1.UpdateChartRequest]) (*connect.Response[v1.UpdateChartResponse], error)
+	// Which SQL cells each SQL cell reads by name (FROM revenue_by_region), from their parse trees: a cell
+	// reads SQL cells above it by name or key (a plain identifier, any case); the name wins over a table
+	// of the same name for the cells below it.
+	GetCellDependencies(context.Context, *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error)
 	// Saved cell states, newest first: before each edit (a person's autosave bursts count once) and delete.
 	GetHistory(context.Context, *connect.Request[v1.GetHistoryRequest]) (*connect.Response[v1.GetHistoryResponse], error)
 	// Puts a saved state back into its cell (saving the current one first), or re-adds a deleted cell.
@@ -558,6 +582,13 @@ func NewNotebookServiceHandler(svc NotebookServiceHandler, opts ...connect.Handl
 		connect.WithSchema(notebookServiceMethods.ByName("UpdateChart")),
 		connect.WithHandlerOptions(opts...),
 	)
+	notebookServiceGetCellDependenciesHandler := connect.NewUnaryHandler(
+		NotebookServiceGetCellDependenciesProcedure,
+		svc.GetCellDependencies,
+		connect.WithSchema(notebookServiceMethods.ByName("GetCellDependencies")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
 	notebookServiceGetHistoryHandler := connect.NewUnaryHandler(
 		NotebookServiceGetHistoryProcedure,
 		svc.GetHistory,
@@ -609,6 +640,8 @@ func NewNotebookServiceHandler(svc NotebookServiceHandler, opts ...connect.Handl
 			notebookServiceCreateChartHandler.ServeHTTP(w, r)
 		case NotebookServiceUpdateChartProcedure:
 			notebookServiceUpdateChartHandler.ServeHTTP(w, r)
+		case NotebookServiceGetCellDependenciesProcedure:
+			notebookServiceGetCellDependenciesHandler.ServeHTTP(w, r)
 		case NotebookServiceGetHistoryProcedure:
 			notebookServiceGetHistoryHandler.ServeHTTP(w, r)
 		case NotebookServiceRestoreRevisionProcedure:
@@ -692,6 +725,10 @@ func (UnimplementedNotebookServiceHandler) CreateChart(context.Context, *connect
 
 func (UnimplementedNotebookServiceHandler) UpdateChart(context.Context, *connect.Request[v1.UpdateChartRequest]) (*connect.Response[v1.UpdateChartResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.NotebookService.UpdateChart is not implemented"))
+}
+
+func (UnimplementedNotebookServiceHandler) GetCellDependencies(context.Context, *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.NotebookService.GetCellDependencies is not implemented"))
 }
 
 func (UnimplementedNotebookServiceHandler) GetHistory(context.Context, *connect.Request[v1.GetHistoryRequest]) (*connect.Response[v1.GetHistoryResponse], error) {
