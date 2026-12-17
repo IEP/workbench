@@ -108,6 +108,10 @@ func (s fakeQuery) CheckQuery(_ context.Context, req *connect.Request[v1.CheckQu
 		line, col := int32(2), int32(8)
 		out.Problems = []*v1.QueryProblem{{Kind: "Binder", Message: `Referenced column "regoin" not found`, Line: &line, Column: &col, Length: 6}}
 	}
+	if strings.Contains(req.Msg.Sql, "orders") {
+		line, col := int32(1), int32(15)
+		out.Problems = append(out.Problems, &v1.QueryProblem{Kind: "Warning", Message: "'orders' is a table: cell 41 (orders) above has the same name and isn't read (rename the cell to read it)", Line: &line, Column: &col, Length: 6})
+	}
 	return connect.NewResponse(out), nil
 }
 
@@ -197,10 +201,16 @@ func (s fakeNotebooks) MoveNotebook(_ context.Context, req *connect.Request[v1.M
 
 func (s fakeNotebooks) GetCellDependencies(_ context.Context, req *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error) {
 	s.f.record("GetCellDependencies", req.Header(), req.Msg)
+	if req.Msg.NotebookId != 12 {
+		return connect.NewResponse(&v1.GetCellDependenciesResponse{Cells: []*v1.CellDependencies{{CellId: 50}}}), nil
+	}
 	bad := "Cell 42 reads 'later', which is cell 43 (later) below it"
 	return connect.NewResponse(&v1.GetCellDependenciesResponse{Cells: []*v1.CellDependencies{
-		{CellId: 41},
-		{CellId: 42, Reads: []*v1.CellRead{{CellId: 41, Name: "by_country"}}, Error: &bad},
+		{CellId: 41, Conflicts: []*v1.CellNameConflict{{Name: "orders", Kind: "table", ReadBy: []int64{42}}}},
+		{
+			CellId: 42, Reads: []*v1.CellRead{{CellId: 41, Name: "by_country"}}, Error: &bad,
+			Warnings: []string{"'orders' is a table: cell 41 (orders) above has the same name and isn't read (rename the cell to read it)"},
+		},
 	}}), nil
 }
 
@@ -427,6 +437,11 @@ func TestQueryCheck(t *testing.T) {
 	if ExitCode(err) != ExitFailure || err.Error() != `2:8: Binder: Referenced column "regoin" not found` {
 		t.Errorf("problem: %v (exit %d)", err, ExitCode(err))
 	}
+	// A warning is said, on stderr, but the SQL runs: ok, exit 0.
+	out, errOut, err := runCLI(t, srv, "", "-w", "sales", "query", "check", "--cell", "42", "SELECT * FROM orders")
+	if err != nil || out != "ok\n" || !strings.Contains(errOut, "warning: 1:15: Warning: 'orders' is a table") {
+		t.Errorf("warning: %q %q %v", out, errOut, err)
+	}
 	out, _, err = runCLI(t, srv, "", "-w", "sales", "--json", "query", "check", "SELECT regoin")
 	// protojson varies its spacing from build to build.
 	if ExitCode(err) != ExitFailure || !strings.Contains(strings.Join(strings.Fields(out), ""), `"line":2`) {
@@ -532,8 +547,24 @@ func TestNotebookCommands(t *testing.T) {
 	}
 	out, _, err = runCLI(t, srv, "", "-w", "sales", "cells", "reads", "12")
 	if err != nil || f.request("GetCellDependencies").(*v1.GetCellDependenciesRequest).NotebookId != 12 ||
-		!strings.Contains(out, "41    -") || !strings.Contains(out, "42    by_country (cell 41), error: Cell 42 reads 'later'") {
+		!strings.Contains(out, "41    -") || !strings.Contains(out, "42    by_country (cell 41), error: Cell 42 reads 'later'") ||
+		!strings.Contains(out, ", warning: 'orders' is a table: cell 41 (orders) above") {
 		t.Errorf("cells reads: %v\n%s", err, out)
+	}
+
+	// Every notebook of the workspace; notebook 13 has none.
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "cells", "conflicts")
+	if err != nil || !strings.Contains(out, "NOTEBOOK") || strings.Count(out, "\n") != 2 ||
+		!strings.Contains(strings.Join(strings.Fields(out), " "), "12 Revenue 41 1 orders table cells 42") {
+		t.Errorf("cells conflicts: %v\n%s", err, out)
+	}
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "--json", "cells", "conflicts", "Scratch")
+	if err != nil || strings.TrimSpace(out) != "[]" || f.request("GetCellDependencies").(*v1.GetCellDependenciesRequest).NotebookId != 13 {
+		t.Errorf("cells conflicts Scratch: %v\n%s", err, out)
+	}
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "--json", "cells", "conflicts", "12")
+	if err != nil || !strings.Contains(strings.Join(strings.Fields(out), ""), `"cellId":41,"position":1,"name":"orders","kind":"table","readBy":[42]`) {
+		t.Errorf("cells conflicts --json: %v\n%s", err, out)
 	}
 
 	f.rows = []string{`["DE"]`, `["FR"]`, `["IT"]`}

@@ -54,8 +54,8 @@ service NotebookService {
   rpc UpdateChart(UpdateChartRequest) returns (UpdateChartResponse);
 
   // Which SQL cells each SQL cell reads by name (FROM revenue_by_region), from their parse trees: a cell
-  // reads SQL cells above it by name or key (a plain identifier, any case); the name wins over a table
-  // of the same name for the cells below it.
+  // reads SQL cells above it by name or key (a plain identifier, any case), except a name a table (or
+  // view) has too: the table wins, and the cell gets a warning.
   rpc GetCellDependencies(GetCellDependenciesRequest) returns (GetCellDependenciesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
@@ -367,6 +367,20 @@ message CellDependencies {
   repeated CellRead reads = 2;
   // Why its names don't resolve: one is ambiguous or names a cell below it.
   optional string error = 3;
+  // Names it reads that a cell above has but a table (or view) has too: it reads the table, not the
+  // cell. One sentence each, saying to rename the cell to read it.
+  repeated string warnings = 4;
+  // Its own names (name or key) that a table or view has too: the cells below read the table by them.
+  repeated CellNameConflict conflicts = 5;
+}
+
+message CellNameConflict {
+  // The name, lowercased.
+  string name = 1;
+  // What has it too: table or view.
+  string kind = 2;
+  // The SQL cells below that read the name, and so read the table.
+  repeated int64 read_by = 3;
 }
 
 message CellRead {

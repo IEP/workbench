@@ -2739,7 +2739,12 @@ type CellDependencies struct {
 	// The cells it reads directly, in the order its SQL names them.
 	Reads []*CellRead `protobuf:"bytes,2,rep,name=reads,proto3" json:"reads,omitempty"`
 	// Why its names don't resolve: one is ambiguous or names a cell below it.
-	Error         *string `protobuf:"bytes,3,opt,name=error,proto3,oneof" json:"error,omitempty"`
+	Error *string `protobuf:"bytes,3,opt,name=error,proto3,oneof" json:"error,omitempty"`
+	// Names it reads that a cell above has but a table (or view) has too: it reads the table, not the
+	// cell. One sentence each, saying to rename the cell to read it.
+	Warnings []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	// Its own names (name or key) that a table or view has too: the cells below read the table by them.
+	Conflicts     []*CellNameConflict `protobuf:"bytes,5,rep,name=conflicts,proto3" json:"conflicts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2795,6 +2800,83 @@ func (x *CellDependencies) GetError() string {
 	return ""
 }
 
+func (x *CellDependencies) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
+func (x *CellDependencies) GetConflicts() []*CellNameConflict {
+	if x != nil {
+		return x.Conflicts
+	}
+	return nil
+}
+
+type CellNameConflict struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The name, lowercased.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// What has it too: table or view.
+	Kind string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The SQL cells below that read the name, and so read the table.
+	ReadBy        []int64 `protobuf:"varint,3,rep,packed,name=read_by,json=readBy,proto3" json:"read_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CellNameConflict) Reset() {
+	*x = CellNameConflict{}
+	mi := &file_workbench_v1_notebook_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CellNameConflict) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CellNameConflict) ProtoMessage() {}
+
+func (x *CellNameConflict) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_notebook_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CellNameConflict.ProtoReflect.Descriptor instead.
+func (*CellNameConflict) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_notebook_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *CellNameConflict) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CellNameConflict) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CellNameConflict) GetReadBy() []int64 {
+	if x != nil {
+		return x.ReadBy
+	}
+	return nil
+}
+
 type CellRead struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	CellId int64                  `protobuf:"varint,1,opt,name=cell_id,json=cellId,proto3" json:"cell_id,omitempty"`
@@ -2806,7 +2888,7 @@ type CellRead struct {
 
 func (x *CellRead) Reset() {
 	*x = CellRead{}
-	mi := &file_workbench_v1_notebook_proto_msgTypes[47]
+	mi := &file_workbench_v1_notebook_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2818,7 +2900,7 @@ func (x *CellRead) String() string {
 func (*CellRead) ProtoMessage() {}
 
 func (x *CellRead) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_notebook_proto_msgTypes[47]
+	mi := &file_workbench_v1_notebook_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2831,7 +2913,7 @@ func (x *CellRead) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CellRead.ProtoReflect.Descriptor instead.
 func (*CellRead) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_notebook_proto_rawDescGZIP(), []int{47}
+	return file_workbench_v1_notebook_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CellRead) GetCellId() int64 {
@@ -3107,12 +3189,18 @@ const file_workbench_v1_notebook_proto_rawDesc = "" +
 	"\vnotebook_id\x18\x02 \x01(\x03R\n" +
 	"notebookId\"S\n" +
 	"\x1bGetCellDependenciesResponse\x124\n" +
-	"\x05cells\x18\x01 \x03(\v2\x1e.workbench.v1.CellDependenciesR\x05cells\"~\n" +
+	"\x05cells\x18\x01 \x03(\v2\x1e.workbench.v1.CellDependenciesR\x05cells\"\xd8\x01\n" +
 	"\x10CellDependencies\x12\x17\n" +
 	"\acell_id\x18\x01 \x01(\x03R\x06cellId\x12,\n" +
 	"\x05reads\x18\x02 \x03(\v2\x16.workbench.v1.CellReadR\x05reads\x12\x19\n" +
-	"\x05error\x18\x03 \x01(\tH\x00R\x05error\x88\x01\x01B\b\n" +
-	"\x06_error\"7\n" +
+	"\x05error\x18\x03 \x01(\tH\x00R\x05error\x88\x01\x01\x12\x1a\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\x12<\n" +
+	"\tconflicts\x18\x05 \x03(\v2\x1e.workbench.v1.CellNameConflictR\tconflictsB\b\n" +
+	"\x06_error\"S\n" +
+	"\x10CellNameConflict\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x17\n" +
+	"\aread_by\x18\x03 \x03(\x03R\x06readBy\"7\n" +
 	"\bCellRead\x12\x17\n" +
 	"\acell_id\x18\x01 \x01(\x03R\x06cellId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name2\xcb\x0e\n" +
@@ -3155,7 +3243,7 @@ func file_workbench_v1_notebook_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_notebook_proto_rawDescData
 }
 
-var file_workbench_v1_notebook_proto_msgTypes = make([]protoimpl.MessageInfo, 52)
+var file_workbench_v1_notebook_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
 var file_workbench_v1_notebook_proto_goTypes = []any{
 	(*Notebook)(nil),                    // 0: workbench.v1.Notebook
 	(*Folder)(nil),                      // 1: workbench.v1.Folder
@@ -3204,28 +3292,29 @@ var file_workbench_v1_notebook_proto_goTypes = []any{
 	(*GetCellDependenciesRequest)(nil),  // 44: workbench.v1.GetCellDependenciesRequest
 	(*GetCellDependenciesResponse)(nil), // 45: workbench.v1.GetCellDependenciesResponse
 	(*CellDependencies)(nil),            // 46: workbench.v1.CellDependencies
-	(*CellRead)(nil),                    // 47: workbench.v1.CellRead
-	nil,                                 // 48: workbench.v1.Notebook.ParamsEntry
-	nil,                                 // 49: workbench.v1.NotebookParams.ValuesEntry
-	nil,                                 // 50: workbench.v1.CreateChartRequest.LabelsEntry
-	nil,                                 // 51: workbench.v1.UpdateChartRequest.LabelsEntry
-	(*timestamppb.Timestamp)(nil),       // 52: google.protobuf.Timestamp
-	(*Cell)(nil),                        // 53: workbench.v1.Cell
-	(CellKind)(0),                       // 54: workbench.v1.CellKind
-	(*structpb.Struct)(nil),             // 55: google.protobuf.Struct
+	(*CellNameConflict)(nil),            // 47: workbench.v1.CellNameConflict
+	(*CellRead)(nil),                    // 48: workbench.v1.CellRead
+	nil,                                 // 49: workbench.v1.Notebook.ParamsEntry
+	nil,                                 // 50: workbench.v1.NotebookParams.ValuesEntry
+	nil,                                 // 51: workbench.v1.CreateChartRequest.LabelsEntry
+	nil,                                 // 52: workbench.v1.UpdateChartRequest.LabelsEntry
+	(*timestamppb.Timestamp)(nil),       // 53: google.protobuf.Timestamp
+	(*Cell)(nil),                        // 54: workbench.v1.Cell
+	(CellKind)(0),                       // 55: workbench.v1.CellKind
+	(*structpb.Struct)(nil),             // 56: google.protobuf.Struct
 }
 var file_workbench_v1_notebook_proto_depIdxs = []int32{
-	52, // 0: workbench.v1.Notebook.created_at:type_name -> google.protobuf.Timestamp
-	52, // 1: workbench.v1.Notebook.updated_at:type_name -> google.protobuf.Timestamp
-	48, // 2: workbench.v1.Notebook.params:type_name -> workbench.v1.Notebook.ParamsEntry
-	52, // 3: workbench.v1.Folder.created_at:type_name -> google.protobuf.Timestamp
-	52, // 4: workbench.v1.Folder.updated_at:type_name -> google.protobuf.Timestamp
+	53, // 0: workbench.v1.Notebook.created_at:type_name -> google.protobuf.Timestamp
+	53, // 1: workbench.v1.Notebook.updated_at:type_name -> google.protobuf.Timestamp
+	49, // 2: workbench.v1.Notebook.params:type_name -> workbench.v1.Notebook.ParamsEntry
+	53, // 3: workbench.v1.Folder.created_at:type_name -> google.protobuf.Timestamp
+	53, // 4: workbench.v1.Folder.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: workbench.v1.ListNotebooksResponse.notebooks:type_name -> workbench.v1.Notebook
 	1,  // 6: workbench.v1.ListNotebooksResponse.folders:type_name -> workbench.v1.Folder
 	0,  // 7: workbench.v1.CreateNotebookResponse.notebook:type_name -> workbench.v1.Notebook
 	0,  // 8: workbench.v1.GetNotebookResponse.notebook:type_name -> workbench.v1.Notebook
-	53, // 9: workbench.v1.GetNotebookResponse.cells:type_name -> workbench.v1.Cell
-	49, // 10: workbench.v1.NotebookParams.values:type_name -> workbench.v1.NotebookParams.ValuesEntry
+	54, // 9: workbench.v1.GetNotebookResponse.cells:type_name -> workbench.v1.Cell
+	50, // 10: workbench.v1.NotebookParams.values:type_name -> workbench.v1.NotebookParams.ValuesEntry
 	8,  // 11: workbench.v1.UpdateNotebookRequest.params:type_name -> workbench.v1.NotebookParams
 	0,  // 12: workbench.v1.UpdateNotebookResponse.notebook:type_name -> workbench.v1.Notebook
 	0,  // 13: workbench.v1.SetNotebookParamResponse.notebook:type_name -> workbench.v1.Notebook
@@ -3233,71 +3322,72 @@ var file_workbench_v1_notebook_proto_depIdxs = []int32{
 	1,  // 15: workbench.v1.CreateFolderResponse.folder:type_name -> workbench.v1.Folder
 	1,  // 16: workbench.v1.RenameFolderResponse.folder:type_name -> workbench.v1.Folder
 	1,  // 17: workbench.v1.MoveFolderResponse.folder:type_name -> workbench.v1.Folder
-	54, // 18: workbench.v1.AddCellRequest.kind:type_name -> workbench.v1.CellKind
-	55, // 19: workbench.v1.AddCellRequest.config:type_name -> google.protobuf.Struct
-	53, // 20: workbench.v1.AddCellResponse.cell:type_name -> workbench.v1.Cell
-	55, // 21: workbench.v1.UpdateCellRequest.config:type_name -> google.protobuf.Struct
-	53, // 22: workbench.v1.UpdateCellResponse.cell:type_name -> workbench.v1.Cell
-	53, // 23: workbench.v1.ReorderCellsResponse.cells:type_name -> workbench.v1.Cell
-	53, // 24: workbench.v1.MoveCellResponse.cells:type_name -> workbench.v1.Cell
-	50, // 25: workbench.v1.CreateChartRequest.labels:type_name -> workbench.v1.CreateChartRequest.LabelsEntry
-	53, // 26: workbench.v1.CreateChartResponse.cell:type_name -> workbench.v1.Cell
-	51, // 27: workbench.v1.UpdateChartRequest.labels:type_name -> workbench.v1.UpdateChartRequest.LabelsEntry
-	53, // 28: workbench.v1.UpdateChartResponse.cell:type_name -> workbench.v1.Cell
-	54, // 29: workbench.v1.Revision.kind:type_name -> workbench.v1.CellKind
-	55, // 30: workbench.v1.Revision.config:type_name -> google.protobuf.Struct
-	52, // 31: workbench.v1.Revision.created_at:type_name -> google.protobuf.Timestamp
+	55, // 18: workbench.v1.AddCellRequest.kind:type_name -> workbench.v1.CellKind
+	56, // 19: workbench.v1.AddCellRequest.config:type_name -> google.protobuf.Struct
+	54, // 20: workbench.v1.AddCellResponse.cell:type_name -> workbench.v1.Cell
+	56, // 21: workbench.v1.UpdateCellRequest.config:type_name -> google.protobuf.Struct
+	54, // 22: workbench.v1.UpdateCellResponse.cell:type_name -> workbench.v1.Cell
+	54, // 23: workbench.v1.ReorderCellsResponse.cells:type_name -> workbench.v1.Cell
+	54, // 24: workbench.v1.MoveCellResponse.cells:type_name -> workbench.v1.Cell
+	51, // 25: workbench.v1.CreateChartRequest.labels:type_name -> workbench.v1.CreateChartRequest.LabelsEntry
+	54, // 26: workbench.v1.CreateChartResponse.cell:type_name -> workbench.v1.Cell
+	52, // 27: workbench.v1.UpdateChartRequest.labels:type_name -> workbench.v1.UpdateChartRequest.LabelsEntry
+	54, // 28: workbench.v1.UpdateChartResponse.cell:type_name -> workbench.v1.Cell
+	55, // 29: workbench.v1.Revision.kind:type_name -> workbench.v1.CellKind
+	56, // 30: workbench.v1.Revision.config:type_name -> google.protobuf.Struct
+	53, // 31: workbench.v1.Revision.created_at:type_name -> google.protobuf.Timestamp
 	39, // 32: workbench.v1.GetHistoryResponse.revisions:type_name -> workbench.v1.Revision
-	53, // 33: workbench.v1.RestoreRevisionResponse.cell:type_name -> workbench.v1.Cell
+	54, // 33: workbench.v1.RestoreRevisionResponse.cell:type_name -> workbench.v1.Cell
 	46, // 34: workbench.v1.GetCellDependenciesResponse.cells:type_name -> workbench.v1.CellDependencies
-	47, // 35: workbench.v1.CellDependencies.reads:type_name -> workbench.v1.CellRead
-	2,  // 36: workbench.v1.NotebookService.ListNotebooks:input_type -> workbench.v1.ListNotebooksRequest
-	4,  // 37: workbench.v1.NotebookService.CreateNotebook:input_type -> workbench.v1.CreateNotebookRequest
-	6,  // 38: workbench.v1.NotebookService.GetNotebook:input_type -> workbench.v1.GetNotebookRequest
-	9,  // 39: workbench.v1.NotebookService.UpdateNotebook:input_type -> workbench.v1.UpdateNotebookRequest
-	11, // 40: workbench.v1.NotebookService.SetNotebookParam:input_type -> workbench.v1.SetNotebookParamRequest
-	13, // 41: workbench.v1.NotebookService.MoveNotebook:input_type -> workbench.v1.MoveNotebookRequest
-	15, // 42: workbench.v1.NotebookService.DeleteNotebook:input_type -> workbench.v1.DeleteNotebookRequest
-	17, // 43: workbench.v1.NotebookService.CreateFolder:input_type -> workbench.v1.CreateFolderRequest
-	19, // 44: workbench.v1.NotebookService.RenameFolder:input_type -> workbench.v1.RenameFolderRequest
-	21, // 45: workbench.v1.NotebookService.MoveFolder:input_type -> workbench.v1.MoveFolderRequest
-	23, // 46: workbench.v1.NotebookService.DeleteFolder:input_type -> workbench.v1.DeleteFolderRequest
-	25, // 47: workbench.v1.NotebookService.AddCell:input_type -> workbench.v1.AddCellRequest
-	27, // 48: workbench.v1.NotebookService.UpdateCell:input_type -> workbench.v1.UpdateCellRequest
-	29, // 49: workbench.v1.NotebookService.DeleteCell:input_type -> workbench.v1.DeleteCellRequest
-	31, // 50: workbench.v1.NotebookService.ReorderCells:input_type -> workbench.v1.ReorderCellsRequest
-	33, // 51: workbench.v1.NotebookService.MoveCell:input_type -> workbench.v1.MoveCellRequest
-	35, // 52: workbench.v1.NotebookService.CreateChart:input_type -> workbench.v1.CreateChartRequest
-	37, // 53: workbench.v1.NotebookService.UpdateChart:input_type -> workbench.v1.UpdateChartRequest
-	44, // 54: workbench.v1.NotebookService.GetCellDependencies:input_type -> workbench.v1.GetCellDependenciesRequest
-	40, // 55: workbench.v1.NotebookService.GetHistory:input_type -> workbench.v1.GetHistoryRequest
-	42, // 56: workbench.v1.NotebookService.RestoreRevision:input_type -> workbench.v1.RestoreRevisionRequest
-	3,  // 57: workbench.v1.NotebookService.ListNotebooks:output_type -> workbench.v1.ListNotebooksResponse
-	5,  // 58: workbench.v1.NotebookService.CreateNotebook:output_type -> workbench.v1.CreateNotebookResponse
-	7,  // 59: workbench.v1.NotebookService.GetNotebook:output_type -> workbench.v1.GetNotebookResponse
-	10, // 60: workbench.v1.NotebookService.UpdateNotebook:output_type -> workbench.v1.UpdateNotebookResponse
-	12, // 61: workbench.v1.NotebookService.SetNotebookParam:output_type -> workbench.v1.SetNotebookParamResponse
-	14, // 62: workbench.v1.NotebookService.MoveNotebook:output_type -> workbench.v1.MoveNotebookResponse
-	16, // 63: workbench.v1.NotebookService.DeleteNotebook:output_type -> workbench.v1.DeleteNotebookResponse
-	18, // 64: workbench.v1.NotebookService.CreateFolder:output_type -> workbench.v1.CreateFolderResponse
-	20, // 65: workbench.v1.NotebookService.RenameFolder:output_type -> workbench.v1.RenameFolderResponse
-	22, // 66: workbench.v1.NotebookService.MoveFolder:output_type -> workbench.v1.MoveFolderResponse
-	24, // 67: workbench.v1.NotebookService.DeleteFolder:output_type -> workbench.v1.DeleteFolderResponse
-	26, // 68: workbench.v1.NotebookService.AddCell:output_type -> workbench.v1.AddCellResponse
-	28, // 69: workbench.v1.NotebookService.UpdateCell:output_type -> workbench.v1.UpdateCellResponse
-	30, // 70: workbench.v1.NotebookService.DeleteCell:output_type -> workbench.v1.DeleteCellResponse
-	32, // 71: workbench.v1.NotebookService.ReorderCells:output_type -> workbench.v1.ReorderCellsResponse
-	34, // 72: workbench.v1.NotebookService.MoveCell:output_type -> workbench.v1.MoveCellResponse
-	36, // 73: workbench.v1.NotebookService.CreateChart:output_type -> workbench.v1.CreateChartResponse
-	38, // 74: workbench.v1.NotebookService.UpdateChart:output_type -> workbench.v1.UpdateChartResponse
-	45, // 75: workbench.v1.NotebookService.GetCellDependencies:output_type -> workbench.v1.GetCellDependenciesResponse
-	41, // 76: workbench.v1.NotebookService.GetHistory:output_type -> workbench.v1.GetHistoryResponse
-	43, // 77: workbench.v1.NotebookService.RestoreRevision:output_type -> workbench.v1.RestoreRevisionResponse
-	57, // [57:78] is the sub-list for method output_type
-	36, // [36:57] is the sub-list for method input_type
-	36, // [36:36] is the sub-list for extension type_name
-	36, // [36:36] is the sub-list for extension extendee
-	0,  // [0:36] is the sub-list for field type_name
+	48, // 35: workbench.v1.CellDependencies.reads:type_name -> workbench.v1.CellRead
+	47, // 36: workbench.v1.CellDependencies.conflicts:type_name -> workbench.v1.CellNameConflict
+	2,  // 37: workbench.v1.NotebookService.ListNotebooks:input_type -> workbench.v1.ListNotebooksRequest
+	4,  // 38: workbench.v1.NotebookService.CreateNotebook:input_type -> workbench.v1.CreateNotebookRequest
+	6,  // 39: workbench.v1.NotebookService.GetNotebook:input_type -> workbench.v1.GetNotebookRequest
+	9,  // 40: workbench.v1.NotebookService.UpdateNotebook:input_type -> workbench.v1.UpdateNotebookRequest
+	11, // 41: workbench.v1.NotebookService.SetNotebookParam:input_type -> workbench.v1.SetNotebookParamRequest
+	13, // 42: workbench.v1.NotebookService.MoveNotebook:input_type -> workbench.v1.MoveNotebookRequest
+	15, // 43: workbench.v1.NotebookService.DeleteNotebook:input_type -> workbench.v1.DeleteNotebookRequest
+	17, // 44: workbench.v1.NotebookService.CreateFolder:input_type -> workbench.v1.CreateFolderRequest
+	19, // 45: workbench.v1.NotebookService.RenameFolder:input_type -> workbench.v1.RenameFolderRequest
+	21, // 46: workbench.v1.NotebookService.MoveFolder:input_type -> workbench.v1.MoveFolderRequest
+	23, // 47: workbench.v1.NotebookService.DeleteFolder:input_type -> workbench.v1.DeleteFolderRequest
+	25, // 48: workbench.v1.NotebookService.AddCell:input_type -> workbench.v1.AddCellRequest
+	27, // 49: workbench.v1.NotebookService.UpdateCell:input_type -> workbench.v1.UpdateCellRequest
+	29, // 50: workbench.v1.NotebookService.DeleteCell:input_type -> workbench.v1.DeleteCellRequest
+	31, // 51: workbench.v1.NotebookService.ReorderCells:input_type -> workbench.v1.ReorderCellsRequest
+	33, // 52: workbench.v1.NotebookService.MoveCell:input_type -> workbench.v1.MoveCellRequest
+	35, // 53: workbench.v1.NotebookService.CreateChart:input_type -> workbench.v1.CreateChartRequest
+	37, // 54: workbench.v1.NotebookService.UpdateChart:input_type -> workbench.v1.UpdateChartRequest
+	44, // 55: workbench.v1.NotebookService.GetCellDependencies:input_type -> workbench.v1.GetCellDependenciesRequest
+	40, // 56: workbench.v1.NotebookService.GetHistory:input_type -> workbench.v1.GetHistoryRequest
+	42, // 57: workbench.v1.NotebookService.RestoreRevision:input_type -> workbench.v1.RestoreRevisionRequest
+	3,  // 58: workbench.v1.NotebookService.ListNotebooks:output_type -> workbench.v1.ListNotebooksResponse
+	5,  // 59: workbench.v1.NotebookService.CreateNotebook:output_type -> workbench.v1.CreateNotebookResponse
+	7,  // 60: workbench.v1.NotebookService.GetNotebook:output_type -> workbench.v1.GetNotebookResponse
+	10, // 61: workbench.v1.NotebookService.UpdateNotebook:output_type -> workbench.v1.UpdateNotebookResponse
+	12, // 62: workbench.v1.NotebookService.SetNotebookParam:output_type -> workbench.v1.SetNotebookParamResponse
+	14, // 63: workbench.v1.NotebookService.MoveNotebook:output_type -> workbench.v1.MoveNotebookResponse
+	16, // 64: workbench.v1.NotebookService.DeleteNotebook:output_type -> workbench.v1.DeleteNotebookResponse
+	18, // 65: workbench.v1.NotebookService.CreateFolder:output_type -> workbench.v1.CreateFolderResponse
+	20, // 66: workbench.v1.NotebookService.RenameFolder:output_type -> workbench.v1.RenameFolderResponse
+	22, // 67: workbench.v1.NotebookService.MoveFolder:output_type -> workbench.v1.MoveFolderResponse
+	24, // 68: workbench.v1.NotebookService.DeleteFolder:output_type -> workbench.v1.DeleteFolderResponse
+	26, // 69: workbench.v1.NotebookService.AddCell:output_type -> workbench.v1.AddCellResponse
+	28, // 70: workbench.v1.NotebookService.UpdateCell:output_type -> workbench.v1.UpdateCellResponse
+	30, // 71: workbench.v1.NotebookService.DeleteCell:output_type -> workbench.v1.DeleteCellResponse
+	32, // 72: workbench.v1.NotebookService.ReorderCells:output_type -> workbench.v1.ReorderCellsResponse
+	34, // 73: workbench.v1.NotebookService.MoveCell:output_type -> workbench.v1.MoveCellResponse
+	36, // 74: workbench.v1.NotebookService.CreateChart:output_type -> workbench.v1.CreateChartResponse
+	38, // 75: workbench.v1.NotebookService.UpdateChart:output_type -> workbench.v1.UpdateChartResponse
+	45, // 76: workbench.v1.NotebookService.GetCellDependencies:output_type -> workbench.v1.GetCellDependenciesResponse
+	41, // 77: workbench.v1.NotebookService.GetHistory:output_type -> workbench.v1.GetHistoryResponse
+	43, // 78: workbench.v1.NotebookService.RestoreRevision:output_type -> workbench.v1.RestoreRevisionResponse
+	58, // [58:79] is the sub-list for method output_type
+	37, // [37:58] is the sub-list for method input_type
+	37, // [37:37] is the sub-list for extension type_name
+	37, // [37:37] is the sub-list for extension extendee
+	0,  // [0:37] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_notebook_proto_init() }
@@ -3327,7 +3417,7 @@ func file_workbench_v1_notebook_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_notebook_proto_rawDesc), len(file_workbench_v1_notebook_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   52,
+			NumMessages:   53,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

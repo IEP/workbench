@@ -140,7 +140,9 @@ export function SqlEditor({ value, onChange, onRun, tables, cells, wsId, cellId,
       if (ws == null || !doc.toString().trim()) return []
       try {
         const problems = await api.checkQuery(ws, doc.toString(), cell, ctl.signal)
-        return problems.map((p) => ({ ...problemRange(doc, p), severity: 'error', source: p.kind, message: p.message }))
+        return problems.map((p) => ({
+          ...problemRange(doc, p), severity: p.kind === 'Warning' ? 'warning' : 'error', source: p.kind, message: p.message,
+        }))
       } catch {
         // Stopped by newer text, or the server is away: no underline rather than a wrong one.
         return []

@@ -459,6 +459,12 @@ func (h *NotebookHandler) GetCellDependencies(ctx context.Context, req *connect.
 		for _, r := range d.Reads {
 			cd.Reads = append(cd.Reads, &v1.CellRead{CellId: r.CellID, Name: r.Name})
 		}
+		for _, s := range d.Shadowed {
+			cd.Warnings = append(cd.Warnings, s.Message)
+		}
+		for _, c := range d.Conflicts {
+			cd.Conflicts = append(cd.Conflicts, &v1.CellNameConflict{Name: c.Name, Kind: c.Kind, ReadBy: c.ReadBy})
+		}
 		out.Cells = append(out.Cells, cd)
 	}
 	return connect.NewResponse(out), nil

@@ -168,7 +168,10 @@ func (h *QueryHandler) CheckQuery(ctx context.Context, req *connect.Request[v1.C
 		return nil, err
 	}
 	var problems []query.Problem
-	sql, err := h.cellSQL(ctx, a, m.CellId, m.Sql)
+	sql, shadowed := m.Sql, []notebook.Shadowed(nil)
+	if m.CellId != nil {
+		sql, shadowed, err = h.chains.CompileShadowed(ctx, a, *m.CellId, m.Sql)
+	}
 	if ae, ok := apperr.As(err); ok && ae.Kind == apperr.KindInvalid {
 		// The cells it reads can't be compiled in (a cell below, a name two cells have…).
 		problems = []query.Problem{query.RefusalProblem(ae)}
@@ -177,6 +180,8 @@ func (h *QueryHandler) CheckQuery(ctx context.Context, req *connect.Request[v1.C
 	} else if problems, err = h.queries.Check(ctx, a, sql, m.Sql); err != nil {
 		return nil, err
 	}
+	// A cell named like a table the SQL reads isn't read: said, though it runs.
+	problems = append(problems, notebook.ShadowedProblems(m.Sql, shadowed)...)
 	out := &v1.CheckQueryResponse{Problems: make([]*v1.QueryProblem, len(problems))}
 	for i, p := range problems {
 		qp := &v1.QueryProblem{Kind: p.Kind, Message: p.Message, Length: toInt32(p.Length)}

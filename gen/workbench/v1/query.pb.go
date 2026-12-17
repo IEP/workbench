@@ -913,7 +913,7 @@ func (x *CheckQueryRequest) GetCellId() int64 {
 
 type CheckQueryResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// At most one today: DuckDB stops at the first.
+	// At most one error today (DuckDB stops at the first), and any warnings.
 	Problems      []*QueryProblem `protobuf:"bytes,1,rep,name=problems,proto3" json:"problems,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -958,8 +958,9 @@ func (x *CheckQueryResponse) GetProblems() []*QueryProblem {
 
 type QueryProblem struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// DuckDB's kind of error (Parser, Binder, Catalog…), or Invalid / Forbidden for the workbench's own
-	// refusals (one statement at a time, viewers run SELECT only, a cell read wrongly).
+	// DuckDB's kind of error (Parser, Binder, Catalog…), Invalid / Forbidden for the workbench's own
+	// refusals (one statement at a time, viewers run SELECT only, a cell read wrongly), or Warning for
+	// what runs but likely not as meant (a cell above named like a table the SQL reads: the table wins).
 	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	// DuckDB's message with its hints ("Candidate bindings: …"), without the LINE marker.
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`

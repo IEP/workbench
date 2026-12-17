@@ -237,6 +237,7 @@ func (a *app) checkCmd() *cobra.Command {
 		Short: "Check SQL without running it: syntax, and that its tables, columns and functions exist",
 		Long: "Check SQL without running it: DuckDB parses and binds it as `query run` would with your role,\n" +
 			"and nothing runs. Prints ok, or exits 1 with each problem as LINE:COLUMN: Kind: message.\n" +
+			"Warnings (Kind Warning) go to stderr and don't fail the check.\n" +
 			"{name:Type} placeholders need no values. With --cell, the SQL is that notebook cell's text:\n" +
 			"the cells it reads by name are compiled in.",
 		Example: "  workbench query check 'SELECT regoin FROM orders'\n" +
@@ -262,7 +263,17 @@ func (a *app) checkCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			problems := res.Msg.Problems
+			// Warnings (a cell named like a table it reads) don't keep it from running.
+			var problems []*v1.QueryProblem
+			for _, p := range res.Msg.Problems {
+				if p.Kind == problemWarning {
+					if !a.json {
+						fmt.Fprintln(cmd.ErrOrStderr(), "warning: "+formatProblem(p))
+					}
+				} else {
+					problems = append(problems, p)
+				}
+			}
 			if a.json {
 				if err := printJSON(cmd.OutOrStdout(), res.Msg); err != nil {
 					return err
@@ -284,6 +295,9 @@ func (a *app) checkCmd() *cobra.Command {
 	cmd.Flags().StringVar(&cell, "cell", "", "notebook cell id the SQL is the text of (cells it reads are compiled in)")
 	return cmd
 }
+
+// problemWarning is the kind of a problem that doesn't keep the SQL from running.
+const problemWarning = "Warning"
 
 // formatProblem is a problem as LINE:COLUMN: Kind: message, the way compilers write them.
 func formatProblem(p *v1.QueryProblem) string {

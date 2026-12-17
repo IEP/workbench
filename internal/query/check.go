@@ -18,10 +18,11 @@ import (
 // checkTimeout bounds a check: it runs as people type, so a slow one is skipped rather than waited on.
 const checkTimeout = 5 * time.Second
 
-// Problem is what keeps a statement from running, found without running it.
+// Problem is what keeps a statement from running, found without running it, or (KindWarning) what
+// runs but likely not as meant.
 type Problem struct {
-	// DuckDB's kind of error (Parser, Binder, Catalog…), or Invalid / Forbidden for the workbench's own
-	// refusals.
+	// DuckDB's kind of error (Parser, Binder, Catalog…), Invalid / Forbidden for the workbench's own
+	// refusals, or KindWarning.
 	Kind    string
 	Message string
 	// Where it is in the SQL as written: 1-based line and column, and its length, in characters.
@@ -67,6 +68,19 @@ func RefusalProblem(e *apperr.Error) Problem {
 		kind = "Forbidden"
 	}
 	return Problem{Kind: kind, Message: e.Msg}
+}
+
+// KindWarning is a Problem's kind when the SQL runs but likely not as meant (a cell it can't read
+// because a table has its name).
+const KindWarning = "Warning"
+
+// Warning is a KindWarning problem about bytes [start, end) of source; no position when start < 0.
+func Warning(source, message string, start, end int) Problem {
+	p := Problem{Kind: KindWarning, Message: message}
+	if start >= 0 && start <= end && end <= len(source) {
+		p.locate(source, source, start, end)
+	}
+	return p
 }
 
 // locate sets where bytes [start, end) of compiled are in source, when they are in it.

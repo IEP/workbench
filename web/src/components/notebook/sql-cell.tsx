@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { AlertCircleIcon, CornerLeftUpIcon, PlayIcon, SquareIcon, UploadIcon, WorkflowIcon } from 'lucide-react'
+import { AlertCircleIcon, CornerLeftUpIcon, PlayIcon, SquareIcon, TriangleAlertIcon, UploadIcon, WorkflowIcon } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -40,15 +40,18 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
   const { data: dependencies } = useQuery(cellDependenciesQuery(wsId, notebookId, cells))
   const deps = dependencies?.find((d) => d.cellId === cell.id)
   const readsCells = !!deps?.reads.length
+  // A table wins over a cell of the same name, so such a cell isn't offered: its name reads the table.
   const above = useMemo(() => {
+    const taken = new Set(tables.map((t) => t.name.toLowerCase()))
+    for (const d of dependencies ?? []) for (const c of d.conflicts) taken.add(c.name)
     const out: Record<string, string[]> = {}
     for (const c of cells) {
       if (c.id === cell.id) break
       const name = readableName(c)
-      if (name) out[name] = getResult(cellKey(c.id)).columns
+      if (name && !taken.has(name.toLowerCase())) out[name] = getResult(cellKey(c.id)).columns
     }
     return out
-  }, [cells, cell.id])
+  }, [cells, cell.id, tables, dependencies])
   const publish = useMutation({
     mutationFn: () => api.updateAnalysis(wsId, analysis!.id, { sql, cellId: cell.id }),
     onSuccess: (a) => {
@@ -94,6 +97,21 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
             )
           })}
           {deps?.error && <Badge variant="destructive" title={deps.error}>Can't read a cell</Badge>}
+          {!!deps?.warnings.length && (
+            <Badge variant="outline" className="border-amber-500/50 text-amber-600 dark:text-amber-400" title={deps.warnings.join('\n')}>
+              <TriangleAlertIcon className="size-3" />Reads a table, not a cell
+            </Badge>
+          )}
+          {deps?.conflicts.map((c) => (
+            <Badge
+              key={c.name}
+              variant="outline"
+              className="border-amber-500/50 text-amber-600 dark:text-amber-400"
+              title={`A ${c.kind} is named ${c.name} too, so cells below read the ${c.kind} by that name${c.readBy.length ? ` (cells ${c.readBy.join(', ')} do)` : ''}. Rename the cell to read it.`}
+            >
+              <TriangleAlertIcon className="size-3" />Named like a {c.kind}
+            </Badge>
+          ))}
           <QueryStatus result={result} />
         </>
       }

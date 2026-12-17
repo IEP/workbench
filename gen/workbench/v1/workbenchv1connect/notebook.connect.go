@@ -135,8 +135,8 @@ type NotebookServiceClient interface {
 	// Changes a chart cell; unset fields stay as they are. Columns are checked as in CreateChart.
 	UpdateChart(context.Context, *connect.Request[v1.UpdateChartRequest]) (*connect.Response[v1.UpdateChartResponse], error)
 	// Which SQL cells each SQL cell reads by name (FROM revenue_by_region), from their parse trees: a cell
-	// reads SQL cells above it by name or key (a plain identifier, any case); the name wins over a table
-	// of the same name for the cells below it.
+	// reads SQL cells above it by name or key (a plain identifier, any case), except a name a table (or
+	// view) has too: the table wins, and the cell gets a warning.
 	GetCellDependencies(context.Context, *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error)
 	// Saved cell states, newest first: before each edit (a person's autosave bursts count once) and delete.
 	GetHistory(context.Context, *connect.Request[v1.GetHistoryRequest]) (*connect.Response[v1.GetHistoryResponse], error)
@@ -456,8 +456,8 @@ type NotebookServiceHandler interface {
 	// Changes a chart cell; unset fields stay as they are. Columns are checked as in CreateChart.
 	UpdateChart(context.Context, *connect.Request[v1.UpdateChartRequest]) (*connect.Response[v1.UpdateChartResponse], error)
 	// Which SQL cells each SQL cell reads by name (FROM revenue_by_region), from their parse trees: a cell
-	// reads SQL cells above it by name or key (a plain identifier, any case); the name wins over a table
-	// of the same name for the cells below it.
+	// reads SQL cells above it by name or key (a plain identifier, any case), except a name a table (or
+	// view) has too: the table wins, and the cell gets a warning.
 	GetCellDependencies(context.Context, *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error)
 	// Saved cell states, newest first: before each edit (a person's autosave bursts count once) and delete.
 	GetHistory(context.Context, *connect.Request[v1.GetHistoryRequest]) (*connect.Response[v1.GetHistoryResponse], error)

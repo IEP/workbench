@@ -21,10 +21,11 @@ import (
 // CTEs of the one statement, so it stays a single read-only SELECT and nothing is stored in between.
 //
 //   - A SQL cell is read by its name or its key, when that is a plain identifier, in any case.
-//   - Only cells above can be read. A name that a cell below has is an error, unless a table has it
-//     too (then it's the table, as before). So is a name that more than one cell above has.
-//   - A cell's name wins over a table of the same name, for the cells below it. In the cell itself
-//     the name is still the table, so a cell named orders can filter the orders table.
+//   - A table wins over a cell of the same name: a name that a workspace table or view has reads it,
+//     as it did before cells could be read, and the cells of that name above are reported (Shadowed),
+//     never read. Rename the cell to read it.
+//   - Only cells above can be read. A name that a cell below has is an error, and so is a name that
+//     more than one cell above has, unless a table has it (then it's the table).
 //   - The cell runs as sent (the editor's text); the cells it reads, as saved.
 //   - A cell with no cell to read runs exactly as written.
 
@@ -51,22 +52,65 @@ type CellDependencies struct {
 	Reads  []CellRead
 	// Set when a name is ambiguous or names a cell below.
 	Error string
+	// Names it reads that cells above have but a table (or view) has too: it reads the table.
+	Shadowed []Shadowed
+	// Its own names that a table has too: cells below that read them read the table.
+	Conflicts []NameConflict
+}
+
+// Shadowed is a name a cell reads that is a workspace table (or view) and the name of cells
+// above it: the table is read, not those cells.
+type Shadowed struct {
+	Name string
+	// table or view.
+	Kind  string
+	Cells []int64
+	// Where the name is first read in the cell's SQL: bytes [At, End); At is -1 when unknown.
+	At, End int
+	Message string
+}
+
+// NameConflict is a name a SQL cell is read by that a workspace table (or view) has too.
+type NameConflict struct {
+	Name, Kind string
+	// The SQL cells below that read the name: they read the table.
+	ReadBy []int64
 }
 
 // Compile is the statement a cell runs: sql (its text as sent) with the cells it reads as CTEs. Only a
 // SQL cell is compiled; other kinds (a cube cell's generated SQL) come back as they are.
 func (c *Chains) Compile(ctx context.Context, access entities.WorkspaceAccess, cellID int64, sql string) (string, error) {
+	out, _, err := c.CompileShadowed(ctx, access, cellID, sql)
+	return out, err
+}
+
+// CompileShadowed is Compile, and the names sql reads that are tables but also cells above (it reads
+// the tables), even when it can't be compiled.
+func (c *Chains) CompileShadowed(ctx context.Context, access entities.WorkspaceAccess, cellID int64, sql string) (string, []Shadowed, error) {
 	cells, i, err := c.around(ctx, access, cellID, sql)
 	if err != nil || cells == nil {
-		return sql, err
+		return sql, nil, err
 	}
 	var out string
+	var shadowed []Shadowed
 	err = c.withChain(ctx, access, cells, func(ch *chain) error {
 		var cerr error
+		if _, shadowed, cerr = ch.links(i); cerr != nil && apperr.KindOf(cerr) != apperr.KindInvalid {
+			return cerr
+		}
 		out, cerr = ch.compile(i)
 		return cerr
 	})
-	return out, err
+	return out, shadowed, err
+}
+
+// ShadowedProblems are shadowed (of a cell whose SQL is sql) as check warnings, placed in sql.
+func ShadowedProblems(sql string, shadowed []Shadowed) []query.Problem {
+	out := make([]query.Problem, len(shadowed))
+	for k, s := range shadowed {
+		out[k] = query.Warning(sql, s.Message, s.At, s.End)
+	}
+	return out
 }
 
 // Reads names the earlier cells sql reads when it is cell cellID's text ("cell 12 (revenue)"), for
@@ -79,7 +123,7 @@ func (c *Chains) Reads(ctx context.Context, access entities.WorkspaceAccess, cel
 	}
 	var out []string
 	err = c.withChain(ctx, access, cells, func(ch *chain) error {
-		links, err := ch.links(i)
+		links, _, err := ch.links(i)
 		for _, l := range links {
 			if s := label(cells[l.cell]); !slices.Contains(out, s) {
 				out = append(out, s)
@@ -115,8 +159,8 @@ func (c *Chains) around(ctx context.Context, access entities.WorkspaceAccess, ce
 	return cells, i, nil
 }
 
-// Dependencies are the cells each SQL cell of the notebook reads directly, by position. A cell DuckDB
-// can't parse reads nothing.
+// Dependencies are the cells each SQL cell of the notebook reads directly, by position, and the names
+// a table and a cell both have. A cell DuckDB can't parse reads nothing.
 func (c *Chains) Dependencies(ctx context.Context, access entities.WorkspaceAccess, notebookID int64) ([]CellDependencies, error) {
 	cells, err := c.svc.Cells(ctx, access, notebookID)
 	if err != nil {
@@ -129,7 +173,7 @@ func (c *Chains) Dependencies(ctx context.Context, access entities.WorkspaceAcce
 				continue
 			}
 			d := CellDependencies{CellID: cell.ID, Reads: []CellRead{}}
-			links, err := ch.links(i)
+			links, shadowed, err := ch.links(i)
 			if e, ok := apperr.As(err); ok && e.Kind == apperr.KindInvalid {
 				d.Error = e.Msg
 			} else if err != nil {
@@ -137,6 +181,10 @@ func (c *Chains) Dependencies(ctx context.Context, access entities.WorkspaceAcce
 			}
 			for _, l := range links {
 				d.Reads = append(d.Reads, CellRead{CellID: cells[l.cell].ID, Name: l.name})
+			}
+			d.Shadowed = shadowed
+			if d.Conflicts, err = ch.conflicts(i); err != nil {
+				return err
 			}
 			out = append(out, d)
 		}
@@ -186,27 +234,32 @@ func (c *Chains) withChain(ctx context.Context, access entities.WorkspaceAccess,
 			cells: cells,
 			parse: func(sql string) (parsed, error) {
 				var tree string
+				defaulted, origin := query.WithDefaultsOrigin(sql)
 				// Only parsed: json_serialize_sql never runs the SQL it's given.
-				if err := ses.QueryRow(ctx, "SELECT CAST(json_serialize_sql("+duck.String(query.WithDefaults(sql))+") AS VARCHAR)", nil, &tree); err != nil {
+				if err := ses.QueryRow(ctx, "SELECT CAST(json_serialize_sql("+duck.String(defaulted)+") AS VARCHAR)", nil, &tree); err != nil {
 					return parsed{}, err
 				}
 				reads, ctes, ok, err := analysis.Reads(tree)
+				for k, r := range reads {
+					if r.At >= 0 {
+						reads[k].At = origin(r.At)
+					}
+				}
 				return parsed{reads: reads, ctes: ctes, ok: ok}, err
 			},
-			tables: func() (map[string]bool, error) {
-				rows, err := ses.Query(ctx, `SELECT DISTINCT lower(table_name) FROM information_schema.tables
-				WHERE table_catalog = current_database() AND table_schema = 'main'`)
+			tables: func() (map[string]string, error) {
+				rows, err := ses.Query(ctx, objectsSQL)
 				if err != nil {
 					return nil, err
 				}
 				defer func() { _ = rows.Close() }()
-				out := map[string]bool{}
+				out := map[string]string{}
 				for rows.Next() {
-					var n string
-					if err := rows.Scan(&n); err != nil {
+					var n, kind string
+					if err := rows.Scan(&n, &kind); err != nil {
 						return nil, err
 					}
-					out[n] = true
+					out[n] = kind
 				}
 				return out, rows.Err()
 			},
@@ -214,21 +267,28 @@ func (c *Chains) withChain(ctx context.Context, access entities.WorkspaceAccess,
 	})
 }
 
-// parsed is what a cell's SQL reads by bare name, and its own CTE names. ok is false when it isn't
-// one SELECT.
+// objectsSQL lists what a bare name in FROM reads in the workspace database, lowercased, with what it
+// is. Not table macros (parameterized analyses): FROM m without m() doesn't read one.
+const objectsSQL = `SELECT DISTINCT lower(table_name), CASE WHEN table_type = 'VIEW' THEN 'view' ELSE 'table' END
+	FROM information_schema.tables WHERE table_catalog = current_database() AND table_schema = 'main'`
+
+// parsed is what a cell's SQL reads by bare name (positions in the SQL as written), and its own CTE
+// names. ok is false when it isn't one SELECT.
 type parsed struct {
-	reads, ctes []string
-	ok          bool
+	reads []analysis.Read
+	ctes  []string
+	ok    bool
 }
 
 // chain resolves the names cells read to the cells above them.
 type chain struct {
-	cells  []entities.Cell
-	parse  func(sql string) (parsed, error)
-	tables func() (map[string]bool, error)
+	cells []entities.Cell
+	parse func(sql string) (parsed, error)
+	// The workspace's tables and views, by lowercase name, with what each is.
+	tables func() (map[string]string, error)
 
-	memo     map[int]parsed
-	tableSet map[string]bool
+	memo    map[int]parsed
+	objects map[string]string
 }
 
 // link is a name a cell reads and the cell (by index) it is.
@@ -252,15 +312,16 @@ func (ch *chain) parsedAt(i int) (parsed, error) {
 	return p, nil
 }
 
-func (ch *chain) isTable(name string) (bool, error) {
-	if ch.tableSet == nil {
+// object is what the workspace object called name is (table or view), "" if there's none.
+func (ch *chain) object(name string) (string, error) {
+	if ch.objects == nil {
 		t, err := ch.tables()
 		if err != nil {
-			return false, err
+			return "", err
 		}
-		ch.tableSet = t
+		ch.objects = t
 	}
-	return ch.tableSet[name], nil
+	return ch.objects[name], nil
 }
 
 // label names a cell in messages: cell 12 (revenue).
@@ -285,44 +346,106 @@ func (ch *chain) named(name string, from, to int) []int {
 	return out
 }
 
-// links are the cells cell i reads directly, in the order its SQL names them.
-func (ch *chain) links(i int) ([]link, error) {
+// links are the cells cell i reads directly, in the order its SQL names them, and the names it reads
+// that are tables but also cells above (shadowed: it reads the tables). A table wins over cells of its
+// name, so they never make it ambiguous or a forward read.
+func (ch *chain) links(i int) ([]link, []Shadowed, error) {
 	p, err := ch.parsedAt(i)
 	if err != nil || !p.ok {
-		return nil, err
+		return nil, nil, err
 	}
 	var out []link
-	for _, name := range p.reads {
-		above := ch.named(name, 0, i)
+	var shadowed []Shadowed
+	for _, r := range p.reads {
+		name := r.Name
+		above, below := ch.named(name, 0, i), ch.named(name, i+1, len(ch.cells))
+		if len(above) == 0 && len(below) == 0 {
+			continue
+		}
+		kind, err := ch.object(name)
+		if err != nil {
+			return nil, nil, err
+		}
+		if kind != "" {
+			if len(above) > 0 {
+				shadowed = append(shadowed, ch.shadowed(i, r, kind, above))
+			}
+			continue
+		}
 		if len(above) > 1 {
 			ids := make([]string, len(above))
 			for k, j := range above {
 				ids[k] = fmt.Sprint(ch.cells[j].ID)
 			}
-			return nil, apperr.Invalid("%s reads '%s', but cells %s above it all have that name: rename all but one",
+			return nil, shadowed, apperr.Invalid("%s reads '%s', but cells %s above it all have that name: rename all but one",
 				capital(label(ch.cells[i])), name, strings.Join(ids, ", "))
 		}
 		if len(above) == 1 {
 			out = append(out, link{name: name, cell: above[0]})
 			continue
 		}
-		below := ch.named(name, i+1, len(ch.cells))
-		if len(below) == 0 {
-			continue
+		j := below[0]
+		if ch.readsBack(j, i) {
+			return nil, shadowed, apperr.Invalid("%s and %s read each other: a cell can only read cells above it",
+				capital(label(ch.cells[i])), label(ch.cells[j]))
 		}
-		if table, err := ch.isTable(name); err != nil || table {
+		return nil, shadowed, apperr.Invalid("%s reads '%s', which is %s below it: a cell can only read cells above it (move it up)",
+			capital(label(ch.cells[i])), name, label(ch.cells[j]))
+	}
+	return out, shadowed, nil
+}
+
+// shadowed is read r of cell i, a kind (table…) that the cells above (indexes) are named too.
+func (ch *chain) shadowed(i int, r analysis.Read, kind string, above []int) Shadowed {
+	s := Shadowed{Name: r.Name, Kind: kind, At: -1}
+	labels := make([]string, len(above))
+	for k, j := range above {
+		s.Cells = append(s.Cells, ch.cells[j].ID)
+		labels[k] = label(ch.cells[j])
+	}
+	verb := "has the same name and isn't read"
+	if len(above) > 1 {
+		verb = "have the same name and aren't read"
+	}
+	s.Message = fmt.Sprintf("'%s' is a %s: %s above %s (rename the cell to read it)",
+		r.Name, kind, strings.Join(labels, " and "), verb)
+	// The name as written there, bare or quoted; anything else (a position DuckDB got wrong) isn't marked.
+	src, n := ch.cells[i].Content, len(r.Name)
+	switch at := r.At; {
+	case at < 0 || at+n > len(src):
+	case strings.EqualFold(src[at:at+n], r.Name):
+		s.At, s.End = at, at+n
+	case src[at] == '"' && at+n+2 <= len(src) && strings.EqualFold(src[at+1:at+n+1], r.Name) && src[at+n+1] == '"':
+		s.At, s.End = at, at+n+2
+	}
+	return s
+}
+
+// conflicts are the names cell i is read by that a table has too, and the cells below that read them.
+func (ch *chain) conflicts(i int) ([]NameConflict, error) {
+	var out []NameConflict
+	for _, name := range referable(ch.cells[i]) {
+		kind, err := ch.object(name)
+		if err != nil || kind == "" {
 			if err != nil {
 				return nil, err
 			}
 			continue
 		}
-		j := below[0]
-		if ch.readsBack(j, i) {
-			return nil, apperr.Invalid("%s and %s read each other: a cell can only read cells above it",
-				capital(label(ch.cells[i])), label(ch.cells[j]))
+		c := NameConflict{Name: name, Kind: kind, ReadBy: []int64{}}
+		for k := i + 1; k < len(ch.cells); k++ {
+			if ch.cells[k].Kind != entities.CellSQL {
+				continue
+			}
+			p, err := ch.parsedAt(k)
+			if err != nil {
+				return nil, err
+			}
+			if p.ok && slices.ContainsFunc(p.reads, func(r analysis.Read) bool { return r.Name == name }) {
+				c.ReadBy = append(c.ReadBy, ch.cells[k].ID)
+			}
 		}
-		return nil, apperr.Invalid("%s reads '%s', which is %s below it: a cell can only read cells above it (move it up)",
-			capital(label(ch.cells[i])), name, label(ch.cells[j]))
+		out = append(out, c)
 	}
 	return out, nil
 }
@@ -333,8 +456,8 @@ func (ch *chain) readsBack(j, i int) bool {
 	if err != nil || !p.ok {
 		return false
 	}
-	for _, n := range p.reads {
-		if slices.Contains(referable(ch.cells[i]), n) {
+	for _, r := range p.reads {
+		if slices.Contains(referable(ch.cells[i]), r.Name) {
 			return true
 		}
 	}
@@ -359,7 +482,7 @@ func (ch *chain) compile(i int) (string, error) {
 			return nil
 		}
 		visited[k] = true
-		links, err := ch.links(k)
+		links, _, err := ch.links(k)
 		if err != nil {
 			return err
 		}
@@ -411,8 +534,8 @@ func (ch *chain) compile(i int) (string, error) {
 var leadingWith = regexp.MustCompile(`(?is)^((?:\s|--[^\n]*|/\*.*?\*/)*)with\b((?:\s|--[^\n]*|/\*.*?\*/)+recursive\b)?`)
 
 // withCTEs puts ctes first in sql's WITH clause, or gives it one: the statement stays as written, its
-// ORDER BY the outermost. A WITH RECURSIVE statement is wrapped instead, since in its clause a cell
-// that reads a table of its own name would read itself.
+// ORDER BY the outermost. A WITH RECURSIVE statement is wrapped instead: in its clause every CTE sees
+// every other, so a cell read could see the statement's own CTEs, or itself.
 func withCTEs(ctes, sql string) string {
 	m := leadingWith.FindStringSubmatchIndex(sql)
 	switch {

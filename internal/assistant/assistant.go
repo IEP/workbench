@@ -345,7 +345,7 @@ func (s *Service) withContext(ctx context.Context, access entities.WorkspaceAcce
 	if err != nil {
 		return "", err
 	}
-	reads := s.cellReads(ctx, access, notebookID.Int64)
+	deps := s.cellDeps(ctx, access, notebookID.Int64)
 	var sb strings.Builder
 	sb.WriteString("The notebook currently has these cells:\n")
 	n, named := 0, false
@@ -359,18 +359,31 @@ func (s *Service) withContext(ctx context.Context, access entities.WorkspaceAcce
 			body = string(r[:1500]) + " …"
 		}
 		head := fmt.Sprintf("%d %s", n, strings.ToLower(string(c.Kind)))
+		d := deps[c.ID]
 		if name := notebook.ReferableName(c); name != "" && s.chains != nil {
-			named = true
-			head += ", read as " + name
+			if i := slices.IndexFunc(d.Conflicts, func(x notebook.NameConflict) bool { return x.Name == strings.ToLower(name) }); i >= 0 {
+				head += fmt.Sprintf(", not readable as %s (a %s has that name)", name, d.Conflicts[i].Kind)
+			} else {
+				named = true
+				head += ", read as " + name
+			}
 		}
-		if r := reads[c.ID]; len(r) > 0 {
+		if len(d.Reads) > 0 {
+			r := make([]string, len(d.Reads))
+			for k, x := range d.Reads {
+				r[k] = x.Name
+			}
 			head += "; reads " + strings.Join(r, ", ")
+		}
+		for _, w := range d.Shadowed {
+			head += "; " + w.Message
 		}
 		fmt.Fprintf(&sb, "[%s] %s\n", head, body)
 	}
 	if named {
-		sb.WriteString("A SQL cell reads a named SQL cell above it as a table (FROM its name). Your run_query and " +
-			"proposed cells don't know cells: put the cells they read in their WITH.\n")
+		sb.WriteString("A SQL cell reads a named SQL cell above it as a table (FROM its name), unless a table has " +
+			"that name: the table wins. Your run_query and proposed cells don't know cells: put the cells they " +
+			"read in their WITH.\n")
 	}
 	if len(nb.Params) > 0 {
 		sb.WriteString("Query parameters ({name:Type} placeholders; your run_query doesn't fill them, so write" +
@@ -386,10 +399,10 @@ func (s *Service) withContext(ctx context.Context, access entities.WorkspaceAcce
 	return sb.String() + "\n" + text, nil
 }
 
-// cellReads are the names each SQL cell reads of the cells above it. Best effort: the context goes
-// without them if they can't be read.
-func (s *Service) cellReads(ctx context.Context, access entities.WorkspaceAccess, notebookID int64) map[int64][]string {
-	out := map[int64][]string{}
+// cellDeps are what each SQL cell reads of the cells above it, and its names a table has too. Best
+// effort: the context goes without them if they can't be read.
+func (s *Service) cellDeps(ctx context.Context, access entities.WorkspaceAccess, notebookID int64) map[int64]notebook.CellDependencies {
+	out := map[int64]notebook.CellDependencies{}
 	if s.chains == nil {
 		return out
 	}
@@ -398,9 +411,7 @@ func (s *Service) cellReads(ctx context.Context, access entities.WorkspaceAccess
 		return out
 	}
 	for _, d := range deps {
-		for _, r := range d.Reads {
-			out[d.CellID] = append(out[d.CellID], r.Name)
-		}
+		out[d.CellID] = d
 	}
 	return out
 }

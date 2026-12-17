@@ -318,11 +318,18 @@ func (d *Dependencies) Check(ctx context.Context, access entities.WorkspaceAcces
 	return found, err
 }
 
+// Read is a name a SELECT reads, lowercased, and the byte offset of its first use in the SQL parsed
+// (-1 when DuckDB doesn't say).
+type Read struct {
+	Name string
+	At   int
+}
+
 // Reads is what one SELECT's parse tree (json_serialize_sql) reads by bare name: the unqualified
-// tables, lowercased, each once, in order of first use, without its own CTEs. ctes are those CTE names
+// tables, each once, in order of first use, without its own CTEs. ctes are those CTE names
 // (any scope). ok is false when the tree isn't one SELECT that changes nothing: DuckDB couldn't parse
 // it (or it isn't a SELECT), or it holds several statements.
-func Reads(tree string) (names, ctes []string, ok bool, err error) {
+func Reads(tree string) (reads []Read, ctes []string, ok bool, err error) {
 	var s serialized
 	if err := json.Unmarshal([]byte(tree), &s); err != nil {
 		return nil, nil, false, fmt.Errorf("read the parse tree: %w", err)
@@ -350,7 +357,11 @@ func Reads(tree string) (names, ctes []string, ok bool, err error) {
 			continue
 		}
 		seen[k] = true
-		names = append(names, k)
+		at := -1
+		if r.at < math.MaxInt32 {
+			at = int(r.at)
+		}
+		reads = append(reads, Read{Name: k, At: at})
 	}
-	return names, slices.Sorted(maps.Keys(w.ctes)), true, nil
+	return reads, slices.Sorted(maps.Keys(w.ctes)), true, nil
 }

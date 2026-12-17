@@ -455,7 +455,7 @@ export const CheckQueryRequestSchema: GenMessage<CheckQueryRequest> = /*@__PURE_
  */
 export type CheckQueryResponse = Message<"workbench.v1.CheckQueryResponse"> & {
   /**
-   * At most one today: DuckDB stops at the first.
+   * At most one error today (DuckDB stops at the first), and any warnings.
    *
    * @generated from field: repeated workbench.v1.QueryProblem problems = 1;
    */
@@ -474,8 +474,9 @@ export const CheckQueryResponseSchema: GenMessage<CheckQueryResponse> = /*@__PUR
  */
 export type QueryProblem = Message<"workbench.v1.QueryProblem"> & {
   /**
-   * DuckDB's kind of error (Parser, Binder, Catalog…), or Invalid / Forbidden for the workbench's own
-   * refusals (one statement at a time, viewers run SELECT only, a cell read wrongly).
+   * DuckDB's kind of error (Parser, Binder, Catalog…), Invalid / Forbidden for the workbench's own
+   * refusals (one statement at a time, viewers run SELECT only, a cell read wrongly), or Warning for
+   * what runs but likely not as meant (a cell above named like a table the SQL reads: the table wins).
    *
    * @generated from field: string kind = 1;
    */

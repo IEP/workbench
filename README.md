@@ -301,11 +301,14 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   the cell's name or key when that is a plain identifier (any case). Run, export, estimate and chart checks send the
   cell's id, and the server puts the cells it reads, and those they read, first in its `WITH` as CTEs, in position
   order: still one read-only SELECT, nothing stored in between, kept results keyed by the compiled text (so editing an
-  upstream cell makes them stale). Only cells above count: a name only a cell below has is an error naming both cells
-  (unless a table has it), as is a name two cells above share. A cell's name wins over a table of the same name for
-  the cells below it; in the cell itself the name is the table, and `main.orders` always is. Names are found in
-  DuckDB's parse tree, not by pattern. `NotebookService.GetCellDependencies` (and `workbench cells reads`) lists what
-  reads what; the notebook shows it as chips on each cell. An analysis can't read cells: creating or updating one
+  upstream cell makes them stale). Only cells above count: a name only a cell below has is an error naming both cells,
+  as is a name two cells above share. A table (or view) wins over a cell of the same name: the name reads the table,
+  exactly as before cells could be read, so no existing notebook changes its results; the cells below that read it
+  get a warning naming the cell (rename the cell to read it), shown as a chip and, while editing, as a warning
+  underline from `CheckQuery`. `workbench cells conflicts [NOTEBOOK]` lists the cells named like a table, and which
+  cells below read the name. Names are found in DuckDB's parse tree, not by pattern.
+  `NotebookService.GetCellDependencies` (and `workbench cells reads`) lists what reads what, with those warnings; the
+  notebook shows it as chips on each cell. An analysis can't read cells: creating or updating one
   from a cell (`cell_id`) is refused, naming the cells, when the SQL reads any there; without a cell the server
   can't tell, and an unknown name fails as a missing table.
 - **Parameterized analyses**: a *view* analysis with placeholders becomes a DuckDB table macro, the way to reuse a

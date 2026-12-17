@@ -195,46 +195,98 @@ func TestChainForwardReferenceAndCycle(t *testing.T) {
 	}
 }
 
-func TestChainCellNameShadowsTable(t *testing.T) {
+func TestChainTableWinsOverCellName(t *testing.T) {
 	e := newChainEnv(t)
-	// A cell below named like a table doesn't change what an earlier cell reads.
 	first := e.add(t, "", "SELECT count(*)::INT FROM orders")
-	// In the cell itself, its own name is the table.
-	e.add(t, "orders", "SELECT * FROM orders WHERE region = 'north'")
-	below := e.add(t, "", "SELECT count(*)::INT FROM orders")
-	if got := e.run(t, first, nil); got[0] != "[4]" {
-		t.Errorf("above: %v", got)
-	}
-	if got := e.run(t, below, nil); got[0] != "[2]" {
-		t.Errorf("below reads the cell: %v", got)
+	// Named like a table: no cell reads it by that name, as before cells could be read.
+	named := e.add(t, "orders", "SELECT * FROM orders WHERE region = 'north'")
+	below := e.add(t, "", "SELECT count(*)::INT\nFROM Orders")
+	for what, c := range map[string]entities.Cell{"above": first, "below": below} {
+		if sql, err := e.chains.Compile(e.ctx, e.viewer, c.ID, c.Content); err != nil || sql != c.Content {
+			t.Errorf("%s compiled: %q %v", what, sql, err)
+		}
+		if got := e.run(t, c, nil); got[0] != "[4]" {
+			t.Errorf("%s reads the table: %v", what, got)
+		}
 	}
 	// A qualified name is always the table.
 	q := e.add(t, "", "SELECT count(*)::INT FROM main.orders")
 	if got := e.run(t, q, nil); got[0] != "[4]" {
 		t.Errorf("qualified: %v", got)
 	}
-	// Two cells above with the name: ambiguous.
-	e.add(t, "orders", "SELECT 1")
-	amb := e.add(t, "", "SELECT * FROM orders")
-	if _, err := e.chains.Compile(e.ctx, e.viewer, amb.ID, amb.Content); apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "rename") {
-		t.Errorf("ambiguous: %v", err)
+	// A second cell of the name doesn't make it ambiguous: it's the table.
+	second := e.add(t, "orders", "SELECT 1")
+	both := e.add(t, "", "SELECT count(*)::INT FROM orders")
+	if got := e.run(t, both, nil); got[0] != "[4]" {
+		t.Errorf("two cells named orders: %v", got)
+	}
+
+	// Said, never silent: the readers get a warning naming the cells, placed on the name.
+	_, shadowed, err := e.chains.CompileShadowed(e.ctx, e.viewer, below.ID, below.Content)
+	if err != nil || len(shadowed) != 1 {
+		t.Fatalf("%+v %v", shadowed, err)
+	}
+	s := shadowed[0]
+	want := fmt.Sprintf("'orders' is a table: cell %d (orders) above has the same name and isn't read (rename the cell to read it)", named.ID)
+	if s.Name != "orders" || s.Kind != "table" || s.Message != want || below.Content[s.At:s.End] != "Orders" {
+		t.Errorf("shadowed: %+v", s)
+	}
+	deps, err := e.chains.Dependencies(e.ctx, e.viewer, e.nb)
+	if err != nil || len(deps) != 6 {
+		t.Fatalf("%+v %v", deps, err)
+	}
+	if len(deps[0].Shadowed) != 0 || len(deps[2].Shadowed) != 1 || len(deps[2].Reads) != 0 || deps[2].Error != "" {
+		t.Errorf("deps: %+v", deps)
+	}
+	if w := deps[5].Shadowed; len(w) != 1 || !strings.Contains(w[0].Message, fmt.Sprintf("cell %d (orders) and cell %d (orders) above have", named.ID, second.ID)) {
+		t.Errorf("two cells: %+v", w)
+	}
+	// The cell named like the table: which cells below read the name, so the table.
+	c := deps[1].Conflicts
+	if len(c) != 1 || c[0].Name != "orders" || c[0].Kind != "table" || fmt.Sprint(c[0].ReadBy) != fmt.Sprint([]int64{below.ID, both.ID}) {
+		t.Errorf("conflicts: %+v", c)
+	}
+	if len(deps[0].Conflicts) != 0 || len(deps[4].Conflicts) != 1 || len(deps[4].Conflicts[0].ReadBy) != 1 {
+		t.Errorf("conflicts elsewhere: %+v", deps)
+	}
+}
+
+func TestChainNameFlipsToATableCreatedLater(t *testing.T) {
+	e := newChainEnv(t)
+	e.add(t, "totals", "SELECT region, sum(amount)::INT AS total FROM orders GROUP BY region")
+	reader := e.add(t, "", "SELECT count(*)::INT FROM totals")
+	if got := e.run(t, reader, nil); got[0] != "[3]" {
+		t.Fatalf("chained: %v", got)
+	}
+	deps, err := e.chains.Dependencies(e.ctx, e.viewer, e.nb)
+	if err != nil || len(deps[1].Reads) != 1 || len(deps[1].Shadowed) != 0 || len(deps[0].Conflicts) != 0 {
+		t.Fatalf("before: %+v %v", deps, err)
+	}
+	if _, err := e.queries.RunSmall(e.ctx, e.editor, "CREATE VIEW totals AS SELECT 1 AS total", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.run(t, reader, nil); got[0] != "[1]" {
+		t.Errorf("reads the view now: %v", got)
+	}
+	deps, err = e.chains.Dependencies(e.ctx, e.viewer, e.nb)
+	if err != nil || len(deps[1].Reads) != 0 || len(deps[1].Shadowed) != 1 || !strings.HasPrefix(deps[1].Shadowed[0].Message, "'totals' is a view:") {
+		t.Errorf("after: %+v %v", deps, err)
 	}
 }
 
 func TestChainSplicesIntoTheCellsWith(t *testing.T) {
 	e := newChainEnv(t)
 	e.add(t, "", "")
-	// Named like the table it reads twice: in a WITH RECURSIVE clause it would read itself.
-	e.add(t, "orders", "SELECT * FROM orders WHERE region = 'north' UNION ALL SELECT * FROM orders WHERE region = 'east'")
-	own := e.add(t, "", "/* the cell's own WITH */ with n AS (SELECT 2 AS i)\nSELECT count(*)::INT FROM n, orders")
+	e.add(t, "picked", "SELECT * FROM orders WHERE region = 'north' UNION ALL SELECT * FROM orders WHERE region = 'east'")
+	own := e.add(t, "", "/* the cell's own WITH */ with n AS (SELECT 2 AS i)\nSELECT count(*)::INT FROM n, picked")
 	sql, err := e.chains.Compile(e.ctx, e.viewer, own.ID, own.Content)
-	if err != nil || !strings.HasPrefix(sql, "/* the cell's own WITH */ with\n\"orders\" AS (") {
+	if err != nil || !strings.HasPrefix(sql, "/* the cell's own WITH */ with\n\"picked\" AS (") {
 		t.Fatalf("%q %v", sql, err)
 	}
 	if got := e.run(t, own, nil); got[0] != "[3]" {
 		t.Errorf("spliced: %v", got)
 	}
-	c := e.add(t, "", "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2)\nSELECT count(*)::INT AS c FROM n, orders")
+	c := e.add(t, "", "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2)\nSELECT count(*)::INT AS c FROM n, picked")
 	if got := e.run(t, c, nil); got[0] != "[6]" {
 		t.Errorf("recursive: %v", got)
 	}
@@ -277,6 +329,26 @@ func TestCheckChainedCellDraft(t *testing.T) {
 	}
 }
 
+// A cell named like a table the draft reads: a warning on the name, not an error, beside DuckDB's.
+func TestCheckWarnsOfACellNamedLikeATable(t *testing.T) {
+	e := newChainEnv(t)
+	e.add(t, "orders", "SELECT * FROM orders WHERE region = 'north'")
+	mine := e.add(t, "mine", "")
+	draft := "SELECT {min:INTEGER} AS m, *\nFROM \"orders\" WHERE amount > 1"
+	sql, shadowed, err := e.chains.CompileShadowed(e.ctx, e.viewer, mine.ID, draft)
+	if err != nil || sql != draft {
+		t.Fatalf("%q %v", sql, err)
+	}
+	ps := ShadowedProblems(draft, shadowed)
+	if len(ps) != 1 || ps[0].Kind != query.KindWarning || ps[0].Line.Int64 != 2 || ps[0].Column.Int64 != 6 || ps[0].Length != 8 ||
+		!strings.Contains(ps[0].Message, "rename the cell") {
+		t.Errorf("warning: %+v", ps)
+	}
+	if errs, err := e.queries.Check(e.ctx, e.viewer, sql, draft); err != nil || len(errs) != 0 {
+		t.Errorf("it runs: %+v %v", errs, err)
+	}
+}
+
 func TestAnalysisFromAChainedCellIsRefused(t *testing.T) {
 	e := newChainEnv(t)
 	an := analysis.NewService(e.engine, e.cfg, analysis.NewDependencies(e.engine), e.catalog, e.db.Tx(),
@@ -284,15 +356,15 @@ func TestAnalysisFromAChainedCellIsRefused(t *testing.T) {
 	an.UseCells(e.chains)
 	north := e.add(t, "north", "SELECT * FROM orders WHERE region = 'north'")
 	reader := e.add(t, "", "SELECT count(*) FROM north")
-	// orders is a table too, but below a cell named orders it reads the cell: as an analysis it would
-	// silently read the table instead.
+	if _, err := an.Create(e.ctx, e.editor, analysis.NewAnalysis{Name: "a_reader", CellID: null.IntFrom(reader.ID)}); apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "WITH") {
+		t.Errorf("reader: want refused, got %v", err)
+	}
+	// Below a cell named orders, orders is still the table: the cell reads no cell, so as an analysis
+	// it reads the same.
 	e.add(t, "orders", "SELECT * FROM orders WHERE amount > 10")
 	shadowed := e.add(t, "", "SELECT count(*) FROM orders")
-	for what, c := range map[string]entities.Cell{"reader": reader, "shadowed": shadowed} {
-		_, err := an.Create(e.ctx, e.editor, analysis.NewAnalysis{Name: "a_" + what, CellID: null.IntFrom(c.ID)})
-		if apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "WITH") {
-			t.Errorf("%s: want refused, got %v", what, err)
-		}
+	if _, err := an.Create(e.ctx, e.editor, analysis.NewAnalysis{Name: "a_shadowed", CellID: null.IntFrom(shadowed.ID)}); err != nil {
+		t.Errorf("shadowed: %v", err)
 	}
 	_, err := an.Create(e.ctx, e.editor, analysis.NewAnalysis{Name: "a_reader", CellID: null.IntFrom(reader.ID)})
 	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("cell %d (north)", north.ID)) {

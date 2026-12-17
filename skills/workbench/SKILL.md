@@ -98,6 +98,7 @@ workbench cells update 12 41 --name monthly_revenue
 workbench cells move 12 41 0                       # 0-based position
 workbench cells run 12 41                          # runs the cell's SQL with the notebook's params; an open notebook shows the result
 workbench cells reads 12                           # which SQL cells each SQL cell reads by name
+workbench cells conflicts                          # SQL cells named like a table (cells below read the table)
 workbench cells note 12 'March dips because of the outage on 2026-03-14.'   # markdown at the end
 workbench cells note 12 -- '- churn is up 3% since the EU plan change'
 workbench cells delete 12 44
@@ -106,7 +107,7 @@ workbench params set 12 country DE
 workbench params clear 12 country
 ```
 
-A SQL cell can read a SQL cell above it as a table: `SELECT region, sum(total) FROM paid_orders GROUP BY region` reads the cell named (or keyed) `paid_orders`. Running it runs the cells it reads as CTEs of one statement, with the notebook's parameters. Only cells above count, and a cell's name wins over a table of the same name for the cells below it; schema-qualify (`main.orders`) to mean the table. Name cells with plain identifiers (`--name paid_orders`) to build on them. `query run` doesn't know cells, nor do analyses: saving a cell that reads other cells as an analysis is refused; put what it reads in its `WITH` first.
+A SQL cell can read a SQL cell above it as a table: `SELECT region, sum(total) FROM paid_orders GROUP BY region` reads the cell named (or keyed) `paid_orders`. Running it runs the cells it reads as CTEs of one statement, with the notebook's parameters. Only cells above count, and a table (or view) wins over a cell of the same name: `FROM orders` reads the table even below a cell named `orders`, with a warning (in `cells reads` and `query check --cell`); rename the cell to read it. Name cells with plain identifiers (`--name paid_orders`) to build on them. `query run` doesn't know cells, nor do analyses: saving a cell that reads other cells as an analysis is refused; put what it reads in its `WITH` first.
 
 Run a SQL cell before you build a chart on it. When you finish, leave a short note that explains what you found.
 

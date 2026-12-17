@@ -148,6 +148,12 @@ func WithDefaults(sql string) string {
 	return replace(sql, func(_, typ string) string { return "CAST(NULL AS " + typ + ")" })
 }
 
+// WithDefaultsOrigin is WithDefaults, and the byte offset in sql of a byte offset of its rewrite.
+func WithDefaultsOrigin(sql string) (string, func(pos int) int) {
+	out, spans := replaceSpans(sql, func(_, typ string) string { return "CAST(NULL AS " + typ + ")" })
+	return out, func(pos int) int { return origin(spans, pos) }
+}
+
 // MacroParam is the table-macro parameter standing for placeholder name. Prefixed with $: inside a
 // macro, a parameter shadows a column of the same name, so {region:VARCHAR} filtering a region column
 // would otherwise compare the parameter with itself.

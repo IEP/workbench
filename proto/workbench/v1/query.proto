@@ -154,13 +154,14 @@ message CheckQueryRequest {
 }
 
 message CheckQueryResponse {
-  // At most one today: DuckDB stops at the first.
+  // At most one error today (DuckDB stops at the first), and any warnings.
   repeated QueryProblem problems = 1;
 }
 
 message QueryProblem {
-  // DuckDB's kind of error (Parser, Binder, Catalog…), or Invalid / Forbidden for the workbench's own
-  // refusals (one statement at a time, viewers run SELECT only, a cell read wrongly).
+  // DuckDB's kind of error (Parser, Binder, Catalog…), Invalid / Forbidden for the workbench's own
+  // refusals (one statement at a time, viewers run SELECT only, a cell read wrongly), or Warning for
+  // what runs but likely not as meant (a cell above named like a table the SQL reads: the table wins).
   string kind = 1;
   // DuckDB's message with its hints ("Candidate bindings: …"), without the LINE marker.
   string message = 2;

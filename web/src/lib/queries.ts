@@ -31,7 +31,8 @@ export const checkWebhookQuery = (ws: number) =>
 
 /** After anything that creates, changes or drops tables: every view of the catalog is stale. Checks run on refresh. */
 export function invalidateCatalog(qc: QueryClient, ws: number) {
-  for (const key of ['tables', 'sources', 'analyses', 'lineage', 'table', 'usage', 'macros', 'reference', 'checks', 'check-runs']) {
+  // Cell dependencies too: a table created or dropped changes which names read a cell.
+  for (const key of ['tables', 'sources', 'analyses', 'lineage', 'table', 'usage', 'macros', 'reference', 'checks', 'check-runs', 'cell-dependencies']) {
     void qc.invalidateQueries({ queryKey: [key, ws] })
   }
 }
