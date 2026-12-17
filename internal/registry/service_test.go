@@ -28,6 +28,7 @@ type env struct {
 	queries *query.Service
 	catalog *analysis.Catalog
 	svc     *Service
+	db      *store.DB
 }
 
 func setup(t *testing.T) env {
@@ -67,6 +68,7 @@ func setup(t *testing.T) env {
 		queries: query.NewService(engine, cfg),
 		catalog: catalog,
 		svc:     NewService(engine, catalog, store.NewEntityRepo(db), db.Tx()),
+		db:      db,
 	}
 }
 
@@ -351,6 +353,9 @@ func TestUsersTableKept(t *testing.T) {
 	}
 	_, err := e.svc.Seed(e.ctx, e.access)
 	refused("seed", err, "registry_aliases")
+	if !strings.Contains(err.Error(), `ALTER TABLE "registry_aliases" RENAME TO "my_registry_aliases"`) {
+		t.Fatalf("no rename statement: %v", err)
+	}
 	refused("panel use", e.svc.EnsureMirror(e.ctx, e.access.WorkspaceID()), "registry_aliases")
 	if got := e.rows(t, e.viewer, "SELECT alias FROM registry_aliases"); got != "mine" {
 		t.Fatalf("user's table changed: %q", got)
@@ -398,5 +403,22 @@ func TestUsersTableKept(t *testing.T) {
 	}
 	if _, err := e.catalog.Delete(e.ctx, e.access, "registry_group_members", false); err != nil {
 		t.Fatalf("the user's own table can be dropped: %v", err)
+	}
+}
+
+func TestAnalysisUnderACopysNameIsRenamedThroughTheWorkbench(t *testing.T) {
+	e := setup(t)
+	// Saved before the names were reserved.
+	e.sql(t, "CREATE VIEW registry_entities AS SELECT 1 AS one")
+	if _, err := store.NewAnalysisRepo(e.db).Create(e.ctx, entities.Analysis{
+		WorkspaceID: e.access.WorkspaceID(), Name: "registry_entities",
+		SQL: "SELECT 1 AS one", Materialization: entities.MaterializeView, DependsOn: []string{}, CreatedAt: entities.Now(), UpdatedAt: entities.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.svc.Seed(e.ctx, e.access)
+	if apperr.KindOf(err) != apperr.KindConflict || !strings.Contains(err.Error(), "workbench analyses rename registry_entities") ||
+		strings.Contains(err.Error(), "ALTER") {
+		t.Fatalf("want a workbench rename, got %v", err)
 	}
 }

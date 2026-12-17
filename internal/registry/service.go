@@ -7,6 +7,7 @@ package registry
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -124,7 +125,7 @@ func (s *Service) change(ctx context.Context, access entities.WorkspaceAccess, f
 		return err
 	}
 	if err := s.engine.Session(ctx, access.WorkspaceID(), duck.Trusted, refuseForeign); err != nil {
-		return err
+		return s.explainForeign(ctx, access.WorkspaceID(), err)
 	}
 	if err := s.tx.Execute(ctx, fn); err != nil {
 		return err
@@ -463,6 +464,9 @@ func (s *Service) ensureMirror(ctx context.Context, workspaceID int64) (bool, er
 		if err := s.engine.Session(ctx, workspaceID, duck.Trusted, func(ctx context.Context, ses *duck.Session) error {
 			return writeMirror(ctx, ses, reg)
 		}); err != nil {
+			if errors.As(err, new(*foreignError)) {
+				return false, s.explainForeign(ctx, workspaceID, err)
+			}
 			return false, fmt.Errorf("copy the entity registry into the workspace database: %w", err)
 		}
 		if data, err = s.engine.DataVersion(workspaceID); err != nil {
@@ -480,8 +484,15 @@ func stamp(rev int64) string {
 	return workspace.RegistryMarker + ", revision " + strconv.FormatInt(rev, 10)
 }
 
-// refuseForeign is a conflict naming each table or view that holds a copy's name but wasn't written by
-// the server (no marker): the copy is never written over it.
+// foreignError is a table or view (by name, with its DDL keyword) that holds a copy's name but wasn't
+// written by the server (no marker): the copy is never written over it.
+type foreignError struct{ names, what []string }
+
+func (e *foreignError) Error() string {
+	return "the workspace has its own " + strings.Join(e.names, ", ")
+}
+
+// refuseForeign is a foreignError if anything holds a copy's name without the marker.
 func refuseForeign(ctx context.Context, ses *duck.Session) error {
 	names := "'" + strings.Join(workspace.RegistryTables, "', '") + "'"
 	rows, err := ses.Query(ctx, `SELECT table_name, 'TABLE', coalesce(comment, '') FROM duckdb_tables()
@@ -494,7 +505,7 @@ func refuseForeign(ctx context.Context, ses *duck.Session) error {
 		return err
 	}
 	defer func() { _ = rows.Close() }()
-	var foreign, renames []string
+	var fe foreignError
 	for rows.Next() {
 		var name, what, comment string
 		if err := rows.Scan(&name, &what, &comment); err != nil {
@@ -503,22 +514,47 @@ func refuseForeign(ctx context.Context, ses *duck.Session) error {
 		if what == "TABLE" && workspace.IsRegistryCopy(name, comment) {
 			continue
 		}
-		foreign = append(foreign, name)
-		renames = append(renames, "ALTER "+what+" "+duck.Ident(name)+" RENAME TO "+duck.Ident("my_"+strings.ToLower(name)))
+		fe.names, fe.what = append(fe.names, name), append(fe.what, what)
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	if len(foreign) == 0 {
+	if len(fe.names) == 0 {
 		return nil
 	}
-	what, it := "a table named "+foreign[0]+", a name", "it"
-	if len(foreign) > 1 {
-		what, it = "tables named "+strings.Join(foreign, " and ")+", names", "them"
+	return &fe
+}
+
+// explainForeign turns a foreignError into a conflict that says how to free each name: an import or
+// analysis through the workbench (a raw ALTER would leave its record behind), anything else with SQL.
+func (s *Service) explainForeign(ctx context.Context, workspaceID int64, err error) error {
+	var fe *foreignError
+	if !errors.As(err, &fe) {
+		return err
+	}
+	kinds, kerr := s.catalog.Kinds(ctx, entities.WorkspaceAccess{Workspace: entities.Workspace{ID: workspaceID}})
+	if kerr != nil {
+		return kerr
+	}
+	var fixes []string
+	for i, name := range fe.names {
+		alt := duck.Ident("my_" + strings.ToLower(name))
+		switch kinds[name] {
+		case analysis.KindAnalysis:
+			fixes = append(fixes, fmt.Sprintf("rename the analysis %s (workbench analyses rename %s my_%s)", name, name, strings.ToLower(name)))
+		case analysis.KindSource:
+			fixes = append(fixes, fmt.Sprintf("import %s again under another name, then delete it", name))
+		default:
+			fixes = append(fixes, fmt.Sprintf("ALTER %s %s RENAME TO %s", fe.what[i], duck.Ident(name), alt))
+		}
+	}
+	what, it := "a table named "+fe.names[0]+", a name", "it"
+	if len(fe.names) > 1 {
+		what, it = "tables named "+strings.Join(fe.names, " and ")+", names", "them"
 	}
 	return apperr.Conflict("This workspace has %s the entity registry keeps its copy under. The registry won't "+
 		"touch your data, so registry panels and changes to the registry are refused until you rename %s: %s",
-		what, it, strings.Join(renames, "; "))
+		what, it, strings.Join(fixes, "; "))
 }
 
 // mirrorCurrent reports whether the three tables exist, are the server's, and the copy is of revision
