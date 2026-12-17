@@ -34,14 +34,14 @@ export WORKBENCH_WORKSPACE=sales                      # -w/--workspace, an id or
    workbench search revenue region      # where text appears: notebooks, cells, analyses, cubes, macros, tables, columns, notes
    workbench cubes list                 # agreed metrics, if the workspace defines any
    ```
-   Before you build something, search for existing work on it: `workbench search` matches case-insensitive substrings, every word must appear, and an argument quoted in the shell is one phrase (`workbench search 'CO2 from Energy'` finds SQL reading that sheet). Each hit says where it is (notebook and cell, analysis, table.column) with the matching line.
+   Before you build something, search for existing work on it: `workbench search` matches case-insensitive substrings, every word must appear, and an argument quoted in the shell is one phrase (`workbench search 'Net revenue'` finds SQL reading that metric). Each hit says where it is (notebook and cell, analysis, table.column) with the matching line.
 
    Notes on a table or column (`note:` lines and the NOTE column of `describe`) are caveats from the people who know the data: units, series breaks, what must not be summed. Follow them, and mention one when it affects the answer.
 
    If a cube defines the metric you're asked about, query it with `workbench cubes query` (see Cubes) instead of writing the SQL yourself: its measures are the workspace's agreed definitions.
 
    If no cube defines it yet, propose one to the person before you write the same SQL again, when:
-   - you're about to pivot long entity × year × measure data by hand (`max(value) FILTER (WHERE sheet = …)`): suggest `workbench cubes scaffold TABLE --panel`;
+   - you're about to pivot long entity × year × measure data by hand (`max(value) FILTER (WHERE metric = …)`): suggest `workbench cubes scaffold TABLE --panel`;
    - the metric you're computing already appears in other notebooks or analyses (`workbench search` shows it);
    - the person, or others, will ask about the metric again.
 
@@ -227,58 +227,58 @@ In `sql`, a bare column belongs to the cube. `{CUBE}` is the cube itself, `{memb
 
 ### Panels and modifiers
 
-A panel is a cube over a long table with one value per entity, year and measure (country × year × sheet → value). Its `panel:` block derives the dimensions `entity` and `year` (an integer, never truncated to a date) and one measure per measure value, so you never pivot with `max(value) FILTER (WHERE sheet = …)` by hand:
+A panel is a cube over a long table with one value per entity, year and measure (for example country × year × metric → value). Its `panel:` block derives the dimensions `entity` and `year` (an integer, never truncated to a date) and one measure per measure value, so you never pivot with `max(value) FILTER (WHERE metric = …)` by hand:
 
 ```sh
-workbench cubes scaffold ei_series --panel -o ei.yaml   # lists every measure value; guesses the columns unless given (--entity, --time, --measure, --value, --unit)
-workbench cubes apply -f ei.yaml
+workbench cubes scaffold kpi_long --panel -o kpi.yaml   # lists every measure value; guesses the columns unless given (--entity, --time, --measure, --value, --unit)
+workbench cubes apply -f kpi.yaml
 ```
 
 ```yaml
-name: ei
-sql_table: ei_series
+name: kpi
+sql_table: kpi_long
 panel:
   entity: country      # columns of the table
   time: year
-  measure: sheet
+  measure: metric
   value: value
-  measures:            # optional: values not listed are reachable by slug ("Wind generation" → ei.wind_generation)
-    co2: { from: "CO2 from Energy", unit: Mt }
-    ci:  { from: "Carbon intensity", unit: t/TJ, additive: false }   # never summed: refused over several entities
+  measures:            # optional: values not listed are reachable by slug ("Online revenue" → kpi.online_revenue)
+    revenue: { from: "Net revenue", unit: USD m }
+    margin:  { from: "Gross margin", unit: "%", additive: false }   # never summed: refused over several entities
 measures:
-  - {name: share_solar, type: number, sql: "100.0 * {solar_generation} / {electricity_generation}"}
+  - {name: online_share, type: number, sql: "100.0 * {online_revenue} / {revenue}"}
 ```
 
 A panel's measures take a modifier after a colon instead of hand-written window functions. Quote the ones with parentheses:
 
 ```sh
-workbench cubes query -m ei.co2 -m ei.co2:yoy -d ei.entity -d ei.year --filter 'ei.year>=2000'
-workbench cubes query -m 'ei.co2:index(1990)' -m ei.co2:rank -d ei.entity -d ei.year
-workbench cubes query -m 'ei.co2:cagr(2015,2025)' -m ei.co2:peak_year -d ei.entity --order 'ei.co2:cagr(2015,2025):desc'
-workbench cubes query -m 'ei.share_solar:years_between(1,10)' -d ei.entity
+workbench cubes query -m kpi.revenue -m kpi.revenue:yoy -d kpi.entity -d kpi.year --filter 'kpi.year>=2020'
+workbench cubes query -m 'kpi.revenue:index(2019)' -m kpi.revenue:rank -d kpi.entity -d kpi.year
+workbench cubes query -m 'kpi.revenue:cagr(2020,2025)' -m kpi.revenue:peak_year -d kpi.entity --order 'kpi.revenue:cagr(2020,2025):desc'
+workbench cubes query -m 'kpi.online_share:years_between(10,50)' -d kpi.entity
 ```
 
-- Per row, by year (needs `-d ei.year`): `yoy` (change from the previous year, %), `diff` (in the measure's unit), `index(1990)` (value ÷ 1990's × 100), `rank` (1 = largest among entities, per year; needs `-d ei.entity`), `share_of(ei.other)` (value ÷ another measure × 100; no year needed).
-- One row per entity: `cagr(2015,2025)` (%), `peak`, `peak_year` (the first on a tie), `first_year_above(10)`, `years_between(1,10)`.
-- Year filters apply after the modifiers, so a YoY for 2000 still compares with 1999 and `index(1990)` works with `ei.year>=2000`. A missing year gives NULL (no change across a gap), never a two-year change.
-- Per-row and per-entity modifiers go in separate queries; per-entity ones can't sit next to plain measures. Modifiers can't be filtered on; order by them with their full name. The result column is the measure with its modifier (`ei.co2:yoy`).
-- A measure marked `additive: false` is refused when a row would combine several entities: group by `ei.entity` or filter it to one entity.
+- Per row, by year (needs `-d kpi.year`): `yoy` (change from the previous year, %), `diff` (in the measure's unit), `index(2019)` (value ÷ 2019's × 100), `rank` (1 = largest among entities, per year; needs `-d kpi.entity`), `share_of(kpi.other)` (value ÷ another measure × 100; no year needed).
+- One row per entity: `cagr(2020,2025)` (%), `peak`, `peak_year` (the first on a tie), `first_year_above(10)`, `years_between(10,50)`.
+- Year filters apply after the modifiers, so a YoY for 2020 still compares with 2019 and `index(2019)` works with `kpi.year>=2020`. A missing year gives NULL (no change across a gap), never a two-year change.
+- Per-row and per-entity modifiers go in separate queries; per-entity ones can't sit next to plain measures. Modifiers can't be filtered on; order by them with their full name. The result column is the measure with its modifier (`kpi.revenue:yoy`).
+- A measure marked `additive: false` is refused when a row would combine several entities: group by `kpi.entity` or filter it to one entity.
 
 ### Entity registry
 
 The workspace keeps one list of entities (countries by ISO 3166 alpha-3 code, regions, aggregates), the names sources give them, and groups with year-bounded members. A panel with `entities: registry` resolves its entity names through it when queried, so two sources spelling a country differently share one code:
 
 ```sh
-workbench entities seed                                   # ISO countries with common aliases (Viet Nam, Türkiye/Turkey, Burma…), World, EU, ASEAN; safe to rerun
-workbench entities match ei_series --column country       # names the registry doesn't know, with near-miss suggestions
-workbench entities match ei_series --column country --add # accept each single suggestion as an alias
-workbench entities alias add COD Congo --source wb_pop    # an alias for one cube or table only
-workbench entities add EI_APAC "Asia Pacific (EI)" --kind region
-workbench entities group add sea6 --title SEA-6
+workbench entities seed                                   # ISO countries with common aliases (Viet Nam, Türkiye/Turkey, Czechia…), World, EU, ASEAN; safe to rerun
+workbench entities match kpi_long --column country        # names the registry doesn't know, with near-miss suggestions
+workbench entities match kpi_long --column country --add  # accept each single suggestion as an alias
+workbench entities alias add COD Congo --source crm_accounts   # an alias for one cube or table only
+workbench entities add LATAM "Latin America" --kind region
+workbench entities group add dach --title DACH
 workbench entities group join eu GBR --from 1973 --to 2019   # years included; leave one out for open-ended
-workbench entities import sea6.csv                        # header code,alias[,source] | group,code,from_year,to_year[,title] | code,name[,kind]
+workbench entities import dach.csv                        # header code,alias[,source] | group,code,from_year,to_year[,title] | code,name[,kind]
 workbench entities show VNM
-workbench cubes query -m ei.co2 -d ei.year --filter ei.group=sea6
+workbench cubes query -m kpi.revenue -d kpi.year --filter kpi.group=dach
 ```
 
 - In a registry panel `entity` is the code; `entity_name`, `entity_kind` (country, region, aggregate) and `group` are dimensions too. A name the registry doesn't know keeps its raw text, with no name or kind.

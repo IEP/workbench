@@ -57,7 +57,7 @@ type PanelMeasures []PanelMeasure
 // UnmarshalYAML reads the mapping in order; additive is true unless set.
 func (ms *PanelMeasures) UnmarshalYAML(n *yaml.Node) error {
 	if n.Kind != yaml.MappingNode {
-		return fmt.Errorf("line %d: panel measures are a mapping (co2: { from: \"CO2 from Energy\" })", n.Line)
+		return fmt.Errorf("line %d: panel measures are a mapping (revenue: { from: \"Net revenue\" })", n.Line)
 	}
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		k, v := n.Content[i], n.Content[i+1]

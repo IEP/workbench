@@ -187,7 +187,7 @@ func (s Schema) resolveModifier(full string) (modifier, error) {
 	return md, nil
 }
 
-// title is the modifier's column title, e.g. "CO2 (YoY %)".
+// title is the modifier's column title, e.g. "Revenue (YoY %)".
 func (md modifier) title() string {
 	t := md.base.title
 	switch md.name {

@@ -197,7 +197,7 @@ workbench --help
   Rows are keyed by a `_row_id` column; a refresh, refresh schedule or replacing import of an editable table is
   refused, since it would drop the edits.
 - `search WORDS…` finds where text appears (case-insensitive substrings; every word must match, a quoted argument is
-  one phrase): `workbench search 'CO2 from Energy'` lists the cells and analyses reading that sheet.
+  one phrase): `workbench search 'Net revenue'` lists the cells and analyses reading that metric.
 - `notebooks push DIR` and `notebooks pull NOTEBOOK DIR` keep a notebook as a folder of `.sql`, `.md`, `.chart.yaml` and
   `.cube.json` files (plus `notebook.yaml`), matched to cells by a per-notebook key, so notebooks can live in git.
 - Not offered on purpose: creating connections (their secrets would pass through an agent), dropping cubes, and
@@ -366,7 +366,7 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   otherwise the cube's own tables answer. Renaming or dropping a table a cube reads is refused, as for analyses.
   A **panel** (`panel:` block, `panel.go`) derives `entity`, an integer `year` and one `sum(value) FILTER (WHERE
   measure = …)` measure per measure value (`max` and never combined over entities when `additive: false`); values
-  not listed resolve by slug in SQL. Measure **modifiers** (`modifier.go`, `ei.co2:yoy`) wrap the ordinary query
+  not listed resolve by slug in SQL. Measure **modifiers** (`modifier.go`, `kpi.revenue:yoy`) wrap the ordinary query
   as stage 1 (still served by pre-aggregations) in a CTE: per-row windows partitioned by every dimension but the
   year, with NULL across a missing year, then year filters, order and limit; or a per-entity GROUP BY. With
   `entities: registry` (`registry.go`) the cube's rows are a subquery joining the **entity registry**

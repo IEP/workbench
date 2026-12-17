@@ -320,7 +320,7 @@ func (t *Tools) describeCube(ctx context.Context, access entities.WorkspaceAcces
 		case p.Registry():
 			fmt.Fprintf(&sb, "Entities resolve through the workspace's entity registry: %[1]s.entity is the registry code (IDN), "+
 				"%[1]s.entity_name its name, %[1]s.entity_kind country, region or aggregate, and %[1]s.group a registry group "+
-				"(filter %[1]s.group equals sea6; memberships hold for their years). The entities tool looks up codes and groups. "+
+				"(filter %[1]s.group equals eu; memberships hold for their years). The entities tool looks up codes and groups. "+
 				"Additive measures summed over entities add up countries only, unless the query groups or filters by %[1]s.entity_kind.\n", m.Name)
 		case strings.TrimSpace(p.KindColumn) != "":
 			fmt.Fprintf(&sb, "%[1]s.entity_kind says what each entity is (countries, regions, totals): summing an additive measure "+

@@ -161,7 +161,7 @@ func (t *Tools) Specs() []ToolSpec {
 				"cube.entity by code and cube.group by group name. With no arguments: counts and the groups.",
 			Properties: []Property{
 				{Name: "query", Schema: prop("string", "A name, alias or code (Viet Nam, VNM); matches containing it too")},
-				{Name: "group", Schema: prop("string", "A group name (sea6, eu): list its members")},
+				{Name: "group", Schema: prop("string", "A group name (eu, asean): list its members")},
 			},
 		})
 	}

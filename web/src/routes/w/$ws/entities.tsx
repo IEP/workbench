@@ -512,8 +512,9 @@ function EntityDialog({ wsId, onClose, onDone }: { wsId: number; onClose: () => 
 }
 
 const IMPORT_EXAMPLE = `group,code,from_year,to_year,title
-sea6,IDN,,,SEA-6
-sea6,VNM,,,`
+dach,DEU,,,DACH
+dach,AUT,,,
+dach,CHE,,,`
 
 function ImportDialog({ wsId, onClose, onDone }: { wsId: number; onClose: () => void; onDone: () => void }) {
   const [csv, setCsv] = useState('')
