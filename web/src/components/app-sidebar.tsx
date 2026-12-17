@@ -3,7 +3,7 @@ import { Link, useMatchRoute, useNavigate, useParams, useRouter } from '@tanstac
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BoxIcon, ChevronRightIcon, ChevronsUpDownIcon, DatabaseIcon, EyeIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon,
-  FolderPlusIcon, GitForkIcon, HomeIcon, KeyRoundIcon, LogOutIcon, MoreHorizontalIcon, PlusIcon, ShieldIcon, TableIcon,
+  FolderPlusIcon, GitForkIcon, HomeIcon, KeyRoundIcon, LogOutIcon, MoreHorizontalIcon, PlusIcon, ShieldIcon, SquareFunctionIcon, TableIcon,
   TerminalSquareIcon, TriangleAlertIcon, UploadIcon, UsersIcon, WorkflowIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -57,6 +57,7 @@ const DESTINATIONS = [
   { to: '/w/$ws/sql', label: 'SQL console', icon: TerminalSquareIcon },
   { to: '/w/$ws/explore', label: 'Explore', icon: BoxIcon },
   { to: '/w/$ws/lineage', label: 'Lineage', icon: GitForkIcon },
+  { to: '/w/$ws/macros', label: 'Macros', icon: SquareFunctionIcon },
   { to: '/w/$ws/settings', label: 'Members & settings', icon: UsersIcon },
 ] as const
 

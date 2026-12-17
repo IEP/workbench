@@ -165,6 +165,14 @@ type ImportDraft struct {
 	ExpiresAt   time.Time
 }
 
+type MacroNote struct {
+	WorkspaceID int64
+	MacroName   string
+	Description string
+	UpdatedBy   null.Int
+	UpdatedAt   time.Time
+}
+
 type Membership struct {
 	WorkspaceID int64
 	UserID      int64

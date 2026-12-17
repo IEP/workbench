@@ -131,7 +131,7 @@
     set of shared functions such as yoy() or cagr().
   category: [authoring, modeling, governance]
   priority: low
-  done: false
+  done: true
 
 - name: Plain-language questions over cubes for viewers
   description: >-

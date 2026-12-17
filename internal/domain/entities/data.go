@@ -175,6 +175,16 @@ type AIThread struct {
 	UpdatedAt time.Time
 }
 
+// MacroNote is a note on a workspace macro (a shared function such as yoy(a, b)): what it computes and
+// how to call it.
+type MacroNote struct {
+	WorkspaceID int64
+	Macro       string
+	Description string
+	UpdatedBy   null.Int
+	UpdatedAt   time.Time
+}
+
 // TableNote is a note on a workspace table or one of its columns: a caveat, a unit, how it may be
 // summed. Column "" is the table's own note.
 type TableNote struct {

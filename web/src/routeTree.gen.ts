@@ -17,6 +17,7 @@ import { Route as WWsAccountRouteImport } from './routes/w/$ws/account'
 import { Route as WWsAdminRouteImport } from './routes/w/$ws/admin'
 import { Route as WWsExploreRouteImport } from './routes/w/$ws/explore'
 import { Route as WWsLineageRouteImport } from './routes/w/$ws/lineage'
+import { Route as WWsMacrosRouteImport } from './routes/w/$ws/macros'
 import { Route as WWsSettingsRouteImport } from './routes/w/$ws/settings'
 import { Route as WWsSourcesRouteImport } from './routes/w/$ws/sources'
 import { Route as WWsSqlRouteImport } from './routes/w/$ws/sql'
@@ -65,6 +66,11 @@ const WWsExploreRoute = WWsExploreRouteImport.update({
 const WWsLineageRoute = WWsLineageRouteImport.update({
   id: '/lineage',
   path: '/lineage',
+  getParentRoute: () => WWsRouteRoute,
+} as any)
+const WWsMacrosRoute = WWsMacrosRouteImport.update({
+  id: '/macros',
+  path: '/macros',
   getParentRoute: () => WWsRouteRoute,
 } as any)
 const WWsSettingsRoute = WWsSettingsRouteImport.update({
@@ -121,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/w/$ws/admin': typeof WWsAdminRoute
   '/w/$ws/explore': typeof WWsExploreRoute
   '/w/$ws/lineage': typeof WWsLineageRoute
+  '/w/$ws/macros': typeof WWsMacrosRoute
   '/w/$ws/settings': typeof WWsSettingsRoute
   '/w/$ws/sources': typeof WWsSourcesRoute
   '/w/$ws/sql': typeof WWsSqlRoute
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/w/$ws/admin': typeof WWsAdminRoute
   '/w/$ws/explore': typeof WWsExploreRoute
   '/w/$ws/lineage': typeof WWsLineageRoute
+  '/w/$ws/macros': typeof WWsMacrosRoute
   '/w/$ws/settings': typeof WWsSettingsRoute
   '/w/$ws/sources': typeof WWsSourcesRoute
   '/w/$ws/sql': typeof WWsSqlRoute
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/w/$ws/admin': typeof WWsAdminRoute
   '/w/$ws/explore': typeof WWsExploreRoute
   '/w/$ws/lineage': typeof WWsLineageRoute
+  '/w/$ws/macros': typeof WWsMacrosRoute
   '/w/$ws/settings': typeof WWsSettingsRoute
   '/w/$ws/sources': typeof WWsSourcesRoute
   '/w/$ws/sql': typeof WWsSqlRoute
@@ -180,6 +189,7 @@ export interface FileRouteTypes {
     | '/w/$ws/admin'
     | '/w/$ws/explore'
     | '/w/$ws/lineage'
+    | '/w/$ws/macros'
     | '/w/$ws/settings'
     | '/w/$ws/sources'
     | '/w/$ws/sql'
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/w/$ws/admin'
     | '/w/$ws/explore'
     | '/w/$ws/lineage'
+    | '/w/$ws/macros'
     | '/w/$ws/settings'
     | '/w/$ws/sources'
     | '/w/$ws/sql'
@@ -217,6 +228,7 @@ export interface FileRouteTypes {
     | '/w/$ws/admin'
     | '/w/$ws/explore'
     | '/w/$ws/lineage'
+    | '/w/$ws/macros'
     | '/w/$ws/settings'
     | '/w/$ws/sources'
     | '/w/$ws/sql'
@@ -293,6 +305,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WWsLineageRouteImport
       parentRoute: typeof WWsRouteRoute
     }
+    '/w/$ws/macros': {
+      id: '/w/$ws/macros'
+      path: '/macros'
+      fullPath: '/w/$ws/macros'
+      preLoaderRoute: typeof WWsMacrosRouteImport
+      parentRoute: typeof WWsRouteRoute
+    }
     '/w/$ws/settings': {
       id: '/w/$ws/settings'
       path: '/settings'
@@ -364,6 +383,7 @@ interface WWsRouteRouteChildren {
   WWsAdminRoute: typeof WWsAdminRoute
   WWsExploreRoute: typeof WWsExploreRoute
   WWsLineageRoute: typeof WWsLineageRoute
+  WWsMacrosRoute: typeof WWsMacrosRoute
   WWsSettingsRoute: typeof WWsSettingsRoute
   WWsSourcesRoute: typeof WWsSourcesRoute
   WWsSqlRoute: typeof WWsSqlRoute
@@ -381,6 +401,7 @@ const WWsRouteRouteChildren: WWsRouteRouteChildren = {
   WWsAdminRoute: WWsAdminRoute,
   WWsExploreRoute: WWsExploreRoute,
   WWsLineageRoute: WWsLineageRoute,
+  WWsMacrosRoute: WWsMacrosRoute,
   WWsSettingsRoute: WWsSettingsRoute,
   WWsSourcesRoute: WWsSourcesRoute,
   WWsSqlRoute: WWsSqlRoute,

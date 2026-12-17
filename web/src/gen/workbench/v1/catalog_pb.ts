@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/catalog.proto.
  */
 export const file_workbench_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("Chp3b3JrYmVuY2gvdjEvY2F0YWxvZy5wcm90bxIMd29ya2JlbmNoLnYxIioKEkxpc3RTb3VyY2VzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiPAoTTGlzdFNvdXJjZXNSZXNwb25zZRIlCgdzb3VyY2VzGAEgAygLMhQud29ya2JlbmNoLnYxLlNvdXJjZSI/ChRSZWZyZXNoU291cmNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEQoJc291cmNlX2lkGAIgASgDIj0KFVJlZnJlc2hTb3VyY2VSZXNwb25zZRIkCgZzb3VyY2UYASABKAsyFC53b3JrYmVuY2gudjEuU291cmNlIpwBCg9SZWZyZXNoU2NoZWR1bGUSGgoNZXZlcnlfbWludXRlcxgBIAEoBUgAiAEBEjMKD2xhc3RfYXR0ZW1wdF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoKbGFzdF9lcnJvchgDIAEoCUgBiAEBQhAKDl9ldmVyeV9taW51dGVzQg0KC19sYXN0X2Vycm9yIs4CCgtBbmFseXNpc1JlZhIKCgJpZBgBIAEoAxI2Cg9tYXRlcmlhbGl6YXRpb24YAiABKA4yHS53b3JrYmVuY2gudjEuTWF0ZXJpYWxpemF0aW9uEgsKA3NxbBgDIAEoCRIwCgxyZWZyZXNoZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKBnBhcmFtcxgFIAMoCzIlLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZi5QYXJhbXNFbnRyeRIsCgZzdGF0dXMYBiABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXMSGAoLc3RhdHVzX25vdGUYByABKAlIAIgBARotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg4KDF9zdGF0dXNfbm90ZSKNAwoLVGFibGVEZXRhaWwSDAoEbmFtZRgBIAEoCRIlCgRraW5kGAIgASgOMhcud29ya2JlbmNoLnYxLlRhYmxlS2luZBIOCgZlbmdpbmUYAyABKAkSEQoEcm93cxgEIAEoA0gAiAEBEhIKBWJ5dGVzGAUgASgDSAGIAQESJQoHY29sdW1ucxgGIAMoCzIULndvcmtiZW5jaC52MS5Db2x1bW4SJAoGc291cmNlGAcgASgLMhQud29ya2JlbmNoLnYxLlNvdXJjZRIrCghhbmFseXNpcxgIIAEoCzIZLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZhISCgpkZXBlbmRzX29uGAkgAygJEg8KB3VzZWRfYnkYCiADKAkSLwoIc2NoZWR1bGUYCyABKAsyHS53b3JrYmVuY2gudjEuUmVmcmVzaFNjaGVkdWxlEhEKBGN1YmUYDCABKAlIAogBARITCgtkZXNjcmlwdGlvbhgNIAEoCUIHCgVfcm93c0IICgZfYnl0ZXNCBwoFX2N1YmUiNQoPR2V0VGFibGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIjwKEEdldFRhYmxlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwiKgoKVmFsdWVDb3VudBINCgV2YWx1ZRgBIAEoCRINCgVjb3VudBgCIAEoAyLiAQoNQ29sdW1uUHJvZmlsZRIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDQoFbnVsbHMYAyABKAMSEAoIZGlzdGluY3QYBCABKAMSEAoDbWluGAUgASgJSACIAQESEAoDbWF4GAYgASgJSAGIAQESEQoJcXVhcnRpbGVzGAcgAygBEhUKDWhhc19xdWFydGlsZXMYCCABKAgSJQoDdG9wGAkgAygLMhgud29ya2JlbmNoLnYxLlZhbHVlQ291bnQSDwoHaGFzX3RvcBgKIAEoCEIGCgRfbWluQgYKBF9tYXgiOQoTUHJvZmlsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCSJjChRQcm9maWxlVGFibGVSZXNwb25zZRIMCgRyb3dzGAEgASgDEg8KB3NhbXBsZWQYAiABKAgSLAoHY29sdW1ucxgDIAMoCzIbLndvcmtiZW5jaC52MS5Db2x1bW5Qcm9maWxlIjkKE1JlZnJlc2hUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkiJwoUUmVmcmVzaFRhYmxlUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCSJoChRTY2hlZHVsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIaCg1ldmVyeV9taW51dGVzGAMgASgFSACIAQFCEAoOX2V2ZXJ5X21pbnV0ZXMiSAoVU2NoZWR1bGVUYWJsZVJlc3BvbnNlEi8KCHNjaGVkdWxlGAEgASgLMh0ud29ya2JlbmNoLnYxLlJlZnJlc2hTY2hlZHVsZSJJChJEZWxldGVUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDwoHY2FzY2FkZRgDIAEoCCImChNEZWxldGVUYWJsZVJlc3BvbnNlEg8KB2Ryb3BwZWQYASADKAkivAEKC0xpbmVhZ2VOb2RlEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSDQoFbGFiZWwYAyABKAkSEwoGZGV0YWlsGAQgASgJSACIAQESDgoGYnJva2VuGAYgASgIEhEKBHJvd3MYByABKANIAYgBARIsCgZzdGF0dXMYCCABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXNCCQoHX2RldGFpbEIHCgVfcm93c0oECAUQBlIEbGl2ZSInCgtMaW5lYWdlRWRnZRIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIikKEUdldExpbmVhZ2VSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyJoChJHZXRMaW5lYWdlUmVzcG9uc2USKAoFbm9kZXMYASADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZU5vZGUSKAoFZWRnZXMYAiADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZUVkZ2UibwoTU2V0VGFibGVOb3RlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDQoFdGFibGUYAiABKAkSEwoGY29sdW1uGAMgASgJSACIAQESEwoLZGVzY3JpcHRpb24YBCABKAlCCQoHX2NvbHVtbiJAChRTZXRUYWJsZU5vdGVSZXNwb25zZRIoCgV0YWJsZRgBIAEoCzIZLndvcmtiZW5jaC52MS5UYWJsZURldGFpbDKhBgoOQ2F0YWxvZ1NlcnZpY2USVwoLTGlzdFNvdXJjZXMSIC53b3JrYmVuY2gudjEuTGlzdFNvdXJjZXNSZXF1ZXN0GiEud29ya2JlbmNoLnYxLkxpc3RTb3VyY2VzUmVzcG9uc2UiA5ACARJYCg1SZWZyZXNoU291cmNlEiIud29ya2JlbmNoLnYxLlJlZnJlc2hTb3VyY2VSZXF1ZXN0GiMud29ya2JlbmNoLnYxLlJlZnJlc2hTb3VyY2VSZXNwb25zZRJOCghHZXRUYWJsZRIdLndvcmtiZW5jaC52MS5HZXRUYWJsZVJlcXVlc3QaHi53b3JrYmVuY2gudjEuR2V0VGFibGVSZXNwb25zZSIDkAIBEloKDFByb2ZpbGVUYWJsZRIhLndvcmtiZW5jaC52MS5Qcm9maWxlVGFibGVSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlByb2ZpbGVUYWJsZVJlc3BvbnNlIgOQAgESVQoMUmVmcmVzaFRhYmxlEiEud29ya2JlbmNoLnYxLlJlZnJlc2hUYWJsZVJlcXVlc3QaIi53b3JrYmVuY2gudjEuUmVmcmVzaFRhYmxlUmVzcG9uc2USWAoNU2NoZWR1bGVUYWJsZRIiLndvcmtiZW5jaC52MS5TY2hlZHVsZVRhYmxlUmVxdWVzdBojLndvcmtiZW5jaC52MS5TY2hlZHVsZVRhYmxlUmVzcG9uc2USUgoLRGVsZXRlVGFibGUSIC53b3JrYmVuY2gudjEuRGVsZXRlVGFibGVSZXF1ZXN0GiEud29ya2JlbmNoLnYxLkRlbGV0ZVRhYmxlUmVzcG9uc2USVQoMU2V0VGFibGVOb3RlEiEud29ya2JlbmNoLnYxLlNldFRhYmxlTm90ZVJlcXVlc3QaIi53b3JrYmVuY2gudjEuU2V0VGFibGVOb3RlUmVzcG9uc2USVAoKR2V0TGluZWFnZRIfLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVxdWVzdBogLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVzcG9uc2UiA5ACAUI3WjVnaXRodWIuY29tL0lFUC93b3JrYmVuY2gvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chp3b3JrYmVuY2gvdjEvY2F0YWxvZy5wcm90bxIMd29ya2JlbmNoLnYxIioKEkxpc3RTb3VyY2VzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiPAoTTGlzdFNvdXJjZXNSZXNwb25zZRIlCgdzb3VyY2VzGAEgAygLMhQud29ya2JlbmNoLnYxLlNvdXJjZSI/ChRSZWZyZXNoU291cmNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEQoJc291cmNlX2lkGAIgASgDIj0KFVJlZnJlc2hTb3VyY2VSZXNwb25zZRIkCgZzb3VyY2UYASABKAsyFC53b3JrYmVuY2gudjEuU291cmNlIpwBCg9SZWZyZXNoU2NoZWR1bGUSGgoNZXZlcnlfbWludXRlcxgBIAEoBUgAiAEBEjMKD2xhc3RfYXR0ZW1wdF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoKbGFzdF9lcnJvchgDIAEoCUgBiAEBQhAKDl9ldmVyeV9taW51dGVzQg0KC19sYXN0X2Vycm9yIs4CCgtBbmFseXNpc1JlZhIKCgJpZBgBIAEoAxI2Cg9tYXRlcmlhbGl6YXRpb24YAiABKA4yHS53b3JrYmVuY2gudjEuTWF0ZXJpYWxpemF0aW9uEgsKA3NxbBgDIAEoCRIwCgxyZWZyZXNoZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKBnBhcmFtcxgFIAMoCzIlLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZi5QYXJhbXNFbnRyeRIsCgZzdGF0dXMYBiABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXMSGAoLc3RhdHVzX25vdGUYByABKAlIAIgBARotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg4KDF9zdGF0dXNfbm90ZSKNAwoLVGFibGVEZXRhaWwSDAoEbmFtZRgBIAEoCRIlCgRraW5kGAIgASgOMhcud29ya2JlbmNoLnYxLlRhYmxlS2luZBIOCgZlbmdpbmUYAyABKAkSEQoEcm93cxgEIAEoA0gAiAEBEhIKBWJ5dGVzGAUgASgDSAGIAQESJQoHY29sdW1ucxgGIAMoCzIULndvcmtiZW5jaC52MS5Db2x1bW4SJAoGc291cmNlGAcgASgLMhQud29ya2JlbmNoLnYxLlNvdXJjZRIrCghhbmFseXNpcxgIIAEoCzIZLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZhISCgpkZXBlbmRzX29uGAkgAygJEg8KB3VzZWRfYnkYCiADKAkSLwoIc2NoZWR1bGUYCyABKAsyHS53b3JrYmVuY2gudjEuUmVmcmVzaFNjaGVkdWxlEhEKBGN1YmUYDCABKAlIAogBARITCgtkZXNjcmlwdGlvbhgNIAEoCUIHCgVfcm93c0IICgZfYnl0ZXNCBwoFX2N1YmUiNQoPR2V0VGFibGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIjwKEEdldFRhYmxlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwiKgoKVmFsdWVDb3VudBINCgV2YWx1ZRgBIAEoCRINCgVjb3VudBgCIAEoAyLiAQoNQ29sdW1uUHJvZmlsZRIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDQoFbnVsbHMYAyABKAMSEAoIZGlzdGluY3QYBCABKAMSEAoDbWluGAUgASgJSACIAQESEAoDbWF4GAYgASgJSAGIAQESEQoJcXVhcnRpbGVzGAcgAygBEhUKDWhhc19xdWFydGlsZXMYCCABKAgSJQoDdG9wGAkgAygLMhgud29ya2JlbmNoLnYxLlZhbHVlQ291bnQSDwoHaGFzX3RvcBgKIAEoCEIGCgRfbWluQgYKBF9tYXgiOQoTUHJvZmlsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCSJjChRQcm9maWxlVGFibGVSZXNwb25zZRIMCgRyb3dzGAEgASgDEg8KB3NhbXBsZWQYAiABKAgSLAoHY29sdW1ucxgDIAMoCzIbLndvcmtiZW5jaC52MS5Db2x1bW5Qcm9maWxlIjkKE1JlZnJlc2hUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkiJwoUUmVmcmVzaFRhYmxlUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCSJoChRTY2hlZHVsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIaCg1ldmVyeV9taW51dGVzGAMgASgFSACIAQFCEAoOX2V2ZXJ5X21pbnV0ZXMiSAoVU2NoZWR1bGVUYWJsZVJlc3BvbnNlEi8KCHNjaGVkdWxlGAEgASgLMh0ud29ya2JlbmNoLnYxLlJlZnJlc2hTY2hlZHVsZSJJChJEZWxldGVUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDwoHY2FzY2FkZRgDIAEoCCImChNEZWxldGVUYWJsZVJlc3BvbnNlEg8KB2Ryb3BwZWQYASADKAkivAEKC0xpbmVhZ2VOb2RlEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSDQoFbGFiZWwYAyABKAkSEwoGZGV0YWlsGAQgASgJSACIAQESDgoGYnJva2VuGAYgASgIEhEKBHJvd3MYByABKANIAYgBARIsCgZzdGF0dXMYCCABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXNCCQoHX2RldGFpbEIHCgVfcm93c0oECAUQBlIEbGl2ZSInCgtMaW5lYWdlRWRnZRIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIikKEUdldExpbmVhZ2VSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyJoChJHZXRMaW5lYWdlUmVzcG9uc2USKAoFbm9kZXMYASADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZU5vZGUSKAoFZWRnZXMYAiADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZUVkZ2UiNAoOTWFjcm9TaWduYXR1cmUSDgoGcGFyYW1zGAEgAygJEhIKCmRlZmluaXRpb24YAiABKAkigAEKBU1hY3JvEgwKBG5hbWUYASABKAkSMAoKc2lnbmF0dXJlcxgCIAMoCzIcLndvcmtiZW5jaC52MS5NYWNyb1NpZ25hdHVyZRITCgtkZXNjcmlwdGlvbhgDIAEoCRIPCgd1c2VkX2J5GAQgAygJEhEKCW5vdGVib29rcxgFIAMoCSIpChFMaXN0TWFjcm9zUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiOQoSTGlzdE1hY3Jvc1Jlc3BvbnNlEiMKBm1hY3JvcxgBIAMoCzITLndvcmtiZW5jaC52MS5NYWNybyJOChNTZXRNYWNyb05vdGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIjoKFFNldE1hY3JvTm90ZVJlc3BvbnNlEiIKBW1hY3JvGAEgASgLMhMud29ya2JlbmNoLnYxLk1hY3JvIm8KE1NldFRhYmxlTm90ZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEg0KBXRhYmxlGAIgASgJEhMKBmNvbHVtbhgDIAEoCUgAiAEBEhMKC2Rlc2NyaXB0aW9uGAQgASgJQgkKB19jb2x1bW4iQAoUU2V0VGFibGVOb3RlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwyzgcKDkNhdGFsb2dTZXJ2aWNlElcKC0xpc3RTb3VyY2VzEiAud29ya2JlbmNoLnYxLkxpc3RTb3VyY2VzUmVxdWVzdBohLndvcmtiZW5jaC52MS5MaXN0U291cmNlc1Jlc3BvbnNlIgOQAgESWAoNUmVmcmVzaFNvdXJjZRIiLndvcmtiZW5jaC52MS5SZWZyZXNoU291cmNlUmVxdWVzdBojLndvcmtiZW5jaC52MS5SZWZyZXNoU291cmNlUmVzcG9uc2USTgoIR2V0VGFibGUSHS53b3JrYmVuY2gudjEuR2V0VGFibGVSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLkdldFRhYmxlUmVzcG9uc2UiA5ACARJaCgxQcm9maWxlVGFibGUSIS53b3JrYmVuY2gudjEuUHJvZmlsZVRhYmxlUmVxdWVzdBoiLndvcmtiZW5jaC52MS5Qcm9maWxlVGFibGVSZXNwb25zZSIDkAIBElUKDFJlZnJlc2hUYWJsZRIhLndvcmtiZW5jaC52MS5SZWZyZXNoVGFibGVSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlJlZnJlc2hUYWJsZVJlc3BvbnNlElgKDVNjaGVkdWxlVGFibGUSIi53b3JrYmVuY2gudjEuU2NoZWR1bGVUYWJsZVJlcXVlc3QaIy53b3JrYmVuY2gudjEuU2NoZWR1bGVUYWJsZVJlc3BvbnNlElIKC0RlbGV0ZVRhYmxlEiAud29ya2JlbmNoLnYxLkRlbGV0ZVRhYmxlUmVxdWVzdBohLndvcmtiZW5jaC52MS5EZWxldGVUYWJsZVJlc3BvbnNlElUKDFNldFRhYmxlTm90ZRIhLndvcmtiZW5jaC52MS5TZXRUYWJsZU5vdGVSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlNldFRhYmxlTm90ZVJlc3BvbnNlElQKCkxpc3RNYWNyb3MSHy53b3JrYmVuY2gudjEuTGlzdE1hY3Jvc1JlcXVlc3QaIC53b3JrYmVuY2gudjEuTGlzdE1hY3Jvc1Jlc3BvbnNlIgOQAgESVQoMU2V0TWFjcm9Ob3RlEiEud29ya2JlbmNoLnYxLlNldE1hY3JvTm90ZVJlcXVlc3QaIi53b3JrYmVuY2gudjEuU2V0TWFjcm9Ob3RlUmVzcG9uc2USVAoKR2V0TGluZWFnZRIfLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVxdWVzdBogLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVzcG9uc2UiA5ACAUI3WjVnaXRodWIuY29tL0lFUC93b3JrYmVuY2gvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.ListSourcesRequest
@@ -671,6 +671,155 @@ export const GetLineageResponseSchema: GenMessage<GetLineageResponse> = /*@__PUR
   messageDesc(file_workbench_v1_catalog, 22);
 
 /**
+ * @generated from message workbench.v1.MacroSignature
+ */
+export type MacroSignature = Message<"workbench.v1.MacroSignature"> & {
+  /**
+   * @generated from field: repeated string params = 1;
+   */
+  params: string[];
+
+  /**
+   * The expression it expands to, as DuckDB prints it.
+   *
+   * @generated from field: string definition = 2;
+   */
+  definition: string;
+};
+
+/**
+ * Describes the message workbench.v1.MacroSignature.
+ * Use `create(MacroSignatureSchema)` to create a new message.
+ */
+export const MacroSignatureSchema: GenMessage<MacroSignature> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 23);
+
+/**
+ * @generated from message workbench.v1.Macro
+ */
+export type Macro = Message<"workbench.v1.Macro"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * One per overload, fewest parameters first.
+   *
+   * @generated from field: repeated workbench.v1.MacroSignature signatures = 2;
+   */
+  signatures: MacroSignature[];
+
+  /**
+   * The macro's note; empty when it has none.
+   *
+   * @generated from field: string description = 3;
+   */
+  description: string;
+
+  /**
+   * The analyses whose SQL calls it.
+   *
+   * @generated from field: repeated string used_by = 4;
+   */
+  usedBy: string[];
+
+  /**
+   * The notebooks with a SQL cell that calls it, by title. Cubes aren't searched.
+   *
+   * @generated from field: repeated string notebooks = 5;
+   */
+  notebooks: string[];
+};
+
+/**
+ * Describes the message workbench.v1.Macro.
+ * Use `create(MacroSchema)` to create a new message.
+ */
+export const MacroSchema: GenMessage<Macro> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 24);
+
+/**
+ * @generated from message workbench.v1.ListMacrosRequest
+ */
+export type ListMacrosRequest = Message<"workbench.v1.ListMacrosRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+};
+
+/**
+ * Describes the message workbench.v1.ListMacrosRequest.
+ * Use `create(ListMacrosRequestSchema)` to create a new message.
+ */
+export const ListMacrosRequestSchema: GenMessage<ListMacrosRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 25);
+
+/**
+ * @generated from message workbench.v1.ListMacrosResponse
+ */
+export type ListMacrosResponse = Message<"workbench.v1.ListMacrosResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.Macro macros = 1;
+   */
+  macros: Macro[];
+};
+
+/**
+ * Describes the message workbench.v1.ListMacrosResponse.
+ * Use `create(ListMacrosResponseSchema)` to create a new message.
+ */
+export const ListMacrosResponseSchema: GenMessage<ListMacrosResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 26);
+
+/**
+ * @generated from message workbench.v1.SetMacroNoteRequest
+ */
+export type SetMacroNoteRequest = Message<"workbench.v1.SetMacroNoteRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * At most 2000 characters; empty deletes the note.
+   *
+   * @generated from field: string description = 3;
+   */
+  description: string;
+};
+
+/**
+ * Describes the message workbench.v1.SetMacroNoteRequest.
+ * Use `create(SetMacroNoteRequestSchema)` to create a new message.
+ */
+export const SetMacroNoteRequestSchema: GenMessage<SetMacroNoteRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 27);
+
+/**
+ * @generated from message workbench.v1.SetMacroNoteResponse
+ */
+export type SetMacroNoteResponse = Message<"workbench.v1.SetMacroNoteResponse"> & {
+  /**
+   * @generated from field: workbench.v1.Macro macro = 1;
+   */
+  macro?: Macro | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.SetMacroNoteResponse.
+ * Use `create(SetMacroNoteResponseSchema)` to create a new message.
+ */
+export const SetMacroNoteResponseSchema: GenMessage<SetMacroNoteResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 28);
+
+/**
  * @generated from message workbench.v1.SetTableNoteRequest
  */
 export type SetTableNoteRequest = Message<"workbench.v1.SetTableNoteRequest"> & {
@@ -704,7 +853,7 @@ export type SetTableNoteRequest = Message<"workbench.v1.SetTableNoteRequest"> & 
  * Use `create(SetTableNoteRequestSchema)` to create a new message.
  */
 export const SetTableNoteRequestSchema: GenMessage<SetTableNoteRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_catalog, 23);
+  messageDesc(file_workbench_v1_catalog, 29);
 
 /**
  * @generated from message workbench.v1.SetTableNoteResponse
@@ -721,7 +870,7 @@ export type SetTableNoteResponse = Message<"workbench.v1.SetTableNoteResponse"> 
  * Use `create(SetTableNoteResponseSchema)` to create a new message.
  */
 export const SetTableNoteResponseSchema: GenMessage<SetTableNoteResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_catalog, 24);
+  messageDesc(file_workbench_v1_catalog, 30);
 
 /**
  * The workspace's tables: imports, analyses and anything else in its database, how they depend on each
@@ -812,6 +961,27 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof SetTableNoteRequestSchema;
     output: typeof SetTableNoteResponseSchema;
+  },
+  /**
+   * The workspace's macros (CREATE MACRO): shared functions such as yoy(a, b), with their notes and the
+   * analyses that call them. Table macros are tables (parameterized analyses), not listed here.
+   *
+   * @generated from rpc workbench.v1.CatalogService.ListMacros
+   */
+  listMacros: {
+    methodKind: "unary";
+    input: typeof ListMacrosRequestSchema;
+    output: typeof ListMacrosResponseSchema;
+  },
+  /**
+   * Sets the note on a macro, or clears it with an empty description (editors).
+   *
+   * @generated from rpc workbench.v1.CatalogService.SetMacroNote
+   */
+  setMacroNote: {
+    methodKind: "unary";
+    input: typeof SetMacroNoteRequestSchema;
+    output: typeof SetMacroNoteResponseSchema;
   },
   /**
    * Imports, their remote origins, analyses and other tables, with their dependencies.

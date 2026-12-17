@@ -70,7 +70,7 @@ export function EditAnalysisDialog({ wsId, analysis, usedBy, open, onOpenChange 
           </Field>
           <Field className="gap-1.5">
             <FieldTitle>SQL</FieldTitle>
-            <div className="rounded-md border px-1 py-1"><SqlEditor value={sql} tables={tables} onChange={setSql} onRun={() => save.mutate()} /></div>
+            <div className="rounded-md border px-1 py-1"><SqlEditor value={sql} tables={tables} wsId={wsId} onChange={setSql} onRun={() => save.mutate()} /></div>
           </Field>
           <FieldSet>
             <FieldLegend variant="label" className="mb-1.5">Keep it as</FieldLegend>

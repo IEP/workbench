@@ -60,6 +60,7 @@ var changeTopics = map[string][]live.Topic{
 	workbenchv1connect.CatalogServiceScheduleTableProcedure: {live.Catalog},
 	workbenchv1connect.CatalogServiceDeleteTableProcedure:   {live.Catalog},
 	workbenchv1connect.CatalogServiceSetTableNoteProcedure:  {live.Catalog},
+	workbenchv1connect.CatalogServiceSetMacroNoteProcedure:  {live.Catalog},
 
 	workbenchv1connect.CubeServiceCreateCubeProcedure:             {live.Cubes, live.Catalog},
 	workbenchv1connect.CubeServiceUpdateCubeProcedure:             {live.Cubes, live.Catalog},

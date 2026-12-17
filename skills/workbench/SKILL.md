@@ -154,6 +154,15 @@ When `update` prints warnings, other analyses that use this one have stopped wor
 
 An analysis can be `certified` (reviewed, safe to build on) or `deprecated` (kept for what still reads it). `list` and `show` print the status. Prefer certified analyses, and don't build new SQL on deprecated ones: `save` and `update` warn when the SQL reads one, with the owner's note on what to use instead. Changing a certified analysis's SQL clears its certification.
 
+## Macros
+
+A macro is a shared SQL function the workspace keeps, created with `CREATE MACRO` (for example `CREATE MACRO yoy(v, prev) AS v / prev - 1`). Before you write a growth rate, an index or a unit conversion by hand, check whether a macro already does it, and call it.
+
+```sh
+workbench macros list                      # signatures, notes and the analyses that call each
+workbench macros note yoy "Growth over the previous value: yoy(v, lag(v) OVER (ORDER BY year))"
+```
+
 ## Cubes
 
 A cube is a semantic model in YAML over workspace tables. It defines dimensions (to group and filter by), measures (aggregates, or `number` formulas over other measures), segments (named filters), joins to other cubes, and pre-aggregations (rollup tables that serve matching queries faster). Members are named `cube.member`.

@@ -49,6 +49,7 @@ func Register(root *cobra.Command) {
 		a.importsCmd(),
 		a.connectionsCmd(),
 		a.analysesCmd(),
+		a.macrosCmd(),
 		a.cubesCmd(),
 		a.skillCmd(),
 	)

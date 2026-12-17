@@ -56,6 +56,12 @@ const (
 	// CatalogServiceSetTableNoteProcedure is the fully-qualified name of the CatalogService's
 	// SetTableNote RPC.
 	CatalogServiceSetTableNoteProcedure = "/workbench.v1.CatalogService/SetTableNote"
+	// CatalogServiceListMacrosProcedure is the fully-qualified name of the CatalogService's ListMacros
+	// RPC.
+	CatalogServiceListMacrosProcedure = "/workbench.v1.CatalogService/ListMacros"
+	// CatalogServiceSetMacroNoteProcedure is the fully-qualified name of the CatalogService's
+	// SetMacroNote RPC.
+	CatalogServiceSetMacroNoteProcedure = "/workbench.v1.CatalogService/SetMacroNote"
 	// CatalogServiceGetLineageProcedure is the fully-qualified name of the CatalogService's GetLineage
 	// RPC.
 	CatalogServiceGetLineageProcedure = "/workbench.v1.CatalogService/GetLineage"
@@ -82,6 +88,11 @@ type CatalogServiceClient interface {
 	// Sets the note on a table or one of its columns, or clears it with an empty description (editors).
 	// Notes carry caveats, units and summing rules wherever the table is shown, the assistant included.
 	SetTableNote(context.Context, *connect.Request[v1.SetTableNoteRequest]) (*connect.Response[v1.SetTableNoteResponse], error)
+	// The workspace's macros (CREATE MACRO): shared functions such as yoy(a, b), with their notes and the
+	// analyses that call them. Table macros are tables (parameterized analyses), not listed here.
+	ListMacros(context.Context, *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error)
+	// Sets the note on a macro, or clears it with an empty description (editors).
+	SetMacroNote(context.Context, *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error)
 	// Imports, their remote origins, analyses and other tables, with their dependencies.
 	GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error)
 }
@@ -148,6 +159,19 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("SetTableNote")),
 			connect.WithClientOptions(opts...),
 		),
+		listMacros: connect.NewClient[v1.ListMacrosRequest, v1.ListMacrosResponse](
+			httpClient,
+			baseURL+CatalogServiceListMacrosProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ListMacros")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		setMacroNote: connect.NewClient[v1.SetMacroNoteRequest, v1.SetMacroNoteResponse](
+			httpClient,
+			baseURL+CatalogServiceSetMacroNoteProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("SetMacroNote")),
+			connect.WithClientOptions(opts...),
+		),
 		getLineage: connect.NewClient[v1.GetLineageRequest, v1.GetLineageResponse](
 			httpClient,
 			baseURL+CatalogServiceGetLineageProcedure,
@@ -168,6 +192,8 @@ type catalogServiceClient struct {
 	scheduleTable *connect.Client[v1.ScheduleTableRequest, v1.ScheduleTableResponse]
 	deleteTable   *connect.Client[v1.DeleteTableRequest, v1.DeleteTableResponse]
 	setTableNote  *connect.Client[v1.SetTableNoteRequest, v1.SetTableNoteResponse]
+	listMacros    *connect.Client[v1.ListMacrosRequest, v1.ListMacrosResponse]
+	setMacroNote  *connect.Client[v1.SetMacroNoteRequest, v1.SetMacroNoteResponse]
 	getLineage    *connect.Client[v1.GetLineageRequest, v1.GetLineageResponse]
 }
 
@@ -211,6 +237,16 @@ func (c *catalogServiceClient) SetTableNote(ctx context.Context, req *connect.Re
 	return c.setTableNote.CallUnary(ctx, req)
 }
 
+// ListMacros calls workbench.v1.CatalogService.ListMacros.
+func (c *catalogServiceClient) ListMacros(ctx context.Context, req *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error) {
+	return c.listMacros.CallUnary(ctx, req)
+}
+
+// SetMacroNote calls workbench.v1.CatalogService.SetMacroNote.
+func (c *catalogServiceClient) SetMacroNote(ctx context.Context, req *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error) {
+	return c.setMacroNote.CallUnary(ctx, req)
+}
+
 // GetLineage calls workbench.v1.CatalogService.GetLineage.
 func (c *catalogServiceClient) GetLineage(ctx context.Context, req *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error) {
 	return c.getLineage.CallUnary(ctx, req)
@@ -237,6 +273,11 @@ type CatalogServiceHandler interface {
 	// Sets the note on a table or one of its columns, or clears it with an empty description (editors).
 	// Notes carry caveats, units and summing rules wherever the table is shown, the assistant included.
 	SetTableNote(context.Context, *connect.Request[v1.SetTableNoteRequest]) (*connect.Response[v1.SetTableNoteResponse], error)
+	// The workspace's macros (CREATE MACRO): shared functions such as yoy(a, b), with their notes and the
+	// analyses that call them. Table macros are tables (parameterized analyses), not listed here.
+	ListMacros(context.Context, *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error)
+	// Sets the note on a macro, or clears it with an empty description (editors).
+	SetMacroNote(context.Context, *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error)
 	// Imports, their remote origins, analyses and other tables, with their dependencies.
 	GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error)
 }
@@ -299,6 +340,19 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("SetTableNote")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceListMacrosHandler := connect.NewUnaryHandler(
+		CatalogServiceListMacrosProcedure,
+		svc.ListMacros,
+		connect.WithSchema(catalogServiceMethods.ByName("ListMacros")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceSetMacroNoteHandler := connect.NewUnaryHandler(
+		CatalogServiceSetMacroNoteProcedure,
+		svc.SetMacroNote,
+		connect.WithSchema(catalogServiceMethods.ByName("SetMacroNote")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceGetLineageHandler := connect.NewUnaryHandler(
 		CatalogServiceGetLineageProcedure,
 		svc.GetLineage,
@@ -324,6 +378,10 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceDeleteTableHandler.ServeHTTP(w, r)
 		case CatalogServiceSetTableNoteProcedure:
 			catalogServiceSetTableNoteHandler.ServeHTTP(w, r)
+		case CatalogServiceListMacrosProcedure:
+			catalogServiceListMacrosHandler.ServeHTTP(w, r)
+		case CatalogServiceSetMacroNoteProcedure:
+			catalogServiceSetMacroNoteHandler.ServeHTTP(w, r)
 		case CatalogServiceGetLineageProcedure:
 			catalogServiceGetLineageHandler.ServeHTTP(w, r)
 		default:
@@ -365,6 +423,14 @@ func (UnimplementedCatalogServiceHandler) DeleteTable(context.Context, *connect.
 
 func (UnimplementedCatalogServiceHandler) SetTableNote(context.Context, *connect.Request[v1.SetTableNoteRequest]) (*connect.Response[v1.SetTableNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.SetTableNote is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ListMacros(context.Context, *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.ListMacros is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) SetMacroNote(context.Context, *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.SetMacroNote is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error) {

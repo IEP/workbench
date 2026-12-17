@@ -118,7 +118,7 @@ function TabPane({ wsId, tab, canEdit }: { wsId: number; tab: ConsoleTab; canEdi
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="border-b px-4 py-3">
-        <SqlEditor value={sql} tables={tables} onRun={run} autoFocus onChange={setSql} />
+        <SqlEditor value={sql} tables={tables} wsId={wsId} onRun={run} autoFocus onChange={setSql} />
         {names.length > 0 && (
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
             <VariableIcon className="size-3.5 text-muted-foreground" aria-hidden />

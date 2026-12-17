@@ -39,6 +39,17 @@ export type TableInfo = {
   description: string
 }
 export type Materialization = 'view' | 'table'
+/** A workspace macro (CREATE MACRO): a shared function such as yoy(a, b). One signature per overload. */
+export type Macro = {
+  name: string
+  signatures: { params: string[]; definition: string }[]
+  /** The macro's note; '' when it has none. */
+  description: string
+  /** The analyses whose SQL calls it. */
+  usedBy: string[]
+  /** The notebooks with a SQL cell that calls it, by title. Cubes aren't searched. */
+  notebooks: string[]
+}
 /** What a workspace takes on disk, by part, and the memory its database holds now (null: not open). */
 export type WorkspaceUsage = {
   databaseBytes: number
@@ -736,6 +747,14 @@ const toColumnProfile = (c: catalogPb.ColumnProfile): ColumnProfile => ({
   top: c.hasTop ? c.top.map((t) => ({ value: t.value, count: num(t.count) })) : null,
 })
 
+const toMacro = (m: catalogPb.Macro): Macro => ({
+  name: m.name,
+  signatures: m.signatures.map((s) => ({ params: s.params, definition: s.definition })),
+  description: m.description,
+  usedBy: m.usedBy,
+  notebooks: m.notebooks,
+})
+
 const toLineage = (l: catalogPb.GetLineageResponse): Lineage => ({
   nodes: l.nodes.map((n): LineageNode => ({
     id: n.id,
@@ -1318,6 +1337,10 @@ export const api = {
   deleteTable: (wsId: number, name: string, cascade = false) =>
     call(async () => ({ dropped: (await rpc.catalog.deleteTable({ ...W(wsId), name, cascade })).dropped })),
   lineage: (wsId: number) => call(async () => toLineage(await rpc.catalog.getLineage(W(wsId)))),
+  macros: (wsId: number) => call(async () => (await rpc.catalog.listMacros(W(wsId))).macros.map(toMacro)),
+  /** Editors; an empty description clears the note. */
+  setMacroNote: (wsId: number, name: string, description: string) =>
+    call(async () => toMacro(must((await rpc.catalog.setMacroNote({ ...W(wsId), name, description })).macro, 'macro'))),
 
   connections: (wsId: number) => call(async () => (await rpc.connection.listConnections(W(wsId))).connections.map(toConnection)),
   createConnection: (wsId: number, c: NewConnection) =>
