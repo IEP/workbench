@@ -375,7 +375,7 @@ func printWebhook(w io.Writer, h *v1.CheckWebhook) error {
 			last += ": " + *h.DeliveryError
 		}
 	}
-	_, err := fmt.Fprintf(w, "%s (%s)\nlast delivery: %s\n", h.Url, signed, last)
+	_, err := fmt.Fprintf(w, "%s (%s)\nlast delivery: %s\n", printable(h.Url), signed, printable(last))
 	return err
 }
 
@@ -407,7 +407,7 @@ func printFailures(w io.Writer, list []*v1.DataCheck) error {
 		if l == nil || l.Status == "pass" || (len(l.Sample) == 0 && l.Error == nil) {
 			continue
 		}
-		if _, err := fmt.Fprintf(w, "\n#%d %s on %s:\n", c.Id, c.Description, c.Definition.GetTable()); err != nil {
+		if _, err := fmt.Fprintf(w, "\n#%d %s on %s:\n", c.Id, printable(c.Description), printable(c.Definition.GetTable())); err != nil {
 			return err
 		}
 		lines := l.Sample
@@ -415,7 +415,7 @@ func printFailures(w io.Writer, list []*v1.DataCheck) error {
 			lines = []string{*l.Error}
 		}
 		for _, s := range lines {
-			if _, err := fmt.Fprintln(w, "  "+s); err != nil {
+			if _, err := fmt.Fprintln(w, "  "+printable(s)); err != nil {
 				return err
 			}
 		}

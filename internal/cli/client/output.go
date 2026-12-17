@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"unicode"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -44,12 +45,32 @@ func (t *table) row(cells ...string) {
 
 func (t *table) flush() error { return t.tw.Flush() }
 
-// oneLine keeps a value on one table line.
-func oneLine(s string) string {
-	if !strings.ContainsAny(s, "\t\n\r") {
+// oneLine keeps a value on one table line, its control characters escaped (printable).
+func oneLine(s string) string { return printable(s) }
+
+// printable escapes the control characters (C0, DEL, C1) of a value the server sent, which may come
+// from imported data: written raw, an ESC could drive the terminal. Tabs and line breaks are escaped
+// too (\t, \n, \r), others as \x1b.
+func printable(s string) string {
+	if !strings.ContainsFunc(s, unicode.IsControl) {
 		return s
 	}
-	return strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`).Replace(s)
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\t':
+			b.WriteString(`\t`)
+		case r == '\n':
+			b.WriteString(`\n`)
+		case r == '\r':
+			b.WriteString(`\r`)
+		case unicode.IsControl(r):
+			fmt.Fprintf(&b, `\x%02x`, r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 // enumName is an enum value without its prefix, in lower case: TABLE_KIND_SOURCE → source.

@@ -1,9 +1,14 @@
 package client
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/spf13/pflag"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	v1 "github.com/IEP/workbench/gen/workbench/v1"
 )
 
 func TestCheckFlags(t *testing.T) {
@@ -30,5 +35,36 @@ func TestCheckFlags(t *testing.T) {
 		if _, err := parseAge(bad); ExitCode(err) != ExitInvalid {
 			t.Errorf("%q: %v", bad, err)
 		}
+	}
+}
+
+// Values from the server (sample rows come from imported data) can't drive the terminal.
+func TestCheckOutputEscapesControlCharacters(t *testing.T) {
+	red := "\x1b[31mred\x1b[0m\u009b\x7f\ttab"
+	errMsg := "boom " + red
+	checks := []*v1.DataCheck{{
+		Id: 1, Description: "d " + red, Definition: &v1.CheckDefinition{Table: "t" + red, Severity: "error"},
+		Latest: &v1.CheckResult{Status: "fail", Sample: []string{`{"v":"` + red + `"}`}},
+	}, {
+		Id: 2, Description: "e", Definition: &v1.CheckDefinition{Table: "t"},
+		Latest: &v1.CheckResult{Status: "error", Error: &errMsg},
+	}}
+	var out bytes.Buffer
+	if err := printChecks(&out, checks); err != nil {
+		t.Fatal(err)
+	}
+	if err := printFailures(&out, checks); err != nil {
+		t.Fatal(err)
+	}
+	status := int32(500)
+	if err := printWebhook(&out, &v1.CheckWebhook{Url: "https://x/" + red, DeliveredAt: timestamppb.Now(), DeliveryStatus: &status, DeliveryError: &errMsg}); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	if strings.ContainsAny(got, "\x1b\x7f\t") || strings.ContainsRune(got, '\u009b') {
+		t.Fatalf("raw control characters in %q", got)
+	}
+	if !strings.Contains(got, `\x1b[31mred\x1b[0m\x9b\x7f\ttab`) {
+		t.Fatalf("not escaped: %q", got)
 	}
 }
