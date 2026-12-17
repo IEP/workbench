@@ -38,6 +38,7 @@ var Module = fx.Module("rpc",
 		AsService(NewAssistantHandler),
 		AsService(NewImportHandler),
 		AsService(NewConnectionHandler),
+		AsService(NewEntityHandler),
 	),
 	fx.Invoke(publishDataChanges),
 )

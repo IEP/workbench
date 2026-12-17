@@ -1,0 +1,222 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// The workspace's entity registry: countries, regions and aggregates by code, the names sources give
+// them (aliases), and groups with year-bounded memberships. Panels with `entities: registry` resolve
+// names through it at query time; plain SQL can join its read-only copies registry_entities,
+// registry_aliases and registry_group_members. Reading needs viewer, changing needs editor.
+service EntityService {
+  rpc GetEntityRegistry(GetEntityRegistryRequest) returns (GetEntityRegistryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Adds the built-in ISO 3166 countries (with common aliases), a World aggregate, and the EU and
+  // ASEAN with their accession years, where the registry lacks them. Never changes what is there.
+  rpc SeedEntities(SeedEntitiesRequest) returns (SeedEntitiesResponse);
+  // Adds an entity, or changes its name and kind.
+  rpc PutEntity(PutEntityRequest) returns (PutEntityResponse);
+  // Removes an entity with its aliases and memberships.
+  rpc DeleteEntity(DeleteEntityRequest) returns (DeleteEntityResponse);
+  rpc AddEntityAlias(AddEntityAliasRequest) returns (AddEntityAliasResponse);
+  rpc DeleteEntityAlias(DeleteEntityAliasRequest) returns (DeleteEntityAliasResponse);
+  // Adds a group, or changes its title.
+  rpc PutEntityGroup(PutEntityGroupRequest) returns (PutEntityGroupResponse);
+  rpc DeleteEntityGroup(DeleteEntityGroupRequest) returns (DeleteEntityGroupResponse);
+  // Puts an entity in a group for a span of years; spans of one entity in a group can't overlap.
+  rpc AddGroupMember(AddGroupMemberRequest) returns (AddGroupMemberResponse);
+  // Takes an entity out of a group (every span).
+  rpc RemoveGroupMember(RemoveGroupMemberRequest) returns (RemoveGroupMemberResponse);
+  // Adds a CSV file's rows, all or nothing. The header says what they are: code,alias[,source];
+  // group,code[,from_year,to_year,title]; or code,name[,kind].
+  rpc ImportEntities(ImportEntitiesRequest) returns (ImportEntitiesResponse);
+  // The distinct names in a table's column that the registry doesn't resolve, with near-miss
+  // suggestions; with add (editors), each name with one suggestion becomes its alias.
+  rpc MatchEntities(MatchEntitiesRequest) returns (MatchEntitiesResponse);
+}
+
+message Entity {
+  // ISO 3166 alpha-3 for countries (IDN); upper case.
+  string code = 1;
+  string name = 2;
+  // country, region or aggregate. Panels add up only countries across entities.
+  string kind = 3;
+  repeated EntityAlias aliases = 4;
+}
+
+message EntityAlias {
+  string alias = 1;
+  // The cube or table the alias holds for; unset: any source.
+  optional string source = 2;
+}
+
+message EntityGroup {
+  // Lower case: what a panel's group dimension holds (sea6, eu).
+  string name = 1;
+  string title = 2;
+  repeated GroupMember members = 3;
+}
+
+message GroupMember {
+  string code = 1;
+  // Both included; unset: open-ended.
+  optional int32 from_year = 2;
+  optional int32 to_year = 3;
+}
+
+message GetEntityRegistryRequest {
+  int64 workspace_id = 1;
+}
+
+message GetEntityRegistryResponse {
+  // By code, each with its aliases.
+  repeated Entity entities = 1;
+  // By name, each with its members.
+  repeated EntityGroup groups = 2;
+  // Changes with every change to the registry.
+  int64 revision = 3;
+}
+
+// What a seed or an import added.
+message EntityCounts {
+  int32 entities = 1;
+  int32 aliases = 2;
+  int32 groups = 3;
+  int32 members = 4;
+  // Built-in rows left out because the registry already says otherwise.
+  repeated string skipped = 5;
+}
+
+message SeedEntitiesRequest {
+  int64 workspace_id = 1;
+}
+
+message SeedEntitiesResponse {
+  EntityCounts added = 1;
+}
+
+message PutEntityRequest {
+  int64 workspace_id = 1;
+  string code = 2;
+  string name = 3;
+  // country (the default), region or aggregate.
+  string kind = 4;
+}
+
+message PutEntityResponse {
+  Entity entity = 1;
+}
+
+message DeleteEntityRequest {
+  int64 workspace_id = 1;
+  string code = 2;
+}
+
+message DeleteEntityResponse {}
+
+message AddEntityAliasRequest {
+  int64 workspace_id = 1;
+  string code = 2;
+  string alias = 3;
+  optional string source = 4;
+}
+
+message AddEntityAliasResponse {}
+
+message DeleteEntityAliasRequest {
+  int64 workspace_id = 1;
+  string alias = 2;
+  optional string source = 3;
+}
+
+message DeleteEntityAliasResponse {}
+
+message PutEntityGroupRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  // Defaults to the name.
+  string title = 3;
+}
+
+message PutEntityGroupResponse {
+  EntityGroup group = 1;
+}
+
+message DeleteEntityGroupRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+}
+
+message DeleteEntityGroupResponse {}
+
+message AddGroupMemberRequest {
+  int64 workspace_id = 1;
+  string group = 2;
+  string code = 3;
+  optional int32 from_year = 4;
+  optional int32 to_year = 5;
+}
+
+message AddGroupMemberResponse {}
+
+message RemoveGroupMemberRequest {
+  int64 workspace_id = 1;
+  string group = 2;
+  string code = 3;
+}
+
+message RemoveGroupMemberResponse {}
+
+message ImportEntitiesRequest {
+  int64 workspace_id = 1;
+  // The CSV file's text.
+  string csv = 2;
+}
+
+message ImportEntitiesResponse {
+  // entities, aliases or members: what the header said the rows are.
+  string shape = 1;
+  EntityCounts added = 2;
+}
+
+message MatchEntitiesRequest {
+  int64 workspace_id = 1;
+  string table = 2;
+  string column = 3;
+  bool add = 4;
+}
+
+message EntitySuggestion {
+  string code = 1;
+  string name = 2;
+  // spelling (alike once case, accents, spaces and punctuation are ignored) or typo (a letter or two
+  // apart).
+  string by = 3;
+}
+
+message UnmatchedName {
+  string name = 1;
+  // Rows carrying the name.
+  int64 rows = 2;
+  repeated EntitySuggestion suggestions = 3;
+}
+
+message MatchEntitiesResponse {
+  string table = 1;
+  string column = 2;
+  // Distinct names read, and how many resolve to a code.
+  int64 names = 3;
+  int64 matched = 4;
+  // Most rows first.
+  repeated UnmatchedName unmatched = 5;
+  // More distinct names than were read.
+  bool truncated = 6;
+  // With add: the aliases added (for any source).
+  repeated AddedAlias added = 7;
+}
+
+message AddedAlias {
+  string code = 1;
+  string alias = 2;
+}

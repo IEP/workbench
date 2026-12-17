@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -750,6 +751,23 @@ func (s *Service) CompileDraft(ctx context.Context, access entities.WorkspaceAcc
 		return Compiled{}, apperr.Invalid("%s", err)
 	}
 	return c, nil
+}
+
+// RegistryColumns are the entity columns of the registry panels over table (by sql_table), each once.
+func (s *Service) RegistryColumns(ctx context.Context, access entities.WorkspaceAccess, table string) ([]string, error) {
+	_, schema, err := s.workspaceCubes(ctx, access)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, name := range slices.Sorted(maps.Keys(schema)) {
+		m := schema[name]
+		col := strings.TrimSpace(m.Panel.Entity)
+		if m.Panel.Registry() && strings.EqualFold(strings.TrimSpace(m.SQLTable), table) && plainRe.MatchString(col) && !slices.Contains(out, col) {
+			out = append(out, col)
+		}
+	}
+	return out, nil
 }
 
 // CompileJSON compiles a query given as JSON (a cube cell's content).

@@ -310,6 +310,8 @@ enum SearchHitKind {
   SEARCH_HIT_KIND_MACRO = 5;
   SEARCH_HIT_KIND_TABLE = 6;
   SEARCH_HIT_KIND_COLUMN = 7;
+  // An entity registry entry (id: 0; title: its name; snippet: the matching code, alias or group).
+  SEARCH_HIT_KIND_ENTITY = 8;
 }
 
 message SearchHit {

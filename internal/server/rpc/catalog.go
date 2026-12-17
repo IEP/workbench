@@ -67,6 +67,7 @@ var searchKinds = map[entities.SearchKind]v1.SearchHitKind{
 	entities.SearchMacro:    v1.SearchHitKind_SEARCH_HIT_KIND_MACRO,
 	entities.SearchTable:    v1.SearchHitKind_SEARCH_HIT_KIND_TABLE,
 	entities.SearchColumn:   v1.SearchHitKind_SEARCH_HIT_KIND_COLUMN,
+	entities.SearchEntity:   v1.SearchHitKind_SEARCH_HIT_KIND_ENTITY,
 }
 
 func searchHitToProto(h entities.SearchHit) *v1.SearchHit {

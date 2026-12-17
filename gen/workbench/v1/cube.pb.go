@@ -1735,7 +1735,9 @@ type CompileCubeQueryResponse struct {
 	// When that pre-aggregation was last built: its data may be older than the tables'.
 	RefreshedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=refreshed_at,json=refreshedAt,proto3" json:"refreshed_at,omitempty"`
 	// The query as JSON (for a cube cell).
-	Json          string `protobuf:"bytes,6,opt,name=json,proto3" json:"json,omitempty"`
+	Json string `protobuf:"bytes,6,opt,name=json,proto3" json:"json,omitempty"`
+	// How the result was computed, for the reader: e.g. that a panel was added up over countries only.
+	Notes         []string `protobuf:"bytes,7,rep,name=notes,proto3" json:"notes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1810,6 +1812,13 @@ func (x *CompileCubeQueryResponse) GetJson() string {
 		return x.Json
 	}
 	return ""
+}
+
+func (x *CompileCubeQueryResponse) GetNotes() []string {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
 }
 
 var File_workbench_v1_cube_proto protoreflect.FileDescriptor
@@ -1958,14 +1967,15 @@ const file_workbench_v1_cube_proto_rawDesc = "" +
 	"\x04type\x18\x03 \x01(\tR\x04type\x12\x16\n" +
 	"\x06format\x18\x04 \x01(\tR\x06format\x12\x12\n" +
 	"\x04kind\x18\x05 \x01(\tR\x04kind\x12\x12\n" +
-	"\x04unit\x18\x06 \x01(\tR\x04unit\"\xfc\x02\n" +
+	"\x04unit\x18\x06 \x01(\tR\x04unit\"\x92\x03\n" +
 	"\x18CompileCubeQueryResponse\x12\x10\n" +
 	"\x03sql\x18\x01 \x01(\tR\x03sql\x12J\n" +
 	"\x06params\x18\x02 \x03(\v22.workbench.v1.CompileCubeQueryResponse.ParamsEntryR\x06params\x122\n" +
 	"\acolumns\x18\x03 \x03(\v2\x18.workbench.v1.CubeColumnR\acolumns\x12,\n" +
 	"\x0fpre_aggregation\x18\x04 \x01(\tH\x00R\x0epreAggregation\x88\x01\x01\x12=\n" +
 	"\frefreshed_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vrefreshedAt\x12\x12\n" +
-	"\x04json\x18\x06 \x01(\tR\x04json\x1a9\n" +
+	"\x04json\x18\x06 \x01(\tR\x04json\x12\x14\n" +
+	"\x05notes\x18\a \x03(\tR\x05notes\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x12\n" +

@@ -409,13 +409,17 @@ func (a *app) cubeQueryCmd() *cobra.Command {
 			"modifier after a colon. Per row, by year (needs -d CUBE.year): yoy (change in %), diff, index(1990),\n" +
 			"rank (among entities, per year), share_of(measure) (no year needed). One row per entity: cagr(2015,2025),\n" +
 			"peak, peak_year, first_year_above(10), years_between(1,10). Year filters apply after the modifiers;\n" +
-			"per-row and per-entity modifiers go in separate queries. Quote modifiers with parentheses in the shell.",
+			"per-row and per-entity modifiers go in separate queries. Quote modifiers with parentheses in the shell.\n\n" +
+			"A panel with entities: registry resolves names through the entity registry: entity is the code, with\n" +
+			"entity_name, entity_kind and group dimensions. Summing over several entities keeps only countries\n" +
+			"(a note on stderr says so) unless the query groups or filters by entity_kind.",
 		Example: "  workbench cubes query -m orders.revenue -d customers.country\n" +
 			"  workbench cubes query -m orders.count -t orders.created_at:month --filter orders.status=paid,shipped\n" +
 			"  workbench cubes query -m orders.revenue -t orders.created_at:day:2026-01-01..2026-01-31 --order orders.revenue:desc -n 10\n" +
 			"  workbench cubes query --from-json query.json --sql\n" +
 			"  workbench cubes query -m ei.co2:yoy -d ei.entity -d ei.year --filter 'ei.year>=2000'\n" +
-			"  workbench cubes query -m 'ei.co2:cagr(2015,2025)' -d ei.entity --order 'ei.co2:cagr(2015,2025):desc'",
+			"  workbench cubes query -m 'ei.co2:cagr(2015,2025)' -d ei.entity --order 'ei.co2:cagr(2015,2025):desc'\n" +
+			"  workbench cubes query -m ei.co2 -d ei.year --filter ei.group=sea6",
 		Args: cobra.NoArgs,
 		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, _ []string) error {
 			req := &v1.CompileCubeQueryRequest{}
@@ -472,6 +476,9 @@ func (a *app) cubeQueryCmd() *cobra.Command {
 			if c.PreAggregation != nil {
 				fmt.Fprintf(cmd.ErrOrStderr(), "served from pre-aggregation %s (built %s)\n", *c.PreAggregation, fmtTime(c.RefreshedAt))
 			}
+			for _, n := range c.Notes {
+				fmt.Fprintln(cmd.ErrOrStderr(), "note: "+n)
+			}
 			return a.runQuery(ctx, cmd, &v1.RunQueryRequest{WorkspaceId: ws, Sql: c.Sql, Params: c.Params}, limit)
 		}),
 	}
@@ -519,6 +526,9 @@ func writeCompiled(w io.Writer, c *v1.CompileCubeQueryResponse) error {
 	}
 	if c.PreAggregation != nil {
 		fmt.Fprintf(&sb, "\nserved from pre-aggregation %s (built %s)\n", *c.PreAggregation, fmtTime(c.RefreshedAt))
+	}
+	for _, n := range c.Notes {
+		fmt.Fprintf(&sb, "\nnote: %s\n", n)
 	}
 	_, err := io.WriteString(w, sb.String())
 	return err

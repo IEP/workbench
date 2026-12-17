@@ -152,7 +152,7 @@ func (h *CubeHandler) CompileCubeQuery(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	out := &v1.CompileCubeQueryResponse{Sql: c.SQL, Params: c.Params, Json: q.JSON()}
+	out := &v1.CompileCubeQueryResponse{Sql: c.SQL, Params: c.Params, Json: q.JSON(), Notes: c.Notes}
 	for _, col := range c.Columns {
 		out.Columns = append(out.Columns, &v1.CubeColumn{Key: col.Key, Title: col.Title, Type: col.Type, Format: col.Format, Kind: col.Kind, Unit: col.Unit})
 	}

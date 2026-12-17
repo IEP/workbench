@@ -83,6 +83,9 @@ func (s *Service) Search(ctx context.Context, access entities.WorkspaceAccess, q
 			CellPosition: d.CellPosition, CellKind: d.CellKind,
 		}
 		h.Snippet, h.Line = snippet(d.Body, phrases)
+		if h.Kind == entities.SearchEntity {
+			h.ID = 0 // named by its title
+		}
 		hits = append(hits, h)
 	}
 	tables, err := s.tables.List(ctx, access)

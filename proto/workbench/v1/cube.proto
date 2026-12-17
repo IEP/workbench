@@ -260,4 +260,6 @@ message CompileCubeQueryResponse {
   google.protobuf.Timestamp refreshed_at = 5;
   // The query as JSON (for a cube cell).
   string json = 6;
+  // How the result was computed, for the reader: e.g. that a panel was added up over countries only.
+  repeated string notes = 7;
 }

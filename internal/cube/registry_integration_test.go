@@ -76,6 +76,9 @@ func TestRegistryPanel(t *testing.T) {
 	e := setup(t)
 	seedRegistryPanel(t, e)
 	year := func(y string) Filter { return Filter{Member: "ei.year", Operator: OpEquals, Values: []string{y}} }
+	if cols, err := e.cubes.RegistryColumns(e.ctx, e.access, "EI_SERIES"); err != nil || len(cols) != 1 || cols[0] != "country" {
+		t.Fatalf("registry columns: %v %v", cols, err)
+	}
 
 	t.Run("aliases resolve to codes; unknown names stay", func(t *testing.T) {
 		got, c := e.cubeRows(t, Query{

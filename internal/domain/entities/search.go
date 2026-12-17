@@ -12,6 +12,8 @@ const (
 	SearchMacro    SearchKind = "macro"
 	SearchTable    SearchKind = "table"
 	SearchColumn   SearchKind = "column"
+	// An entity of the registry, found by its name, code, aliases or groups.
+	SearchEntity SearchKind = "entity"
 )
 
 // SearchDoc is a document of the metadata search index that matched: a notebook title, a cell, an

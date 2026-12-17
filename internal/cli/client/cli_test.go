@@ -300,6 +300,7 @@ func newFakeServer(t *testing.T) (*fakeServer, *httptest.Server) {
 	mux.Handle(workbenchv1connect.NewImportServiceHandler(fakeImports{f: f}))
 	mux.Handle(workbenchv1connect.NewAnalysisServiceHandler(fakeAnalyses{f: f}))
 	mux.Handle(workbenchv1connect.NewCatalogServiceHandler(fakeCatalog{f: f}))
+	mux.Handle(workbenchv1connect.NewEntityServiceHandler(fakeEntities{f: f}))
 	mux.HandleFunc("POST /api/workspaces/{id}/uploads", func(w http.ResponseWriter, r *http.Request) {
 		_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		part, err := multipart.NewReader(r.Body, params["boundary"]).NextPart()

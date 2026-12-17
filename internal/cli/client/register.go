@@ -52,6 +52,7 @@ func Register(root *cobra.Command) {
 		a.analysesCmd(),
 		a.macrosCmd(),
 		a.cubesCmd(),
+		a.entitiesCmd(),
 		a.skillCmd(),
 	)
 	// The examples are written for workbench; under another name, they name that one.

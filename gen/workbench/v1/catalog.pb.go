@@ -33,6 +33,8 @@ const (
 	SearchHitKind_SEARCH_HIT_KIND_MACRO       SearchHitKind = 5
 	SearchHitKind_SEARCH_HIT_KIND_TABLE       SearchHitKind = 6
 	SearchHitKind_SEARCH_HIT_KIND_COLUMN      SearchHitKind = 7
+	// An entity registry entry (id: 0; title: its name; snippet: the matching code, alias or group).
+	SearchHitKind_SEARCH_HIT_KIND_ENTITY SearchHitKind = 8
 )
 
 // Enum value maps for SearchHitKind.
@@ -46,6 +48,7 @@ var (
 		5: "SEARCH_HIT_KIND_MACRO",
 		6: "SEARCH_HIT_KIND_TABLE",
 		7: "SEARCH_HIT_KIND_COLUMN",
+		8: "SEARCH_HIT_KIND_ENTITY",
 	}
 	SearchHitKind_value = map[string]int32{
 		"SEARCH_HIT_KIND_UNSPECIFIED": 0,
@@ -56,6 +59,7 @@ var (
 		"SEARCH_HIT_KIND_MACRO":       5,
 		"SEARCH_HIT_KIND_TABLE":       6,
 		"SEARCH_HIT_KIND_COLUMN":      7,
+		"SEARCH_HIT_KIND_ENTITY":      8,
 	}
 )
 
@@ -3834,7 +3838,7 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\aedit_id\x18\x03 \x01(\x03R\x06editId\"\x88\x01\n" +
 	"\x1bRevertReferenceEditResponse\x126\n" +
 	"\x06errors\x18\x01 \x03(\v2\x1e.workbench.v1.ReferenceOpErrorR\x06errors\x121\n" +
-	"\x05edits\x18\x02 \x03(\v2\x1b.workbench.v1.ReferenceEditR\x05edits*\xf2\x01\n" +
+	"\x05edits\x18\x02 \x03(\v2\x1b.workbench.v1.ReferenceEditR\x05edits*\x8e\x02\n" +
 	"\rSearchHitKind\x12\x1f\n" +
 	"\x1bSEARCH_HIT_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18SEARCH_HIT_KIND_NOTEBOOK\x10\x01\x12\x18\n" +
@@ -3843,7 +3847,8 @@ const file_workbench_v1_catalog_proto_rawDesc = "" +
 	"\x14SEARCH_HIT_KIND_CUBE\x10\x04\x12\x19\n" +
 	"\x15SEARCH_HIT_KIND_MACRO\x10\x05\x12\x19\n" +
 	"\x15SEARCH_HIT_KIND_TABLE\x10\x06\x12\x1a\n" +
-	"\x16SEARCH_HIT_KIND_COLUMN\x10\a2\x99\x0e\n" +
+	"\x16SEARCH_HIT_KIND_COLUMN\x10\a\x12\x1a\n" +
+	"\x16SEARCH_HIT_KIND_ENTITY\x10\b2\x99\x0e\n" +
 	"\x0eCatalogService\x12W\n" +
 	"\vListSources\x12 .workbench.v1.ListSourcesRequest\x1a!.workbench.v1.ListSourcesResponse\"\x03\x90\x02\x01\x12X\n" +
 	"\rRefreshSource\x12\".workbench.v1.RefreshSourceRequest\x1a#.workbench.v1.RefreshSourceResponse\x12N\n" +

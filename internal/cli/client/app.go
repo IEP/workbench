@@ -40,6 +40,7 @@ type services struct {
 	conns      workbenchv1connect.ConnectionServiceClient
 	analyses   workbenchv1connect.AnalysisServiceClient
 	cubes      workbenchv1connect.CubeServiceClient
+	entities   workbenchv1connect.EntityServiceClient
 }
 
 // setting is the flag's value when given, else the environment variable, else the flag default.
@@ -85,6 +86,7 @@ func newServices(baseURL, token string, stderr io.Writer) *services {
 		conns:      workbenchv1connect.NewConnectionServiceClient(hc, baseURL, opt...),
 		analyses:   workbenchv1connect.NewAnalysisServiceClient(hc, baseURL, opt...),
 		cubes:      workbenchv1connect.NewCubeServiceClient(hc, baseURL, opt...),
+		entities:   workbenchv1connect.NewEntityServiceClient(hc, baseURL, opt...),
 	}
 }
 
