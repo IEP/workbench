@@ -106,9 +106,13 @@ func kind(raw string) (entities.EntityKind, error) {
 	return k, nil
 }
 
-// change runs fn in a transaction and then brings the workspace database's copy up to date.
+// change runs fn in a transaction and then brings the workspace database's copy up to date. Refused
+// up front while a table of the user's holds a copy's name: the change couldn't reach the copy.
 func (s *Service) change(ctx context.Context, access entities.WorkspaceAccess, fn func(ctx context.Context) error) error {
 	if err := requireEditor(access); err != nil {
+		return err
+	}
+	if err := s.engine.Session(ctx, access.WorkspaceID(), duck.Trusted, refuseForeign); err != nil {
 		return err
 	}
 	if err := s.tx.Execute(ctx, fn); err != nil {
@@ -399,7 +403,8 @@ func Span(m entities.GroupMember) string {
 
 // EnsureMirror brings the workspace database's copy of the registry up to date if it isn't: rebuilt
 // when the registry changed, or when the copy is missing or was changed with SQL (checked once per data
-// version, so cheap when nothing changed). Panels call it before their queries compile.
+// version, so cheap when nothing changed). Never written over a table of the user's (refuseForeign).
+// Panels call it before their queries compile.
 func (s *Service) EnsureMirror(ctx context.Context, workspaceID int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -441,18 +446,62 @@ func (s *Service) EnsureMirror(ctx context.Context, workspaceID int64) error {
 	return nil
 }
 
-// stamp marks the copy of a revision, as registry_entities' comment.
+// stamp marks the copy of a revision, as registry_entities' comment. The other tables carry the bare
+// marker: what the server wrote, it may replace.
 func stamp(rev int64) string {
-	return "workbench entity registry, revision " + strconv.FormatInt(rev, 10)
+	return workspace.RegistryMarker + ", revision " + strconv.FormatInt(rev, 10)
 }
 
-// mirrorCurrent reports whether the three tables exist and the copy is of revision rev.
+// refuseForeign is a conflict naming each table or view that holds a copy's name but wasn't written by
+// the server (no marker): the copy is never written over it.
+func refuseForeign(ctx context.Context, ses *duck.Session) error {
+	names := "'" + strings.Join(workspace.RegistryTables, "', '") + "'"
+	rows, err := ses.Query(ctx, `SELECT table_name, 'TABLE', coalesce(comment, '') FROM duckdb_tables()
+		WHERE database_name = current_database() AND schema_name = 'main' AND NOT temporary AND lower(table_name) IN (`+names+`)
+		UNION ALL
+		SELECT view_name, 'VIEW', '' FROM duckdb_views()
+		WHERE database_name = current_database() AND schema_name = 'main' AND NOT temporary AND NOT internal AND lower(view_name) IN (`+names+`)
+		ORDER BY 1`)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	var foreign, renames []string
+	for rows.Next() {
+		var name, what, comment string
+		if err := rows.Scan(&name, &what, &comment); err != nil {
+			return err
+		}
+		if what == "TABLE" && workspace.IsRegistryCopy(name, comment) {
+			continue
+		}
+		foreign = append(foreign, name)
+		renames = append(renames, "ALTER "+what+" "+duck.Ident(name)+" RENAME TO "+duck.Ident("my_"+strings.ToLower(name)))
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(foreign) == 0 {
+		return nil
+	}
+	what, it := "a table named "+foreign[0]+", a name", "it"
+	if len(foreign) > 1 {
+		what, it = "tables named "+strings.Join(foreign, " and ")+", names", "them"
+	}
+	return apperr.Conflict("This workspace has %s the entity registry keeps its copy under. The registry won't "+
+		"touch your data, so registry panels and changes to the registry are refused until you rename %s: %s",
+		what, it, strings.Join(renames, "; "))
+}
+
+// mirrorCurrent reports whether the three tables exist, are the server's, and the copy is of revision
+// rev.
 func mirrorCurrent(ctx context.Context, ses *duck.Session, rev int64) (bool, error) {
 	var n int64
 	var comment null.String
 	err := ses.QueryRow(ctx, `SELECT count(*), max(comment) FILTER (WHERE table_name = '`+workspace.RegistryEntities+`')
 		FROM duckdb_tables() WHERE database_name = current_database() AND schema_name = 'main' AND NOT temporary
-		AND table_name IN ('`+strings.Join(workspace.RegistryTables, "', '")+`')`, nil, &n, &comment)
+		AND table_name IN ('`+strings.Join(workspace.RegistryTables, "', '")+`')
+		AND starts_with(comment, `+duck.String(workspace.RegistryMarker)+`)`, nil, &n, &comment)
 	if err != nil {
 		return false, err
 	}
@@ -474,6 +523,9 @@ func writeMirror(ctx context.Context, ses *duck.Session, reg entities.EntityRegi
 			_, _ = ses.Exec(context.WithoutCancel(ctx), "ROLLBACK")
 		}
 	}()
+	if err := refuseForeign(ctx, ses); err != nil {
+		return err
+	}
 	var es, as, ms [][]any
 	for _, e := range reg.Entities {
 		es = append(es, []any{e.Code, e.Name, string(e.Kind)})
@@ -512,8 +564,14 @@ func writeMirror(ctx context.Context, ses *duck.Session, reg entities.EntityRegi
 			}
 		}
 	}
-	if _, err := ses.Exec(ctx, "COMMENT ON TABLE "+workspace.RegistryEntities+" IS "+duck.String(stamp(reg.Revision))); err != nil {
-		return err
+	for _, name := range workspace.RegistryTables {
+		comment := workspace.RegistryMarker
+		if name == workspace.RegistryEntities {
+			comment = stamp(reg.Revision)
+		}
+		if _, err := ses.Exec(ctx, "COMMENT ON TABLE "+name+" IS "+duck.String(comment)); err != nil {
+			return err
+		}
 	}
 	if _, err := ses.Exec(context.WithoutCancel(ctx), "COMMIT"); err != nil {
 		return err

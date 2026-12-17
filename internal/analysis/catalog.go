@@ -70,7 +70,10 @@ type Table struct {
 	// Set when it's a cube's pre-aggregation: that cube's name.
 	Cube string
 	// Edited cell by cell (a reference table).
-	Editable  bool
+	Editable bool
+	// A system table: the entity registry's copy, rebuilt by the server. Queryable, but not the user's
+	// to change, and left out of table lists.
+	System    bool
 	DependsOn []string
 	UsedBy    []string
 }
@@ -82,6 +85,8 @@ type object struct {
 	Rows   null.Int
 	// How many parameters a table macro takes.
 	Params int
+	// The entity registry's copy, written by the server (workspace.IsRegistryCopy).
+	System bool
 }
 
 // Catalog is everything in a workspace database, whatever made it: imported sources, analyses, and
@@ -277,7 +282,7 @@ func (c *Catalog) Describe(ctx context.Context, access entities.WorkspaceAccess,
 	if err != nil {
 		return Table{}, err
 	}
-	t.Name, t.Engine, t.Rows, t.DependsOn = obj.Name, obj.Engine, obj.Rows, []string{}
+	t.Name, t.Engine, t.Rows, t.System, t.DependsOn = obj.Name, obj.Engine, obj.Rows, obj.System, []string{}
 	if t.Source, err = c.sources.ByTable(ctx, access.WorkspaceID(), obj.Name); err == nil {
 		t.IsSource = true
 	} else if !errors.Is(err, entities.ErrNotFound) {
@@ -431,7 +436,7 @@ func (c *Catalog) delete(ctx context.Context, access entities.WorkspaceAccess, n
 		return nil, apperr.NotFound("No table named '%s'", name)
 	}
 	name = obj.Name
-	if workspace.IsRegistryTable(name) {
+	if obj.System {
 		return nil, apperr.Conflict("'%s' is the entity registry's copy, rebuilt from the registry: change the registry instead (workbench entities)", name)
 	}
 	all, err := c.analyses.List(ctx, access.WorkspaceID())
@@ -658,13 +663,13 @@ func (c *Catalog) objects(ctx context.Context, access entities.WorkspaceAccess) 
 
 // objectsSQL lists the tables, views and table macros of the workspace's own schema.
 const objectsSQL = `
-SELECT table_name, 'Table', estimated_size, 0 FROM duckdb_tables()
+SELECT table_name, 'Table', estimated_size, 0, coalesce(comment, '') FROM duckdb_tables()
 	WHERE database_name = current_database() AND schema_name = 'main' AND NOT internal AND NOT temporary
 UNION ALL
-SELECT view_name, 'View', NULL::BIGINT, 0 FROM duckdb_views()
+SELECT view_name, 'View', NULL::BIGINT, 0, '' FROM duckdb_views()
 	WHERE database_name = current_database() AND schema_name = 'main' AND NOT internal AND NOT temporary
 UNION ALL
-SELECT function_name, 'Macro', NULL::BIGINT, max(len(parameters)) FROM duckdb_functions()
+SELECT function_name, 'Macro', NULL::BIGINT, max(len(parameters)), '' FROM duckdb_functions()
 	WHERE function_type = 'table_macro' AND NOT internal AND database_name = current_database() AND schema_name = 'main'
 	GROUP BY function_name
 ORDER BY 1, 2`
@@ -679,9 +684,11 @@ func listObjects(ctx context.Context, ses *duck.Session) ([]object, error) {
 	for rows.Next() {
 		var o object
 		var n sql.NullInt64
-		if err := rows.Scan(&o.Name, &o.Engine, &n, &o.Params); err != nil {
+		var comment string
+		if err := rows.Scan(&o.Name, &o.Engine, &n, &o.Params, &comment); err != nil {
 			return nil, fmt.Errorf("list tables: %w", err)
 		}
+		o.System = o.Engine == EngineTable && workspace.IsRegistryCopy(o.Name, comment)
 		if strings.HasSuffix(strings.ToLower(o.Name), workspace.TempSuffix) {
 			continue
 		}

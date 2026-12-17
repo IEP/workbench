@@ -370,7 +370,8 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   `entities: registry` (`registry.go`) the cube's rows are a subquery joining the **entity registry**
   (`internal/registry`, SQLite tables from `0010_entity_registry.sql`) through its copies in the workspace database
   (`registry_entities`, `registry_aliases`, `registry_group_members`, reserved names, rebuilt when the registry's
-  trigger-kept revision changes or the copy goes missing): `entity` becomes the code, unknown names keep their raw
+  trigger-kept revision changes or the copy goes missing; each carries a marker comment, and a table of the user's
+  under one of those names is never replaced: registry changes and panels are refused until it's renamed): `entity` becomes the code, unknown names keep their raw
   text, `group` fans out by year-bounded membership (a group filter alone is a semi-join), and a sum over several
   entities keeps `kind = 'country'` rows with a note in the compiled query. Design:
   [docs/design/panel-model.md](docs/design/panel-model.md).

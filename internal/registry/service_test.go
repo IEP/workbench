@@ -334,3 +334,60 @@ func TestFold(t *testing.T) {
 		t.Errorf("distance %d", d)
 	}
 }
+
+func TestUsersTableKept(t *testing.T) {
+	e := setup(t)
+	e.sql(t, "CREATE TABLE registry_aliases (alias VARCHAR)", "INSERT INTO registry_aliases VALUES ('mine')")
+	refused := func(what string, err error, names ...string) {
+		t.Helper()
+		if apperr.KindOf(err) != apperr.KindConflict {
+			t.Fatalf("%s: want conflict, got %v", what, err)
+		}
+		for _, n := range names {
+			if !strings.Contains(err.Error(), n) || !strings.Contains(err.Error(), "rename") {
+				t.Fatalf("%s: message doesn't ask to rename %s: %v", what, n, err)
+			}
+		}
+	}
+	_, err := e.svc.Seed(e.ctx, e.access)
+	refused("seed", err, "registry_aliases")
+	refused("panel use", e.svc.EnsureMirror(e.ctx, e.access.WorkspaceID()), "registry_aliases")
+	if got := e.rows(t, e.viewer, "SELECT alias FROM registry_aliases"); got != "mine" {
+		t.Fatalf("user's table changed: %q", got)
+	}
+	if reg, err := e.svc.Registry(e.ctx, e.access); err != nil || len(reg.Entities) != 0 {
+		t.Fatalf("refused seed saved %d entities (%v)", len(reg.Entities), err)
+	}
+	tbl, err := e.catalog.Describe(e.ctx, e.access, "registry_aliases")
+	if err != nil || tbl.System {
+		t.Fatalf("user's table is a system table: %v", err)
+	}
+
+	// Renamed, it's left alone and the registry makes its copy.
+	e.sql(t, "ALTER TABLE registry_aliases RENAME TO my_aliases")
+	if _, err := e.svc.Seed(e.ctx, e.access); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.rows(t, e.viewer, "SELECT alias FROM my_aliases"); got != "mine" {
+		t.Fatalf("renamed table: %q", got)
+	}
+	for _, name := range []string{"registry_entities", "registry_aliases", "registry_group_members"} {
+		if tbl, err := e.catalog.Describe(e.ctx, e.access, name); err != nil || !tbl.System {
+			t.Fatalf("%s isn't a system table: %v", name, err)
+		}
+	}
+	if _, err := e.catalog.Delete(e.ctx, e.access, "registry_aliases", false); apperr.KindOf(err) != apperr.KindConflict {
+		t.Fatalf("dropping the copy: %v", err)
+	}
+
+	// A copy replaced with SQL is the user's from then on, as is a view of a copy's name.
+	e.sql(t, "CREATE OR REPLACE TABLE registry_group_members AS SELECT 42 AS answer",
+		"DROP TABLE registry_entities", "CREATE VIEW registry_entities AS SELECT 1 AS one")
+	refused("replaced", e.svc.EnsureMirror(e.ctx, e.access.WorkspaceID()), "registry_entities", "registry_group_members")
+	if got := e.rows(t, e.viewer, "SELECT answer FROM registry_group_members"); got != "42" {
+		t.Fatalf("replaced copy overwritten: %q", got)
+	}
+	if _, err := e.catalog.Delete(e.ctx, e.access, "registry_group_members", false); err != nil {
+		t.Fatalf("the user's own table can be dropped: %v", err)
+	}
+}

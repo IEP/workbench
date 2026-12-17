@@ -277,7 +277,7 @@ workbench cubes query -m ei.co2 -d ei.year --filter ei.group=sea6
 - In a registry panel `entity` is the code; `entity_name`, `entity_kind` (country, region, aggregate) and `group` are dimensions too. A name the registry doesn't know keeps its raw text, with no name or kind.
 - Summing over several entities (no `entity` dimension, or by `group`) keeps only countries, and the result says so in a note (stderr in the CLI). Group or filter by `entity_kind` to choose kinds yourself.
 - Without the registry, a panel may name a `kind_column:`; such a sum is then refused unless the query groups or filters by `entity_kind` or `entity`.
-- Plain SQL can join the read-only copies `registry_entities`, `registry_aliases` (every code and name too) and `registry_group_members`; changes go through `workbench entities`, never SQL.
+- Plain SQL can join the read-only copies `registry_entities`, `registry_aliases` (every code and name too) and `registry_group_members`; changes go through `workbench entities`, never SQL. A table of your own under one of those names is left alone, and the registry refuses to work until you rename it.
 - Join two registry panels in SQL on `(entity, year)`: their entities are the same codes.
 
 ## Imports

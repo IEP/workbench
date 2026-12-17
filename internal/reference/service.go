@@ -197,7 +197,7 @@ func (s *Service) Mark(ctx context.Context, access entities.WorkspaceAccess, nam
 	if err != nil {
 		return t, err
 	}
-	if workspace.IsRegistryTable(t.Name) {
+	if t.System {
 		return t, apperr.Conflict("'%s' is the entity registry's copy: edit the registry instead (workbench entities)", t.Name)
 	}
 	if t.Editable {
