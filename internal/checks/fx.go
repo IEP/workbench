@@ -13,14 +13,17 @@ import (
 	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/ingest"
 	"github.com/IEP/workbench/internal/refresh"
+	"github.com/IEP/workbench/internal/registry"
 )
 
-// Module provides the checks, runs them after each refresh (and holds back what reads a failing
-// table), drops and renames them with their tables, and stops webhook deliveries at shutdown.
+// Module provides the checks, runs them after each refresh and registry rebuild (and holds back what
+// reads a failing table), drops and renames them with their tables, and stops webhook deliveries at
+// shutdown.
 var Module = fx.Module("checks",
 	fx.Provide(newService),
-	fx.Invoke(func(s *Service, r *refresh.Refresher, catalog *analysis.Catalog, repo domain.CheckRepo) {
+	fx.Invoke(func(s *Service, r *refresh.Refresher, reg *registry.Service, catalog *analysis.Catalog, repo domain.CheckRepo) {
 		r.UseChecks(s)
+		reg.UseChecks(s)
 		catalog.Track(repo)
 	}),
 )

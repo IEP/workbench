@@ -25,6 +25,7 @@ import (
 	"github.com/IEP/workbench/internal/netaddr"
 	"github.com/IEP/workbench/internal/query"
 	"github.com/IEP/workbench/internal/refresh"
+	"github.com/IEP/workbench/internal/registry"
 	"github.com/IEP/workbench/internal/store"
 	"github.com/IEP/workbench/internal/workspace"
 )
@@ -39,6 +40,7 @@ type env struct {
 	repo      *store.CheckRepo
 	checks    *Service
 	refresher *refresh.Refresher
+	registry  *registry.Service
 	clock     *time.Time
 }
 
@@ -89,6 +91,8 @@ func setup(t *testing.T) env {
 	r.UseChecks(checks)
 	catalog.Track(repo)
 	e.refresher = r
+	e.registry = registry.NewService(engine, catalog, store.NewEntityRepo(db), db.Tx())
+	e.registry.UseChecks(checks)
 	return e
 }
 
@@ -419,5 +423,29 @@ func TestWebhookRefusesPrivateAddresses(t *testing.T) {
 	}
 	if len(h.bodies) != 0 {
 		t.Fatal("the private endpoint was reached")
+	}
+}
+
+func TestRegistryChangesRunTheCopysChecks(t *testing.T) {
+	e := setup(t)
+	if _, err := e.registry.PutEntity(e.ctx, e.access, "IDN", "Indonesia", "country"); err != nil {
+		t.Fatal(err)
+	}
+	c := e.add(t, entities.DataCheck{
+		Table: "registry_entities", Kind: entities.CheckAcceptedValues,
+		Params: entities.CheckParams{Columns: []string{"kind"}, Values: []string{"country"}},
+	})
+	if c.Latest.Status != entities.CheckPass {
+		t.Fatalf("first run: %+v", c.Latest)
+	}
+	if _, err := e.registry.PutEntity(e.ctx, e.access, "EU27", "European Union", "aggregate"); err != nil {
+		t.Fatal(err)
+	}
+	runs, err := e.checks.Runs(e.ctx, e.access, c.ID, 1)
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("runs: %d %v", len(runs), err)
+	}
+	if runs[0].Trigger != entities.TriggerRefresh || runs[0].Status != entities.CheckFail || runs[0].FailingRows.Int64 != 1 {
+		t.Fatalf("after the change: %+v", runs[0])
 	}
 }

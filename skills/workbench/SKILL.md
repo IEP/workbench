@@ -326,7 +326,7 @@ Rows are keyed by a `_row_id` column, which SQL sees like any other (`SELECT * E
 
 ## Data checks
 
-A check asserts something about a table or analysis. Checks run after each refresh of their table and on demand. While a check of severity `error` (the default) fails, or can't run, refreshes of everything that reads its table are held back ("Held back by failing check on …"); `--warn` only reports. Check a table before building on it, and after you change what feeds it.
+A check asserts something about a table or analysis. Checks run after each refresh of their table (for the registry copies `registry_*`, after each registry change) and on demand. While a check of severity `error` (the default) fails, or can't run, refreshes of everything that reads its table are held back ("Held back by failing check on …"); `--warn` only reports. Check a table before building on it, and after you change what feeds it.
 
 ```sh
 workbench checks list orders                                       # checks with their latest result; no table: all

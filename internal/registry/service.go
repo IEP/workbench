@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/guregu/null/v6"
 
@@ -36,7 +37,17 @@ type Service struct {
 	// What each workspace database's copy was last seen to hold: the registry revision, as of a data
 	// version (any write to the database may have touched the copy since).
 	mirrored map[int64]mirrorState
+	checks   atomic.Pointer[Checks]
 }
+
+// Checks are the tables' data checks, run on the copy's tables once a registry change rebuilt them.
+type Checks interface {
+	AfterRefresh(ctx context.Context, access entities.WorkspaceAccess, table string, trigger entities.CheckTrigger) string
+}
+
+// UseChecks has c run on the copy's tables after a change rebuilds them. Call it while the app is
+// assembled.
+func (s *Service) UseChecks(c Checks) { s.checks.Store(&c) }
 
 type mirrorState struct {
 	revision int64
@@ -118,7 +129,18 @@ func (s *Service) change(ctx context.Context, access entities.WorkspaceAccess, f
 	if err := s.tx.Execute(ctx, fn); err != nil {
 		return err
 	}
-	return s.EnsureMirror(ctx, access.WorkspaceID())
+	rebuilt, err := s.ensureMirror(ctx, access.WorkspaceID())
+	if err != nil || !rebuilt {
+		return err
+	}
+	// As after a refresh. A rebuild on a panel's use (the copy dropped or edited with SQL) has no caller
+	// to run them as; the next change or scheduled run catches up.
+	if c := s.checks.Load(); c != nil {
+		for _, t := range workspace.RegistryTables {
+			(*c).AfterRefresh(ctx, access, t, entities.TriggerRefresh)
+		}
+	}
+	return nil
 }
 
 // PutEntity adds an entity, or renames it or changes its kind.
@@ -406,18 +428,24 @@ func Span(m entities.GroupMember) string {
 // version, so cheap when nothing changed). Never written over a table of the user's (refuseForeign).
 // Panels call it before their queries compile.
 func (s *Service) EnsureMirror(ctx context.Context, workspaceID int64) error {
+	_, err := s.ensureMirror(ctx, workspaceID)
+	return err
+}
+
+// ensureMirror is EnsureMirror, reporting whether the copy was rewritten.
+func (s *Service) ensureMirror(ctx context.Context, workspaceID int64) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	rev, err := s.repo.Revision(ctx, workspaceID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	data, err := s.engine.DataVersion(workspaceID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if st, ok := s.mirrored[workspaceID]; ok && st.revision == rev && st.data == data {
-		return nil
+		return false, nil
 	}
 	current := false
 	err = s.engine.Session(ctx, workspaceID, duck.Trusted, func(ctx context.Context, ses *duck.Session) error {
@@ -425,25 +453,25 @@ func (s *Service) EnsureMirror(ctx context.Context, workspaceID int64) error {
 		return err
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !current {
 		reg, err := s.repo.Registry(ctx, workspaceID)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if err := s.engine.Session(ctx, workspaceID, duck.Trusted, func(ctx context.Context, ses *duck.Session) error {
 			return writeMirror(ctx, ses, reg)
 		}); err != nil {
-			return fmt.Errorf("copy the entity registry into the workspace database: %w", err)
+			return false, fmt.Errorf("copy the entity registry into the workspace database: %w", err)
 		}
 		if data, err = s.engine.DataVersion(workspaceID); err != nil {
-			return err
+			return false, err
 		}
 		rev = reg.Revision
 	}
 	s.mirrored[workspaceID] = mirrorState{revision: rev, data: data}
-	return nil
+	return !current, nil
 }
 
 // stamp marks the copy of a revision, as registry_entities' comment. The other tables carry the bare
