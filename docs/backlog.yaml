@@ -219,3 +219,13 @@
   category: [operations]
   priority: low
   done: false
+
+- name: Assistant tools over lineage, search and the semantic layer
+  description: >-
+    Give the assistant read-only tools over the workspace's graph: what a table reads and what reads it (lineage,
+    with certified and deprecated status), workspace search (where a column, sheet name or macro is used), cube
+    members with their meaning, and registry entities and groups, so it reuses certified analyses and cube measures
+    instead of writing SQL again.
+  category: [modeling, self-service, governance]
+  priority: high
+  done: false
