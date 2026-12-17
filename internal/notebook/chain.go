@@ -56,24 +56,9 @@ type CellDependencies struct {
 // Compile is the statement a cell runs: sql (its text as sent) with the cells it reads as CTEs. Only a
 // SQL cell is compiled; other kinds (a cube cell's generated SQL) come back as they are.
 func (c *Chains) Compile(ctx context.Context, access entities.WorkspaceAccess, cellID int64, sql string) (string, error) {
-	cell, err := c.svc.cells.InWorkspace(ctx, access.WorkspaceID(), cellID)
-	if errors.Is(err, entities.ErrNotFound) {
-		return "", apperr.NotFound("Cell not found")
-	}
-	if err != nil || cell.Kind != entities.CellSQL {
+	cells, i, err := c.around(ctx, access, cellID, sql)
+	if err != nil || cells == nil {
 		return sql, err
-	}
-	cells, err := c.svc.cells.List(ctx, cell.NotebookID)
-	if err != nil {
-		return "", err
-	}
-	i := slices.IndexFunc(cells, func(x entities.Cell) bool { return x.ID == cellID })
-	if i < 0 {
-		return "", apperr.NotFound("Cell not found")
-	}
-	cells[i].Content = sql
-	if !hasOthersNamed(cells, i) {
-		return sql, nil
 	}
 	var out string
 	err = c.withChain(ctx, access, cells, func(ch *chain) error {
@@ -82,6 +67,52 @@ func (c *Chains) Compile(ctx context.Context, access entities.WorkspaceAccess, c
 		return cerr
 	})
 	return out, err
+}
+
+// Reads names the earlier cells sql reads when it is cell cellID's text ("cell 12 (revenue)"), for
+// analysis.CellReads: SQL saved as an analysis reads tables only, so those names would mean something
+// else there. A name that can't be resolved (ambiguous, or a cell below) is an invalid error.
+func (c *Chains) Reads(ctx context.Context, access entities.WorkspaceAccess, cellID int64, sql string) ([]string, error) {
+	cells, i, err := c.around(ctx, access, cellID, sql)
+	if err != nil || cells == nil {
+		return nil, err
+	}
+	var out []string
+	err = c.withChain(ctx, access, cells, func(ch *chain) error {
+		links, err := ch.links(i)
+		for _, l := range links {
+			if s := label(cells[l.cell]); !slices.Contains(out, s) {
+				out = append(out, s)
+			}
+		}
+		return err
+	})
+	return out, err
+}
+
+// around is the notebook of SQL cell cellID with sql as its text, and the cell's index; no cells when
+// it isn't a SQL cell or no other cell can be read by name (nothing to resolve).
+func (c *Chains) around(ctx context.Context, access entities.WorkspaceAccess, cellID int64, sql string) ([]entities.Cell, int, error) {
+	cell, err := c.svc.cells.InWorkspace(ctx, access.WorkspaceID(), cellID)
+	if errors.Is(err, entities.ErrNotFound) {
+		return nil, 0, apperr.NotFound("Cell not found")
+	}
+	if err != nil || cell.Kind != entities.CellSQL {
+		return nil, 0, err
+	}
+	cells, err := c.svc.cells.List(ctx, cell.NotebookID)
+	if err != nil {
+		return nil, 0, err
+	}
+	i := slices.IndexFunc(cells, func(x entities.Cell) bool { return x.ID == cellID })
+	if i < 0 {
+		return nil, 0, apperr.NotFound("Cell not found")
+	}
+	cells[i].Content = sql
+	if !hasOthersNamed(cells, i) {
+		return nil, 0, nil
+	}
+	return cells, i, nil
 }
 
 // Dependencies are the cells each SQL cell of the notebook reads directly, by position. A cell DuckDB

@@ -50,7 +50,7 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
     return out
   }, [cells, cell.id])
   const publish = useMutation({
-    mutationFn: () => api.updateAnalysis(wsId, analysis!.id, { sql }),
+    mutationFn: () => api.updateAnalysis(wsId, analysis!.id, { sql, cellId: cell.id }),
     onSuccess: (a) => {
       invalidateCatalog(qc, wsId)
       if (a.warnings.length) toast.warning(`Updated ${a.name}`, { description: a.warnings.join('\n'), duration: 12_000 })

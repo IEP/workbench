@@ -99,7 +99,7 @@ workbench params set 12 country DE
 workbench params clear 12 country
 ```
 
-A SQL cell can read a SQL cell above it as a table: `SELECT region, sum(total) FROM paid_orders GROUP BY region` reads the cell named (or keyed) `paid_orders`. Running it runs the cells it reads as CTEs of one statement, with the notebook's parameters. Only cells above count, and a cell's name wins over a table of the same name for the cells below it; schema-qualify (`main.orders`) to mean the table. Name cells with plain identifiers (`--name paid_orders`) to build on them. `query run` doesn't know cells.
+A SQL cell can read a SQL cell above it as a table: `SELECT region, sum(total) FROM paid_orders GROUP BY region` reads the cell named (or keyed) `paid_orders`. Running it runs the cells it reads as CTEs of one statement, with the notebook's parameters. Only cells above count, and a cell's name wins over a table of the same name for the cells below it; schema-qualify (`main.orders`) to mean the table. Name cells with plain identifiers (`--name paid_orders`) to build on them. `query run` doesn't know cells, nor do analyses: saving a cell that reads other cells as an analysis is refused; put what it reads in its `WITH` first.
 
 Run a SQL cell before you build a chart on it. When you finish, leave a short note that explains what you found.
 

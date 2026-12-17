@@ -99,7 +99,13 @@ func (h *AnalysisHandler) UpdateAnalysis(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	saved, err := h.analyses.Update(ctx, a, req.Msg.AnalysisId, nullString(req.Msg.Sql), MaterializationFromProto(req.Msg.Materialization))
+	mat := MaterializationFromProto(req.Msg.Materialization)
+	var saved analysis.Saved
+	if req.Msg.CellId != nil && req.Msg.Sql != nil {
+		saved, err = h.analyses.UpdateFromCell(ctx, a, req.Msg.AnalysisId, *req.Msg.CellId, *req.Msg.Sql, mat)
+	} else {
+		saved, err = h.analyses.Update(ctx, a, req.Msg.AnalysisId, nullString(req.Msg.Sql), mat)
+	}
 	if err != nil {
 		return nil, err
 	}

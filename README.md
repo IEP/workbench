@@ -305,7 +305,9 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   (unless a table has it), as is a name two cells above share. A cell's name wins over a table of the same name for
   the cells below it; in the cell itself the name is the table, and `main.orders` always is. Names are found in
   DuckDB's parse tree, not by pattern. `NotebookService.GetCellDependencies` (and `workbench cells reads`) lists what
-  reads what; the notebook shows it as chips on each cell.
+  reads what; the notebook shows it as chips on each cell. An analysis can't read cells: creating or updating one
+  from a cell (`cell_id`) is refused, naming the cells, when the SQL reads any there; without a cell the server
+  can't tell, and an unknown name fails as a missing table.
 - **Parameterized analyses**: a *view* analysis with placeholders becomes a DuckDB table macro, the way to reuse a
   parameterized query across notebooks. Arguments go by position, in order of first use in its SQL:
   `region_daily('North')` or, from a notebook, `region_daily({region:VARCHAR})`. A *table* analysis can't have

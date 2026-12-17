@@ -2,6 +2,7 @@ package notebook
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"path/filepath"
 	"strings"
@@ -10,12 +11,14 @@ import (
 
 	"github.com/guregu/null/v6"
 
+	"github.com/IEP/workbench/internal/analysis"
 	"github.com/IEP/workbench/internal/apperr"
 	"github.com/IEP/workbench/internal/config"
 	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/query"
 	"github.com/IEP/workbench/internal/store"
+	"github.com/IEP/workbench/internal/workspace"
 )
 
 type chainEnv struct {
@@ -26,6 +29,10 @@ type chainEnv struct {
 	editor  entities.WorkspaceAccess
 	viewer  entities.WorkspaceAccess
 	nb      int64
+	engine  *duck.Engine
+	cfg     *config.Config
+	db      *store.DB
+	catalog *analysis.Catalog
 }
 
 func newChainEnv(t *testing.T) chainEnv {
@@ -59,6 +66,9 @@ func newChainEnv(t *testing.T) chainEnv {
 		queries: query.NewService(engine, cfg),
 		editor:  entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleEditor, Via: entities.ViaCLI},
 		viewer:  entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleViewer},
+		engine:  engine, cfg: cfg, db: db,
+		catalog: analysis.NewCatalog(engine, store.NewDataSourceRepo(db), store.NewAnalysisRepo(db), store.NewCubeRepo(db),
+			store.NewTableNoteRepo(db), store.NewReferenceRepo(db)),
 	}
 	e.chains = NewChains(engine, e.svc)
 	nb, err := e.svc.Create(ctx, e.editor, "Chain", null.Int{})
@@ -264,5 +274,47 @@ func TestCheckChainedCellDraft(t *testing.T) {
 	ps := check("WITH x AS (SELECT 1 AS one)\nSELECT regoin FROM paid, x")
 	if len(ps) != 1 || ps[0].Line.Int64 != 2 || ps[0].Column.Int64 != 8 || ps[0].Length != 6 {
 		t.Fatalf("unknown column: %+v", ps)
+	}
+}
+
+func TestAnalysisFromAChainedCellIsRefused(t *testing.T) {
+	e := newChainEnv(t)
+	an := analysis.NewService(e.engine, e.cfg, analysis.NewDependencies(e.engine), e.catalog, e.db.Tx(),
+		store.NewAnalysisRepo(e.db), store.NewDataSourceRepo(e.db), store.NewCellRepo(e.db), workspace.NewTableLocks())
+	an.UseCells(e.chains)
+	north := e.add(t, "north", "SELECT * FROM orders WHERE region = 'north'")
+	reader := e.add(t, "", "SELECT count(*) FROM north")
+	// orders is a table too, but below a cell named orders it reads the cell: as an analysis it would
+	// silently read the table instead.
+	e.add(t, "orders", "SELECT * FROM orders WHERE amount > 10")
+	shadowed := e.add(t, "", "SELECT count(*) FROM orders")
+	for what, c := range map[string]entities.Cell{"reader": reader, "shadowed": shadowed} {
+		_, err := an.Create(e.ctx, e.editor, analysis.NewAnalysis{Name: "a_" + what, CellID: null.IntFrom(c.ID)})
+		if apperr.KindOf(err) != apperr.KindInvalid || !strings.Contains(err.Error(), "WITH") {
+			t.Errorf("%s: want refused, got %v", what, err)
+		}
+	}
+	_, err := an.Create(e.ctx, e.editor, analysis.NewAnalysis{Name: "a_reader", CellID: null.IntFrom(reader.ID)})
+	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("cell %d (north)", north.ID)) {
+		t.Errorf("doesn't name the cell read: %v", err)
+	}
+	// The SQL sent counts, not the saved text: inlined, it's fine.
+	saved, err := an.Create(e.ctx, e.editor, analysis.NewAnalysis{
+		Name: "a_ok", CellID: null.IntFrom(reader.ID),
+		SQL: "WITH north AS (SELECT * FROM orders WHERE region = 'north') SELECT count(*) FROM north",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An update from the cell is checked the same way; without a cell, it's plain SQL over tables.
+	if _, err := an.UpdateFromCell(e.ctx, e.editor, saved.Analysis.ID, reader.ID, reader.Content, ""); apperr.KindOf(err) != apperr.KindInvalid {
+		t.Errorf("update from the cell: %v", err)
+	}
+	if _, err := an.Update(e.ctx, e.editor, saved.Analysis.ID, null.StringFrom("SELECT count(*) FROM orders"), ""); err != nil {
+		t.Errorf("plain update: %v", err)
+	}
+	// An unknown name, with no cell to tell, fails loudly as a missing table.
+	if _, err := an.Create(e.ctx, e.editor, analysis.NewAnalysis{Name: "a_cli", SQL: reader.Content}); err == nil || !strings.Contains(err.Error(), "north") {
+		t.Errorf("without a cell: %v", err)
 	}
 }

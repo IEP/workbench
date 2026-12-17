@@ -905,9 +905,10 @@ export const api = {
     const r = await rpc.analysis.createAnalysis({ ...W(wsId), name: a.name, sql: a.sql, materialization: MATERIALIZATION[a.materialization], cellId: optBig(a.cellId) })
     return must(r.analysis, 'analysis')
   },
-  updateAnalysis: async (wsId: number, id: number, a: { sql?: string; materialization?: Materialization }) => {
+  /** cellId: the notebook cell sql comes from; the server refuses SQL that reads other cells there. */
+  updateAnalysis: async (wsId: number, id: number, a: { sql?: string; materialization?: Materialization; cellId?: number }) => {
     const materialization = a.materialization ? MATERIALIZATION[a.materialization] : commonPb.Materialization.UNSPECIFIED
-    return must((await rpc.analysis.updateAnalysis({ ...W(wsId), analysisId: big(id), sql: a.sql, materialization })).analysis, 'analysis')
+    return must((await rpc.analysis.updateAnalysis({ ...W(wsId), analysisId: big(id), sql: a.sql, materialization, cellId: optBig(a.cellId) })).analysis, 'analysis')
   },
   refreshAnalysis: async (wsId: number, id: number) =>
     must((await rpc.analysis.refreshAnalysis({ ...W(wsId), analysisId: big(id) })).analysis, 'analysis'),
