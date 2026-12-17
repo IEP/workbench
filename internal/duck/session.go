@@ -390,6 +390,13 @@ func (s *Session) IsQuery(sqlText string) (bool, error) {
 	return st.Type == duckdb.STATEMENT_TYPE_SELECT, err
 }
 
+// ParamNames checks a statement for the session and returns the names of the parameters ($name or
+// ?) it needs bound. Nothing runs.
+func (s *Session) ParamNames(sqlText string) ([]string, error) {
+	st, err := s.check(sqlText)
+	return st.Params, err
+}
+
 // CopyQuery writes a query's result to a file in the workspace's files directory with COPY, which
 // people's SQL may not run itself: the query is checked as the session's (it must be a SELECT), then
 // the COPY around it is built here. options is COPY's option list, e.g. "FORMAT csv, HEADER true".

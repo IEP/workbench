@@ -453,7 +453,10 @@ func (s *Service) Rename(ctx context.Context, access entities.WorkspaceAccess, i
 		if err := s.catalog.notes.DeleteTable(ctx, access.WorkspaceID(), name); err != nil {
 			return err
 		}
-		return s.catalog.notes.Rename(ctx, access.WorkspaceID(), a.Name, name)
+		if err := s.catalog.notes.Rename(ctx, access.WorkspaceID(), a.Name, name); err != nil {
+			return err
+		}
+		return s.catalog.renameTracked(ctx, access.WorkspaceID(), a.Name, name)
 	})
 	return saved, err
 }

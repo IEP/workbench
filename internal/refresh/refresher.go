@@ -54,8 +54,22 @@ type Refresher struct {
 	// Every scheduled run, for Wait.
 	wg sync.WaitGroup
 	// Told after each scheduled run, its outcome recorded (OnScheduledRun).
-	onRun atomic.Pointer[func(workspaceID int64)]
+	onRun  atomic.Pointer[func(workspaceID int64)]
+	checks atomic.Pointer[Checks]
 }
+
+// Checks are the tables' data checks: run after each rebuild, and holding back the rebuilds of what
+// reads a table while one of its checks fails.
+type Checks interface {
+	// HeldBack says why table mustn't be rebuilt now (a failing check upstream), or "" when it may.
+	HeldBack(ctx context.Context, access entities.WorkspaceAccess, table string) (string, error)
+	// AfterRefresh runs table's checks once a rebuild was attempted and sums them up in a line ("" when
+	// it has none).
+	AfterRefresh(ctx context.Context, access entities.WorkspaceAccess, table string, trigger entities.CheckTrigger) string
+}
+
+// UseChecks has c run after each rebuild and consulted before it. Call it while the app is assembled.
+func (r *Refresher) UseChecks(c Checks) { r.checks.Store(&c) }
 
 // OnScheduledRun has fn called after each scheduled refresh, once its outcome is recorded. fn must not
 // block.
@@ -71,8 +85,13 @@ func NewRefresher(analyses *analysis.Service, analysisRepo domain.AnalysisRepo, 
 	}
 }
 
-// Refresh rebuilds table now and returns a one-line result. The attempt is recorded either way.
+// Refresh rebuilds table now and returns a one-line result. The attempt is recorded either way. It is
+// refused while a failing check upstream holds the table back, and the table's checks run after it.
 func (r *Refresher) Refresh(ctx context.Context, access entities.WorkspaceAccess, table string) (string, error) {
+	return r.refresh(ctx, access, table, entities.TriggerRefresh)
+}
+
+func (r *Refresher) refresh(ctx context.Context, access entities.WorkspaceAccess, table string, trigger entities.CheckTrigger) (string, error) {
 	name := strings.TrimSpace(table)
 	an, ok, err := r.analyses.FindByName(ctx, access, name)
 	if err != nil {
@@ -82,7 +101,7 @@ func (r *Refresher) Refresh(ctx context.Context, access entities.WorkspaceAccess
 		if an.Materialization != entities.MaterializeTable {
 			return "", apperr.Invalid("Views are always current; there is nothing to refresh.")
 		}
-		return r.record(ctx, access, target{analysisID: an.ID}, func() (string, error) {
+		return r.checked(ctx, access, name, trigger, target{analysisID: an.ID}, func() (string, error) {
 			_, err := r.analyses.Refresh(ctx, access, an.ID)
 			return "Refreshed analysis " + name, err
 		})
@@ -93,10 +112,44 @@ func (r *Refresher) Refresh(ctx context.Context, access entities.WorkspaceAccess
 	} else if err != nil {
 		return "", err
 	}
-	return r.record(ctx, access, target{sourceID: d.ID}, func() (string, error) {
+	return r.checked(ctx, access, name, trigger, target{sourceID: d.ID}, func() (string, error) {
 		s, err := r.imports.RefreshSource(ctx, access, d.ID)
 		return fmt.Sprintf("Refreshed %s: %d rows", name, s.RowCount.Int64), err
 	})
+}
+
+// checked records a rebuild of table, unless a failing check upstream holds it back (recorded as a
+// failed attempt, so the schedule waits its interval rather than retrying every sweep), and then runs
+// the table's checks: after a failed rebuild too, since a stale table is what freshness checks catch.
+func (r *Refresher) checked(ctx context.Context, access entities.WorkspaceAccess, table string, trigger entities.CheckTrigger,
+	t target, work func() (string, error),
+) (string, error) {
+	c := r.checks.Load()
+	if c == nil {
+		return r.record(ctx, access, t, work)
+	}
+	why, err := (*c).HeldBack(ctx, access, table)
+	if err != nil {
+		return "", err
+	}
+	if why != "" {
+		return r.record(ctx, access, t, func() (string, error) { return "", apperr.Invalid("%s", why) })
+	}
+	result, err := r.record(ctx, access, t, work)
+	if !attempted(ctx, err) {
+		return result, err
+	}
+	summary := (*c).AfterRefresh(ctx, access, table, trigger)
+	if err == nil && summary != "" {
+		result += "; " + summary
+	}
+	return result, err
+}
+
+// attempted says whether a rebuild that ended with err counts as an attempt: a conflict (another
+// rebuild of the table is running) doesn't, and neither does being stopped by shutdown.
+func attempted(ctx context.Context, err error) bool {
+	return apperr.KindOf(err) != apperr.KindConflict && (err == nil || ctx.Err() == nil)
 }
 
 // Schedule sets, or clears (everyMinutes unset), a table's refresh schedule. Scheduled runs act as the
@@ -152,7 +205,7 @@ type target struct {
 // stopped by shutdown.
 func (r *Refresher) record(ctx context.Context, access entities.WorkspaceAccess, t target, work func() (string, error)) (string, error) {
 	result, err := work()
-	if apperr.KindOf(err) == apperr.KindConflict || (err != nil && ctx.Err() != nil) {
+	if !attempted(ctx, err) {
 		return "", err
 	}
 	msg := null.String{}

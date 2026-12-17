@@ -22,8 +22,8 @@ type AddressRule func(ip net.IP) bool
 
 const maxRedirects = 5
 
-// errPrivate is a refused destination, recognized through the HTTP client's error wrapping.
-var errPrivate = errors.New("private address")
+// ErrPrivate is a destination CheckedDialer refused, recognized through the HTTP client's error wrapping.
+var ErrPrivate = errors.New("private address")
 
 func privateRefusal() error {
 	return apperr.Invalid("This source is at a private address; an administrator can allow that with imports.allow_private_hosts = true")
@@ -33,7 +33,7 @@ func privateRefusal() error {
 // connection's address checked by rule as it is dialed (so a DNS answer that changes after a check, or a
 // redirect to an internal host, is refused too), at most maxRedirects redirects, http(s) only.
 func newClient(rule AddressRule) *http.Client {
-	dialer := checkedDialer(rule)
+	dialer := CheckedDialer(rule)
 	return &http.Client{
 		Transport: &http.Transport{
 			Proxy:                 nil,
@@ -55,8 +55,9 @@ func newClient(rule AddressRule) *http.Client {
 	}
 }
 
-// checkedDialer dials only addresses rule allows, checking the address actually connected to.
-func checkedDialer(rule AddressRule) *net.Dialer {
+// CheckedDialer dials only addresses rule allows, checking the address actually connected to (so a DNS
+// answer that changes after a check is refused too).
+func CheckedDialer(rule AddressRule) *net.Dialer {
 	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
 	if rule != nil {
 		dialer.Control = func(_, address string, _ syscall.RawConn) error {
@@ -65,7 +66,7 @@ func checkedDialer(rule AddressRule) *net.Dialer {
 				return err
 			}
 			if ip := net.ParseIP(host); ip == nil || !rule(ip) {
-				return errPrivate
+				return ErrPrivate
 			}
 			return nil
 		}
@@ -122,7 +123,7 @@ func downloadError(err error) error {
 	if e, ok := apperr.As(err); ok {
 		return e
 	}
-	if errors.Is(err, errPrivate) {
+	if errors.Is(err, ErrPrivate) {
 		return privateRefusal()
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {

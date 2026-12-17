@@ -138,7 +138,7 @@ func (r *Refresher) run(ctx context.Context, d due) {
 		return
 	}
 	if err == nil {
-		_, err = r.Refresh(ctx, access, d.table)
+		_, err = r.refresh(ctx, access, d.table, entities.TriggerSchedule)
 	}
 	if err != nil && ctx.Err() == nil {
 		r.log.Info("scheduled refresh failed", "table", d.table, "workspace_id", d.workspaceID, "err", err)

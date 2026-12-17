@@ -94,6 +94,40 @@ type Catalog struct {
 	cubes    domain.CubeRepo
 	notes    domain.TableNoteRepo
 	refs     domain.ReferenceRepo
+	// More kept by table name (Track).
+	tracked []TableMetadata
+}
+
+// TableMetadata is something else kept by table name: it goes when the table is dropped (or its name
+// found free) and follows the table when an analysis is renamed.
+type TableMetadata interface {
+	DeleteTable(ctx context.Context, workspaceID int64, table string) error
+	RenameTable(ctx context.Context, workspaceID int64, from, to string) error
+}
+
+// Track has m forgotten and renamed with the tables. Call it while the app is assembled, before any
+// request.
+func (c *Catalog) Track(m TableMetadata) { c.tracked = append(c.tracked, m) }
+
+func (c *Catalog) deleteTracked(ctx context.Context, workspaceID int64, table string) error {
+	for _, m := range c.tracked {
+		if err := m.DeleteTable(ctx, workspaceID, table); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *Catalog) renameTracked(ctx context.Context, workspaceID int64, from, to string) error {
+	for _, m := range c.tracked {
+		if err := m.DeleteTable(ctx, workspaceID, to); err != nil {
+			return err
+		}
+		if err := m.RenameTable(ctx, workspaceID, from, to); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // NewCatalog reads and drops the objects of workspace databases. Cubes count as users of the tables
@@ -146,6 +180,9 @@ func (c *Catalog) RequireNewName(ctx context.Context, access entities.WorkspaceA
 		return "", err
 	}
 	if err := c.refs.Delete(ctx, access.WorkspaceID(), name); err != nil {
+		return "", err
+	}
+	if err := c.deleteTracked(ctx, access.WorkspaceID(), name); err != nil {
 		return "", err
 	}
 	return name, nil
@@ -503,6 +540,9 @@ func (c *Catalog) forget(ctx context.Context, access entities.WorkspaceAccess, n
 		return err
 	}
 	if err := c.refs.Delete(ctx, access.WorkspaceID(), name); err != nil {
+		return err
+	}
+	if err := c.deleteTracked(ctx, access.WorkspaceID(), name); err != nil {
 		return err
 	}
 	if a, err := c.analyses.ByName(ctx, access.WorkspaceID(), name); err == nil {

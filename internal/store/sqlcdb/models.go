@@ -100,6 +100,17 @@ type CellRevision struct {
 	Key        null.String
 }
 
+type CheckWebhook struct {
+	WorkspaceID    int64
+	Url            string
+	Secret         null.String
+	UpdatedBy      null.Int
+	UpdatedAt      time.Time
+	DeliveredAt    null.Time
+	DeliveryStatus null.Int
+	DeliveryError  null.String
+}
+
 type Connection struct {
 	ID          int64
 	WorkspaceID int64
@@ -121,6 +132,38 @@ type Cube struct {
 	CreatedBy   null.Int
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+type DataCheck struct {
+	ID          int64
+	WorkspaceID int64
+	TableName   string
+	Kind        string
+	Params      string
+	Severity    string
+	CreatedBy   null.Int
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	Status      null.String
+	RanAt       null.Time
+	FailingRows null.Int
+	Observed    null.String
+	Sample      null.String
+	Error       null.String
+	DurationMs  null.Int
+}
+
+type DataCheckRun struct {
+	ID          int64
+	CheckID     int64
+	Status      string
+	RanAt       time.Time
+	FailingRows null.Int
+	Observed    null.String
+	Sample      null.String
+	Error       null.String
+	DurationMs  int64
+	Trigger     string
 }
 
 type DataSource struct {

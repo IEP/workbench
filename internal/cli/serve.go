@@ -12,6 +12,7 @@ import (
 	"github.com/IEP/workbench/internal/analysis"
 	"github.com/IEP/workbench/internal/assistant"
 	"github.com/IEP/workbench/internal/auth"
+	"github.com/IEP/workbench/internal/checks"
 	"github.com/IEP/workbench/internal/cli/client"
 	"github.com/IEP/workbench/internal/config"
 	"github.com/IEP/workbench/internal/cube"
@@ -101,6 +102,7 @@ func Modules(configFile string, useHome bool) fx.Option {
 		reference.Module,
 		registry.Module,
 		refresh.Module,
+		checks.Module,
 		cube.Module,
 		ingest.Module,
 		assistant.Module,
