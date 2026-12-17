@@ -199,7 +199,7 @@ function NotebookPage() {
           <Fragment key={`${cell.id}:${version}`}>
             <div
               id={`cell-${cell.id}`}
-              className="rounded-lg transition-shadow duration-500 data-pointed-out:ring-2 data-pointed-out:ring-primary/60 data-pointed-out:ring-offset-4 data-pointed-out:ring-offset-background"
+              className="scroll-mt-16 rounded-lg transition-shadow duration-500 data-pointed-out:ring-2 data-pointed-out:ring-primary/60 data-pointed-out:ring-offset-4 data-pointed-out:ring-offset-background"
             >
               <CellView cell={cell} onMove={(d) => move(cell.id, d)} onDelete={() => deleteCell.mutate(cell.id)} />
             </div>
