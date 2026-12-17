@@ -379,11 +379,16 @@ func (ch *chain) compile(i int) (string, error) {
 // leadingWith matches comments and whitespace, then WITH [RECURSIVE], at the start of a statement.
 var leadingWith = regexp.MustCompile(`(?is)^((?:\s|--[^\n]*|/\*.*?\*/)*)with\b((?:\s|--[^\n]*|/\*.*?\*/)+recursive\b)?`)
 
-// withCTEs puts ctes first in sql's WITH clause, or gives it one. Splicing (rather than wrapping sql
-// as a subquery) keeps its column names and order as they are.
+// withCTEs puts ctes first in sql's WITH clause, or gives it one: the statement stays as written, its
+// ORDER BY the outermost. A WITH RECURSIVE statement is wrapped instead, since in its clause a cell
+// that reads a table of its own name would read itself.
 func withCTEs(ctes, sql string) string {
-	if m := leadingWith.FindStringSubmatchIndex(sql); m != nil {
-		return sql[:m[1]] + "\n" + ctes + ",\n" + sql[m[1]:]
+	m := leadingWith.FindStringSubmatchIndex(sql)
+	switch {
+	case m == nil:
+		return "WITH " + ctes + "\n" + sql
+	case m[4] >= 0:
+		return "WITH " + ctes + "\nSELECT * FROM " + duck.Subquery(sql)
 	}
-	return "WITH " + ctes + "\n" + sql
+	return sql[:m[1]] + "\n" + ctes + ",\n" + sql[m[1]:]
 }

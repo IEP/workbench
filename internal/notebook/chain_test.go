@@ -214,15 +214,19 @@ func TestChainCellNameShadowsTable(t *testing.T) {
 func TestChainSplicesIntoTheCellsWith(t *testing.T) {
 	e := newChainEnv(t)
 	e.add(t, "", "")
-	e.add(t, "north", "SELECT * FROM orders WHERE region = 'north'")
-	c := e.add(t, "", "/* the cell's own WITH */ with recursive n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2)\nSELECT count(*)::INT AS c, 1 AS c FROM n, north")
-	sql, err := e.chains.Compile(e.ctx, e.viewer, c.ID, c.Content)
-	if err != nil || !strings.HasPrefix(sql, "/* the cell's own WITH */ with recursive\n\"north\" AS (") {
+	// Named like the table it reads twice: in a WITH RECURSIVE clause it would read itself.
+	e.add(t, "orders", "SELECT * FROM orders WHERE region = 'north' UNION ALL SELECT * FROM orders WHERE region = 'east'")
+	own := e.add(t, "", "/* the cell's own WITH */ with n AS (SELECT 2 AS i)\nSELECT count(*)::INT FROM n, orders")
+	sql, err := e.chains.Compile(e.ctx, e.viewer, own.ID, own.Content)
+	if err != nil || !strings.HasPrefix(sql, "/* the cell's own WITH */ with\n\"orders\" AS (") {
 		t.Fatalf("%q %v", sql, err)
 	}
-	res, err := e.queries.RunSmall(e.ctx, e.viewer, sql, nil)
-	if err != nil || string(res.Rows[0]) != "[4,1]" {
-		t.Errorf("%+v %v", res, err)
+	if got := e.run(t, own, nil); got[0] != "[3]" {
+		t.Errorf("spliced: %v", got)
+	}
+	c := e.add(t, "", "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2)\nSELECT count(*)::INT AS c FROM n, orders")
+	if got := e.run(t, c, nil); got[0] != "[6]" {
+		t.Errorf("recursive: %v", got)
 	}
 	// An empty cell above can't be read.
 	e.add(t, "", "")

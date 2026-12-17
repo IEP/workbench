@@ -4,12 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guregu/null/v6"
 
 	"github.com/IEP/workbench/internal/apperr"
+	"github.com/IEP/workbench/internal/config"
+	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/duck"
+	"github.com/IEP/workbench/internal/notebook"
 )
 
 func toolDelta(index int, id, name, args string) string {
@@ -435,5 +441,37 @@ func TestSummary(t *testing.T) {
 		if got := summary(tt.in); got != tt.want {
 			t.Errorf("summary(%q) = %q, want %q", tt.in, got, tt.want)
 		}
+	}
+}
+
+func TestNotebookContextNamesCellReads(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	cfg := &config.Config{
+		DataDir: t.TempDir(),
+		DuckDB:  config.DuckDB{MemoryLimitBytes: 256 << 20, Threads: 2, IdleClose: time.Hour},
+	}
+	engine := duck.New(cfg, slog.New(slog.DiscardHandler))
+	t.Cleanup(func() { _ = engine.Shutdown(context.Background()) })
+	e.svc.chains = notebook.NewChains(engine, e.svc.notebooks)
+	nb, err := e.svc.notebooks.Create(ctx, e.ws, "Chain", null.Int{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []notebook.NewCell{
+		{Kind: entities.CellSQL, Name: null.StringFrom("paid"), Content: "SELECT 1 AS x"},
+		{Kind: entities.CellSQL, Content: "SELECT * FROM paid"},
+	} {
+		if _, err := e.svc.notebooks.AddCell(ctx, e.ws, nb.ID, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := e.svc.withContext(ctx, e.ws, null.IntFrom(nb.ID), "hi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "[1 sql, read as paid] SELECT 1 AS x\n[2 sql; reads paid] SELECT * FROM paid\n") ||
+		!strings.Contains(got, "put the cells they read in their WITH") {
+		t.Errorf("context:\n%s", got)
 	}
 }

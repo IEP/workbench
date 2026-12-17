@@ -39,6 +39,7 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
   // The SQL cells above, which this one can read by name (FROM revenue_by_region), and what it reads.
   const { data: dependencies } = useQuery(cellDependenciesQuery(wsId, notebookId, cells))
   const deps = dependencies?.find((d) => d.cellId === cell.id)
+  const readsCells = !!deps?.reads.length
   const above = useMemo(() => {
     const out: Record<string, string[]> = {}
     for (const c of cells) {
@@ -99,12 +100,24 @@ export function SqlCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -1
       toolbar={
         <div className="flex items-center gap-1">
           {canEdit && !analysis && (
-            <Button size="xs" variant="ghost" onClick={() => setPublishing(true)} disabled={!sql.trim()} title="Save as a named analysis other queries can use">
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => setPublishing(true)}
+              disabled={!sql.trim() || readsCells}
+              title={readsCells ? 'It reads other cells, which an analysis can\'t: put them in its WITH first' : 'Save as a named analysis other queries can use'}
+            >
               <WorkflowIcon className="size-3" /> Save as analysis
             </Button>
           )}
           {canEdit && stale && (
-            <Button size="xs" variant="outline" onClick={() => publish.mutate()} disabled={publish.isPending} title="The cell's SQL differs from the saved analysis">
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => publish.mutate()}
+              disabled={publish.isPending || readsCells}
+              title={readsCells ? 'It reads other cells, which an analysis can\'t: put them in its WITH first' : "The cell's SQL differs from the saved analysis"}
+            >
               <UploadIcon className="size-3" /> Update {analysis!.name}
             </Button>
           )}

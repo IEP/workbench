@@ -306,8 +306,8 @@ func (s *Service) withContext(ctx context.Context, access entities.WorkspaceAcce
 		fmt.Fprintf(&sb, "[%s] %s\n", head, body)
 	}
 	if named {
-		sb.WriteString("A SQL cell reads a named SQL cell above it as a table (FROM its name), so a proposed SQL cell " +
-			"(added last) can too. Your run_query doesn't know cells: put the cells it reads in its WITH.\n")
+		sb.WriteString("A SQL cell reads a named SQL cell above it as a table (FROM its name). Your run_query and " +
+			"proposed cells don't know cells: put the cells they read in their WITH.\n")
 	}
 	if len(nb.Params) > 0 {
 		sb.WriteString("Query parameters ({name:Type} placeholders; your run_query doesn't fill them, so write" +
