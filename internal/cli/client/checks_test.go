@@ -68,3 +68,17 @@ func TestCheckOutputEscapesControlCharacters(t *testing.T) {
 		t.Fatalf("not escaped: %q", got)
 	}
 }
+
+func TestSearchAndCheckOutputEscapeControlCharacters(t *testing.T) {
+	red := "\x1b[31mred"
+	var out bytes.Buffer
+	hits := []*v1.SearchHit{{Kind: v1.SearchHitKind_SEARCH_HIT_KIND_TABLE, Title: "t" + red, Line: 1, Snippet: "SELECT '" + red + "'"}}
+	if err := writeSearchHits(&out, hits); err != nil {
+		t.Fatal(err)
+	}
+	line, col := int32(1), int32(2)
+	out.WriteString(formatProblem(&v1.QueryProblem{Kind: "Binder", Message: "no column " + red, Line: &line, Column: &col}))
+	if got := out.String(); strings.ContainsRune(got, '\x1b') || !strings.Contains(got, `\x1b[31mred`) {
+		t.Fatalf("control characters not escaped in %q", got)
+	}
+}

@@ -116,18 +116,18 @@ func (a *app) entitiesShowCmd() *cobra.Command {
 					return printJSON(cmd.OutOrStdout(), e)
 				}
 				w := cmd.OutOrStdout()
-				fmt.Fprintf(w, "%s  %s  (%s)\n", e.Code, e.Name, e.Kind)
+				fmt.Fprintf(w, "%s  %s  (%s)\n", printable(e.Code), printable(e.Name), e.Kind)
 				for _, x := range e.Aliases {
 					src := "any source"
 					if x.Source != nil {
 						src = x.GetSource()
 					}
-					fmt.Fprintf(w, "  alias  %s  [%s]\n", x.Alias, src)
+					fmt.Fprintf(w, "  alias  %s  [%s]\n", printable(x.Alias), printable(src))
 				}
 				for _, g := range reg.Groups {
 					for _, m := range g.Members {
 						if m.Code == code {
-							fmt.Fprintf(w, "  group  %s (%s)  %s\n", g.Name, g.Title, span(m))
+							fmt.Fprintf(w, "  group  %s (%s)  %s\n", printable(g.Name), printable(g.Title), span(m))
 						}
 					}
 				}
@@ -159,7 +159,7 @@ func (a *app) entitiesAddCmd() *cobra.Command {
 				return printJSON(cmd.OutOrStdout(), res.Msg)
 			}
 			e := res.Msg.Entity
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "saved %s  %s  (%s)\n", e.Code, e.Name, e.Kind)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "saved %s  %s  (%s)\n", printable(e.Code), printable(e.Name), e.Kind)
 			return err
 		}),
 	}
@@ -190,7 +190,7 @@ func (a *app) entitiesRemoveCmd() *cobra.Command {
 func writeCounts(w io.Writer, verb string, c *v1.EntityCounts) error {
 	fmt.Fprintf(w, "%s %d entities, %d aliases, %d groups, %d group members\n", verb, c.Entities, c.Aliases, c.Groups, c.Members)
 	for _, s := range c.Skipped {
-		fmt.Fprintln(w, "  skipped: "+s)
+		fmt.Fprintln(w, "  skipped: "+printable(s))
 	}
 	return nil
 }
@@ -293,7 +293,7 @@ func (a *app) entitiesMatchCmd() *cobra.Command {
 				return printJSON(cmd.OutOrStdout(), r)
 			}
 			w := cmd.OutOrStdout()
-			fmt.Fprintf(w, "%s.%s: %d of %d names match the registry\n", r.Table, r.Column, r.Matched, r.Names)
+			fmt.Fprintf(w, "%s.%s: %d of %d names match the registry\n", printable(r.Table), printable(r.Column), r.Matched, r.Names)
 			if r.Truncated {
 				fmt.Fprintln(w, "(only the most frequent names were read)")
 			}
@@ -439,7 +439,7 @@ func (a *app) entityGroupCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "saved group %s (%s)\n", res.Msg.Group.Name, res.Msg.Group.Title)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "saved group %s (%s)\n", printable(res.Msg.Group.Name), printable(res.Msg.Group.Title))
 			return err
 		}),
 	}
@@ -481,7 +481,7 @@ func (a *app) showGroup(ctx context.Context, cmd *cobra.Command, name string) er
 		if a.json {
 			return printJSON(cmd.OutOrStdout(), g)
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", g.Name, g.Title)
+		fmt.Fprintf(cmd.OutOrStdout(), "%s  %s\n", printable(g.Name), printable(g.Title))
 		t := newTable(cmd.OutOrStdout(), "CODE", "NAME", "YEARS")
 		for _, m := range g.Members {
 			t.row(m.Code, names[m.Code], span(m))

@@ -75,11 +75,11 @@ func writeSearchHits(w io.Writer, hits []*v1.SearchHit) error {
 		return err
 	}
 	for _, h := range hits {
-		if _, err := fmt.Fprintf(w, "%-9s %s\n", searchKindName(h.Kind), searchHitPlace(h)); err != nil {
+		if _, err := fmt.Fprintf(w, "%-9s %s\n", searchKindName(h.Kind), printable(searchHitPlace(h))); err != nil {
 			return err
 		}
 		if h.Snippet != "" {
-			if _, err := fmt.Fprintf(w, "          %d: %s\n", h.Line, h.Snippet); err != nil {
+			if _, err := fmt.Fprintf(w, "          %d: %s\n", h.Line, printable(h.Snippet)); err != nil {
 				return err
 			}
 		}

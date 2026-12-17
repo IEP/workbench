@@ -45,7 +45,7 @@ func (a *app) referenceCmds() []*cobra.Command {
 			if off {
 				msg = res.Msg.Table.GetName() + " is a plain table again"
 			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), msg)
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), printable(msg))
 			return err
 		}),
 	}
@@ -77,7 +77,7 @@ func (a *app) referenceCmds() []*cobra.Command {
 			if a.json {
 				return printJSON(cmd.OutOrStdout(), res.Msg)
 			}
-			_, err = fmt.Fprintln(cmd.OutOrStdout(), "created "+res.Msg.Table.GetName())
+			_, err = fmt.Fprintln(cmd.OutOrStdout(), "created "+printable(res.Msg.Table.GetName()))
 			return err
 		}),
 	}
@@ -214,7 +214,7 @@ func (a *app) referenceCmds() []*cobra.Command {
 			if a.json {
 				return printJSON(cmd.OutOrStdout(), res.Msg)
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "added %s to %s\n", args[1], res.Msg.Table.GetName())
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "added %s to %s\n", printable(args[1]), printable(res.Msg.Table.GetName()))
 			return err
 		}),
 	}

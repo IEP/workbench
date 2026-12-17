@@ -291,7 +291,7 @@ func formatProblem(p *v1.QueryProblem) string {
 	if p.Line != nil {
 		at = fmt.Sprintf("%d:%d: ", p.GetLine(), p.GetColumn())
 	}
-	return at + p.Kind + ": " + p.Message
+	return at + p.Kind + ": " + printable(p.Message)
 }
 
 func writeEstimate(w io.Writer, e *v1.EstimateQueryResponse) error {
