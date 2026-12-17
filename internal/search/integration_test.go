@@ -65,7 +65,7 @@ func TestSearchWorkspace(t *testing.T) {
 		}
 	}
 
-	catalog := analysis.NewCatalog(engine, store.NewDataSourceRepo(db), store.NewAnalysisRepo(db), store.NewCubeRepo(db), notes)
+	catalog := analysis.NewCatalog(engine, store.NewDataSourceRepo(db), store.NewAnalysisRepo(db), store.NewCubeRepo(db), notes, store.NewReferenceRepo(db))
 	s := NewService(store.NewSearchIndex(db), catalog)
 	search := func(q string) []entities.SearchHit {
 		t.Helper()

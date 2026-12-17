@@ -101,7 +101,7 @@ func TestToolsReadOnly(t *testing.T) {
 	}
 	queries := query.NewService(engine, cfg)
 	sources := store.NewDataSourceRepo(db)
-	tools := NewTools(queries, analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db), store.NewCubeRepo(db), store.NewTableNoteRepo(db)), nil, nil)
+	tools := NewTools(queries, analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db), store.NewCubeRepo(db), store.NewTableNoteRepo(db), store.NewReferenceRepo(db)), nil, nil)
 	owner := entities.WorkspaceAccess{Workspace: entities.Workspace{ID: id}, Role: entities.RoleOwner}
 	if _, err := queries.RunSmall(ctx, owner, "CREATE TABLE ai_orders AS SELECT * FROM (VALUES ('North', 10), ('South', 5)) v(region, amount)", nil); err != nil {
 		t.Fatal(err)

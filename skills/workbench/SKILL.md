@@ -244,6 +244,24 @@ Column types of CSV, TSV, JSON-lines and Excel imports are detected from the fir
 
 If you leave out `--table`, the table gets the preview's suggested name. `--replace` (on `file`, `remote` and `paste`) swaps in new rows for an existing import in one step: the table keeps its name, so views that read it keep working. Table analyses built on it keep their old rows until they are refreshed; the import warns which ones. Remote imports are snapshots: the data is copied once. Refresh it, or schedule a refresh, to pick up changes.
 
+## Reference tables
+
+A reference table is a small table kept by hand (a mapping, overrides, targets, an alias list) and edited cell by cell instead of re-imported. Any plain table of up to 10,000 rows can be made editable, or one can be created empty:
+
+```sh
+workbench tables create region_targets region target:DOUBLE    # types: VARCHAR (default), BIGINT, DOUBLE, DECIMAL(38,10), BOOLEAN, DATE, TIMESTAMP
+workbench tables editable country_codes                         # an existing table; --off makes it plain again
+workbench tables rows region_targets                            # rows with their KEY
+workbench tables add-row region_targets region=North target=12.5
+workbench tables set region_targets 3 target 13 --expect 12.5   # refused if the cell no longer holds 12.5
+workbench tables remove-rows region_targets 4 7
+workbench tables add-column region_targets owner                # optional TYPE, default VARCHAR
+workbench tables history region_targets                         # who changed what, latest first, with edit ids
+workbench tables revert region_targets 42                       # undo one edit
+```
+
+Rows are keyed by a `_row_id` column, which SQL sees like any other (`SELECT * EXCLUDE (_row_id)` leaves it out). Edits are all or nothing: a value that doesn't fit its column, or a cell that changed since it was read, is reported and nothing changes. Prefer `--expect` with the value you read, so you never overwrite someone else's edit. Changes made with raw SQL (`UPDATE`, `INSERT`) work but skip the history. While a table is editable, refreshing it, scheduling a refresh or replacing it with an import is refused, since that would drop its edits.
+
 ## Export
 
 ```sh

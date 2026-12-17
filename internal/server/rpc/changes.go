@@ -61,6 +61,13 @@ var changeTopics = map[string][]live.Topic{
 	workbenchv1connect.CatalogServiceDeleteTableProcedure:   {live.Catalog},
 	workbenchv1connect.CatalogServiceSetTableNoteProcedure:  {live.Catalog},
 	workbenchv1connect.CatalogServiceSetMacroNoteProcedure:  {live.Catalog},
+	// Reference tables: the rows change through the engine (live.Data); the history and the table's
+	// detail are catalog.
+	workbenchv1connect.CatalogServiceSetTableEditableProcedure:     {live.Catalog},
+	workbenchv1connect.CatalogServiceCreateReferenceTableProcedure: {live.Catalog},
+	workbenchv1connect.CatalogServiceEditReferenceTableProcedure:   {live.Catalog},
+	workbenchv1connect.CatalogServiceAddReferenceColumnProcedure:   {live.Catalog},
+	workbenchv1connect.CatalogServiceRevertReferenceEditProcedure:  {live.Catalog},
 
 	workbenchv1connect.CubeServiceCreateCubeProcedure:             {live.Cubes, live.Catalog},
 	workbenchv1connect.CubeServiceUpdateCubeProcedure:             {live.Cubes, live.Catalog},
@@ -97,6 +104,8 @@ var noChanges = map[string]bool{
 	workbenchv1connect.QueryServiceRunQueryProcedure:            true,
 	workbenchv1connect.QueryServiceExportQueryProcedure:         true,
 	workbenchv1connect.QueryServiceCancelQueryProcedure:         true,
+	// Writes only keys for rows added with raw SQL, caught by duck.Engine.OnDataChange.
+	workbenchv1connect.CatalogServiceGetReferenceRowsProcedure: true,
 }
 
 // ChangeInterceptor publishes a change after each RPC in changeTopics succeeds.

@@ -237,8 +237,8 @@ func (a *app) tablesCmd() *cobra.Command {
 	note.Flags().StringVarP(&noteFile, "file", "f", "", "read the note from a file (- for stdin)")
 	note.Flags().BoolVar(&clearNote, "clear", false, "remove the note")
 
-	return group("tables", "Browse, profile, refresh, annotate and drop the workspace's tables", []string{"table"},
-		list, describe, profile, refresh, schedule, note, drop)
+	cmds := append([]*cobra.Command{list, describe, profile, refresh, schedule, note, drop}, a.referenceCmds()...)
+	return group("tables", "Browse, profile, refresh, annotate, edit and drop the workspace's tables", []string{"table"}, cmds...)
 }
 
 func writeTableDetail(w io.Writer, t *v1.TableDetail) error {
@@ -251,6 +251,9 @@ func writeTableDetail(w io.Writer, t *v1.TableDetail) error {
 		fmt.Fprintf(w, "  bytes: %d", *t.Bytes)
 	}
 	fmt.Fprintln(w)
+	if t.Editable {
+		fmt.Fprintln(w, "editable: reference table, rows keyed by _row_id (tables rows, set, history)")
+	}
 	if s := t.Source; s != nil {
 		fmt.Fprintf(w, "source: %s", s.Kind)
 		if s.Origin != nil {

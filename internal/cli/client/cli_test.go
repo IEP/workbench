@@ -427,7 +427,8 @@ func TestQueryCheck(t *testing.T) {
 		t.Errorf("problem: %v (exit %d)", err, ExitCode(err))
 	}
 	out, _, err = runCLI(t, srv, "", "-w", "sales", "--json", "query", "check", "SELECT regoin")
-	if ExitCode(err) != ExitFailure || !strings.Contains(out, `"line": 2`) {
+	// protojson varies its spacing from build to build.
+	if ExitCode(err) != ExitFailure || !strings.Contains(strings.Join(strings.Fields(out), ""), `"line":2`) {
 		t.Errorf("json: %q %v", out, err)
 	}
 }

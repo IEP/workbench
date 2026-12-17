@@ -202,6 +202,28 @@ type ProviderKey struct {
 	CreatedAt time.Time
 }
 
+type ReferenceEdit struct {
+	ID          int64
+	ReferenceID int64
+	Kind        string
+	RowKey      null.Int
+	ColumnName  null.String
+	OldValue    null.String
+	NewValue    null.String
+	RowValues   null.String
+	Reverts     null.Int
+	EditedBy    null.Int
+	EditedAt    time.Time
+}
+
+type ReferenceTable struct {
+	ID          int64
+	WorkspaceID int64
+	TableName   string
+	CreatedBy   null.Int
+	CreatedAt   time.Time
+}
+
 type SearchDoc struct {
 	Title       string
 	Body        string

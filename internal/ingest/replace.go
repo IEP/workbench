@@ -45,6 +45,9 @@ func (s *Service) target(ctx context.Context, access entities.WorkspaceAccess, r
 	if err != nil {
 		return target{}, err
 	}
+	if err := s.catalog.RequireNotReference(ctx, access.WorkspaceID(), ds.TableName); err != nil {
+		return target{}, err
+	}
 	release, err := s.locks.Acquire(access.WorkspaceID(), ds.TableName)
 	if err != nil {
 		return target{}, err

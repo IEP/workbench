@@ -68,7 +68,9 @@ type Table struct {
 	Analysis   entities.Analysis
 	IsAnalysis bool
 	// Set when it's a cube's pre-aggregation: that cube's name.
-	Cube      string
+	Cube string
+	// Edited cell by cell (a reference table).
+	Editable  bool
 	DependsOn []string
 	UsedBy    []string
 }
@@ -91,14 +93,16 @@ type Catalog struct {
 	analyses domain.AnalysisRepo
 	cubes    domain.CubeRepo
 	notes    domain.TableNoteRepo
+	refs     domain.ReferenceRepo
 }
 
 // NewCatalog reads and drops the objects of workspace databases. Cubes count as users of the tables
-// they read. Notes on tables and columns go with the tables they describe.
+// they read. Notes on tables and columns, and a reference table's edit history, go with the tables they
+// describe.
 func NewCatalog(engine *duck.Engine, sources domain.DataSourceRepo, analyses domain.AnalysisRepo, cubes domain.CubeRepo,
-	notes domain.TableNoteRepo,
+	notes domain.TableNoteRepo, refs domain.ReferenceRepo,
 ) *Catalog {
-	return &Catalog{engine: engine, sources: sources, analyses: analyses, cubes: cubes, notes: notes}
+	return &Catalog{engine: engine, sources: sources, analyses: analyses, cubes: cubes, notes: notes, refs: refs}
 }
 
 // RequireNewName validates a new table or analysis name and checks nothing in the workspace uses it:
@@ -133,9 +137,12 @@ func (c *Catalog) RequireNewName(ctx context.Context, access entities.WorkspaceA
 	if engine != "" {
 		return "", taken
 	}
-	// Nothing has the name, so notes left on it (by a table dropped with raw SQL, which skips forget)
-	// are stale: they must not attach to what takes the name now.
+	// Nothing has the name, so notes and edit history left on it (by a table dropped with raw SQL, which
+	// skips forget) are stale: they must not attach to what takes the name now.
 	if err := c.notes.DeleteTable(ctx, access.WorkspaceID(), name); err != nil {
+		return "", err
+	}
+	if err := c.refs.Delete(ctx, access.WorkspaceID(), name); err != nil {
 		return "", err
 	}
 	return name, nil
@@ -279,6 +286,11 @@ func (c *Catalog) Describe(ctx context.Context, access entities.WorkspaceAccess,
 		return Table{}, err
 	}
 	annotate(&t, notes)
+	if obj.Engine == EngineTable {
+		if t.Editable, err = c.IsReference(ctx, access.WorkspaceID(), obj.Name); err != nil {
+			return Table{}, err
+		}
+	}
 	return t, nil
 }
 
@@ -482,6 +494,9 @@ func dropSQL(engine, name string) string {
 func (c *Catalog) forget(ctx context.Context, access entities.WorkspaceAccess, name string) error {
 	// A later table of the same name must not inherit the notes.
 	if err := c.notes.DeleteTable(ctx, access.WorkspaceID(), name); err != nil {
+		return err
+	}
+	if err := c.refs.Delete(ctx, access.WorkspaceID(), name); err != nil {
 		return err
 	}
 	if a, err := c.analyses.ByName(ctx, access.WorkspaceID(), name); err == nil {

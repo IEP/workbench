@@ -12,6 +12,8 @@ Tailwind), and doubles as the command-line client agents and scripts use.
 - **Named analyses** (views and tables other SQL uses by name), lineage, scheduled refresh, column profiles, exports.
 - **Cubes**: a semantic layer defined in YAML (dimensions, measures, segments, joins, pre-aggregations), explored
   by picking measures and dimensions, in notebooks as cube cells, and from the CLI and the assistant.
+- **Reference tables**: small hand-kept tables (mappings, overrides, targets, alias lists) edited cell by cell in a
+  grid, with a paste of a spreadsheet block, conflict checks between editors and a revertible change history.
 - **Workspace search** across notebooks, cell SQL and markdown, analyses, cubes, macros, tables, columns and notes
   (Ctrl/⌘ K in the UI, `workbench search` in the CLI).
 - **AI assistant** with your own provider key; **CLI and agent skill** for the same operations.
@@ -114,7 +116,7 @@ the `binary` workflow attaches both builds to a GitHub release, and the `image` 
 | `internal/tx` | Transactions carried in the context (`Runner.Execute`; nested calls join the outer one) |
 | `internal/store` | SQLite: schema in `migrations/`, queries in `queries/`, sqlc output in `sqlcdb/`, repositories that map rows to entities |
 | `internal/duck` | The DuckDB engine: one locked-down database per workspace, the statement gate, and the fetcher for remote sources |
-| `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `cube`, `search`, `assistant` |
+| `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `cube`, `search`, `reference`, `assistant` |
 | `internal/server` | HTTP server, request guard, uploads and sign-in endpoints; `server/rpc` maps services to Connect |
 | `internal/cli` | Cobra commands; `cli/client` is the API client side |
 | `internal/buildinfo` | The build's version and the API revision the server and the CLI exchange |
@@ -178,6 +180,10 @@ workbench --help
   `imports file|remote|paste --replace --table NAME` swaps new rows into an existing import, keeping its name.
 - `tables note NAME [--column COL] TEXT` stores a note (a caveat, a unit, a summing rule) on a table or column. Notes show
   in `tables describe`, on the table page and in the sidebar, and in what the assistant sees of the table.
+- `tables create NAME COL[:TYPE]…` or `tables editable NAME` makes a reference table, edited with `tables rows`, `set`,
+  `add-row`, `remove-rows` and `add-column`, each change kept in `tables history` and undone with `tables revert`.
+  Rows are keyed by a `_row_id` column; a refresh, refresh schedule or replacing import of an editable table is
+  refused, since it would drop the edits.
 - `search WORDS…` finds where text appears (case-insensitive substrings; every word must match, a quoted argument is
   one phrase): `workbench search 'CO2 from Energy'` lists the cells and analyses reading that sheet.
 - `notebooks push DIR` and `notebooks pull NOTEBOOK DIR` keep a notebook as a folder of `.sql`, `.md`, `.chart.yaml` and

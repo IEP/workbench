@@ -52,6 +52,30 @@ service CatalogService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  // Makes a plain table of at most 10,000 rows editable cell by cell (a reference table), or a plain
+  // table again (editors). Its rows get a key in the _row_id column, dropped again with editing; while
+  // editable, a refresh, refresh schedule or replacing import is refused, since it would drop the edits.
+  rpc SetTableEditable(SetTableEditableRequest) returns (SetTableEditableResponse);
+  // Creates an empty reference table with the given columns (editors).
+  rpc CreateReferenceTable(CreateReferenceTableRequest) returns (CreateReferenceTableResponse);
+  // A reference table's rows with their keys, values as text. An editor's read first gives keys to rows
+  // added with raw SQL.
+  rpc GetReferenceRows(GetReferenceRowsRequest) returns (GetReferenceRowsResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  // Sets cells, adds and deletes rows of a reference table, all or none (editors). A set names the
+  // value the editor saw: if the cell changed since, it is a conflict. Values that don't fit their
+  // column come back as errors, per cell, and nothing is changed.
+  rpc EditReferenceTable(EditReferenceTableRequest) returns (EditReferenceTableResponse);
+  // Adds a column to a reference table (editors).
+  rpc AddReferenceColumn(AddReferenceColumnRequest) returns (AddReferenceColumnResponse);
+  // A reference table's edits, latest first: who changed what, when.
+  rpc ListReferenceEdits(ListReferenceEditsRequest) returns (ListReferenceEditsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Undoes one edit with the opposite edit, checked like any other (editors).
+  rpc RevertReferenceEdit(RevertReferenceEditRequest) returns (RevertReferenceEditResponse);
+
   // Imports, their remote origins, analyses and other tables, with their dependencies.
   rpc GetLineage(GetLineageRequest) returns (GetLineageResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -112,6 +136,8 @@ message TableDetail {
   optional string cube = 12;
   // The table's note; empty when it has none.
   string description = 13;
+  // A reference table: edited cell by cell (GetReferenceRows, EditReferenceTable).
+  bool editable = 14;
 }
 
 message GetTableRequest {
@@ -306,4 +332,161 @@ message SearchHit {
   // Tables and columns.
   string table = 10;
   string column = 11;
+}
+
+message SetTableEditableRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  bool editable = 3;
+}
+
+message SetTableEditableResponse {
+  TableDetail table = 1;
+}
+
+message ReferenceColumn {
+  string name = 1;
+  // A DuckDB type. Creating a table or adding a column: VARCHAR, BIGINT, DOUBLE, DECIMAL(38,10),
+  // BOOLEAN, DATE or TIMESTAMP; empty is VARCHAR.
+  string type = 2;
+}
+
+message CreateReferenceTableRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  repeated ReferenceColumn columns = 3;
+}
+
+message CreateReferenceTableResponse {
+  TableDetail table = 1;
+}
+
+// A cell's value as text; unset is NULL.
+message ReferenceValue {
+  optional string value = 1;
+}
+
+message ReferenceRow {
+  // 0 when the row has no key yet (a viewer's read of rows added with raw SQL).
+  int64 key = 1;
+  // In column order.
+  repeated ReferenceValue values = 2;
+}
+
+message GetReferenceRowsRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+}
+
+message GetReferenceRowsResponse {
+  // The editable columns, without the key column.
+  repeated ReferenceColumn columns = 1;
+  repeated ReferenceRow rows = 2;
+  // The most rows a reference table holds.
+  int32 max_rows = 3;
+  // The types a new column may have.
+  repeated string column_types = 4;
+}
+
+message ReferenceSet {
+  int64 key = 1;
+  string column = 2;
+  // The value the editor saw; unset is NULL.
+  optional string old_value = 3;
+  // Unset is NULL; empty is NULL too, except in text columns.
+  optional string new_value = 4;
+}
+
+message ReferenceInsert {
+  // Column → value; columns left out are NULL.
+  map<string, ReferenceValue> values = 1;
+}
+
+message ReferenceDelete {
+  int64 key = 1;
+}
+
+message ReferenceOp {
+  oneof op {
+    ReferenceSet set = 1;
+    ReferenceInsert insert = 2;
+    ReferenceDelete delete = 3;
+  }
+}
+
+message ReferenceOpError {
+  // Index of the op in the request.
+  int32 op = 1;
+  // Empty for a whole row.
+  string column = 2;
+  string message = 3;
+  // The cell or row changed since it was read.
+  bool conflict = 4;
+}
+
+message ReferenceEdit {
+  int64 id = 1;
+  // set | insert | delete | add_column
+  string kind = 2;
+  // set, insert and delete.
+  int64 row_key = 3;
+  // set and add_column.
+  string column = 4;
+  optional string old_value = 5;
+  // add_column: the column's type.
+  optional string new_value = 6;
+  // insert and delete: the whole row.
+  map<string, ReferenceValue> row = 7;
+  // The edit this one reverted.
+  optional int64 reverts = 8;
+  optional string author = 9;
+  google.protobuf.Timestamp edited_at = 10;
+}
+
+message EditReferenceTableRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  // At most 20,000.
+  repeated ReferenceOp ops = 3;
+}
+
+message EditReferenceTableResponse {
+  // When set, nothing was changed.
+  repeated ReferenceOpError errors = 1;
+  // The keys of the added rows, in order.
+  repeated int64 inserted_keys = 2;
+  repeated ReferenceEdit edits = 3;
+}
+
+message AddReferenceColumnRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  ReferenceColumn column = 3;
+}
+
+message AddReferenceColumnResponse {
+  TableDetail table = 1;
+}
+
+message ListReferenceEditsRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  // 0 means 100; at most 1000.
+  int32 limit = 3;
+}
+
+message ListReferenceEditsResponse {
+  repeated ReferenceEdit edits = 1;
+}
+
+message RevertReferenceEditRequest {
+  int64 workspace_id = 1;
+  string name = 2;
+  int64 edit_id = 3;
+}
+
+message RevertReferenceEditResponse {
+  // When set, nothing was changed.
+  repeated ReferenceOpError errors = 1;
+  repeated ReferenceEdit edits = 2;
 }

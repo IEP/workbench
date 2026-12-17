@@ -41,6 +41,7 @@ type env struct {
 	analyses *store.AnalysisRepo
 	conns    *store.ConnectionRepo
 	staging  *Staging
+	refs     *store.ReferenceRepo
 	cfg      *config.Config
 }
 
@@ -82,13 +83,14 @@ func setup(t *testing.T) env {
 	box := auth.NewSecretBox(cfg, log)
 	// Tests serve sources from loopback.
 	importer := remote.NewImporter(engine, box, cfg, nil)
+	refs := store.NewReferenceRepo(db)
 	imports := NewService(engine, workspace.NewTableLocks(), db.Tx(), store.NewImportDraftRepo(db), sources,
-		analysis.NewCatalog(engine, sources, analyses, store.NewCubeRepo(db), store.NewTableNoteRepo(db)), staging, importer,
+		analysis.NewCatalog(engine, sources, analyses, store.NewCubeRepo(db), store.NewTableNoteRepo(db), refs), staging, importer,
 		remote.NewConnections(importer, box, connections, sources), cfg, log)
 	access := entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleOwner}
 	return env{
 		ctx: ctx, engine: engine, access: access, imports: imports, sources: sources, analyses: analyses,
-		conns: connections, staging: staging, cfg: cfg,
+		conns: connections, staging: staging, refs: refs, cfg: cfg,
 	}
 }
 
@@ -390,6 +392,36 @@ func TestURLImportAndRefresh(t *testing.T) {
 	}
 	if left := e.staged(t); len(left) != 0 {
 		t.Fatalf("staged files kept: %v", left)
+	}
+}
+
+func TestReferenceTablesAreNotRebuilt(t *testing.T) {
+	e := setup(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "id,name\n1,a\n") }))
+	t.Cleanup(srv.Close)
+	r, err := e.imports.ImportRemote(e.ctx, e.access, remote.Spec{Kind: "url", URL: null.StringFrom(srv.URL + "/codes.csv")}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.refs.Create(e.ctx, entities.ReferenceTable{WorkspaceID: e.access.WorkspaceID(), Table: "codes", CreatedAt: entities.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	// Refreshing or replacing would drop the edits: both are refused until it stops being editable.
+	if _, err := e.imports.RefreshSource(e.ctx, e.access, r.Source.ID); apperr.KindOf(err) != apperr.KindConflict {
+		t.Fatalf("refresh: %v", err)
+	}
+	if _, err := e.imports.Paste(e.ctx, e.access, PasteRequest{Table: "codes", Data: "id\n9\n", Replace: true}); apperr.KindOf(err) != apperr.KindConflict ||
+		!strings.Contains(err.Error(), "edits") {
+		t.Fatalf("replace: %v", err)
+	}
+	if e.rows(t, "SELECT name FROM codes") != "a" {
+		t.Fatal("rows changed")
+	}
+	if err := e.refs.Delete(e.ctx, e.access.WorkspaceID(), "CODES"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.imports.RefreshSource(e.ctx, e.access, r.Source.ID); err != nil {
+		t.Fatal(err)
 	}
 }
 

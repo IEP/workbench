@@ -99,3 +99,17 @@ type AIThreadRepo interface {
 	Update(ctx context.Context, t entities.AIThread) error
 	Delete(ctx context.Context, id int64) error
 }
+
+// ReferenceRepo stores which tables are edited cell by cell (by table name, case-insensitive) and the
+// history of their edits.
+type ReferenceRepo interface {
+	ByTable(ctx context.Context, workspaceID int64, table string) (entities.ReferenceTable, error)
+	List(ctx context.Context, workspaceID int64) ([]entities.ReferenceTable, error)
+	Create(ctx context.Context, r entities.ReferenceTable) (int64, error)
+	// Delete forgets the table is a reference table, with its history.
+	Delete(ctx context.Context, workspaceID int64, table string) error
+	AddEdit(ctx context.Context, e entities.ReferenceEdit) (int64, error)
+	// Edits are the latest edits first, at most limit.
+	Edits(ctx context.Context, referenceID int64, limit int) ([]entities.ReferenceEdit, error)
+	Edit(ctx context.Context, referenceID, id int64) (entities.ReferenceEdit, error)
+}

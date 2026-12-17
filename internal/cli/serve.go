@@ -20,6 +20,7 @@ import (
 	"github.com/IEP/workbench/internal/live"
 	"github.com/IEP/workbench/internal/notebook"
 	"github.com/IEP/workbench/internal/query"
+	"github.com/IEP/workbench/internal/reference"
 	"github.com/IEP/workbench/internal/refresh"
 	"github.com/IEP/workbench/internal/search"
 	"github.com/IEP/workbench/internal/server"
@@ -96,6 +97,7 @@ func Modules(configFile string, useHome bool) fx.Option {
 		notebook.Module,
 		analysis.Module,
 		search.Module,
+		reference.Module,
 		refresh.Module,
 		cube.Module,
 		ingest.Module,

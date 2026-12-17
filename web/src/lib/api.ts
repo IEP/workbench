@@ -247,6 +247,23 @@ export type WorkspaceUsage = Plain<workspacePb.GetWorkspaceUsageResponse>
 export type Analysis = Plain<analysisPb.Analysis>
 export type TableDetail = Plain<catalogPb.TableDetail>
 export type RefreshSchedule = Plain<catalogPb.RefreshSchedule>
+/** A reference table's rows by key, values as text (null is NULL), and the types a new column may have. */
+export type ReferenceGrid = {
+  columns: { name: string; type: string }[]
+  rows: { key: number; values: (string | null)[] }[]
+  maxRows: number
+  columnTypes: string[]
+}
+/** One change of a reference table. A set names the value the editor saw (`old`), checked by the server. */
+export type ReferenceOp =
+  | { kind: 'set'; key: number; column: string; old: string | null; value: string | null }
+  | { kind: 'insert'; values: Record<string, string | null> }
+  | { kind: 'delete'; key: number }
+/** Why op (an index into the request) was refused; conflict: the cell or row changed since it was read. */
+export type ReferenceOpError = Plain<catalogPb.ReferenceOpError>
+export type ReferenceEdit = Omit<Plain<catalogPb.ReferenceEdit>, 'row'> & { row: Record<string, string | null> }
+/** Errors set: nothing was changed. */
+export type ReferenceEditResult = { errors: ReferenceOpError[]; insertedKeys: number[]; edits: ReferenceEdit[] }
 export type LineageNode = Plain<catalogPb.LineageNode>
 export type Lineage = Plain<catalogPb.GetLineageResponse>
 /** Where text appears: snippet is the matching line (line is 1-based; 0 and '' when only the name matched). */
@@ -527,6 +544,26 @@ const big = (n: number) => BigInt(n)
 const optBig = (n: number | null | undefined) => (n == null ? undefined : BigInt(n))
 const und = <T>(v: T | null | undefined): T | undefined => (v == null ? undefined : v)
 const W = (wsId: number) => ({ workspaceId: big(wsId) })
+
+const refValues = (values: Record<string, string | null>) =>
+  Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { value: und(v) }]))
+
+function referenceOp(op: ReferenceOp) {
+  switch (op.kind) {
+    case 'set':
+      return { op: { case: 'set' as const, value: { key: big(op.key), column: op.column, oldValue: und(op.old), newValue: und(op.value) } } }
+    case 'insert':
+      return { op: { case: 'insert' as const, value: { values: refValues(op.values) } } }
+    case 'delete':
+      return { op: { case: 'delete' as const, value: { key: big(op.key) } } }
+  }
+}
+
+/** plain() leaves map values as messages: a row's are ReferenceValues. */
+function referenceEdit(e: Plain<catalogPb.ReferenceEdit>): ReferenceEdit {
+  const row = e.row as unknown as Record<string, { value?: string }>
+  return { ...e, row: Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v.value ?? null])) }
+}
 
 /** A plain object as a Struct: undefined members are dropped (Struct has no "undefined"). */
 const toStruct = (o: object): JsonObject => JSON.parse(JSON.stringify(o)) as JsonObject
@@ -827,6 +864,31 @@ export const api = {
     must((await rpc.catalog.setTableNote({ ...W(wsId), table, column: und(column), description })).table, 'table'),
   deleteTable: async (wsId: number, name: string, cascade = false) =>
     ({ dropped: (await rpc.catalog.deleteTable({ ...W(wsId), name, cascade })).dropped }),
+  setTableEditable: async (wsId: number, name: string, editable: boolean) =>
+    must((await rpc.catalog.setTableEditable({ ...W(wsId), name, editable })).table, 'table'),
+  createReferenceTable: async (wsId: number, name: string, columns: { name: string; type: string }[]) =>
+    must((await rpc.catalog.createReferenceTable({ ...W(wsId), name, columns })).table, 'table'),
+  referenceRows: async (wsId: number, name: string): Promise<ReferenceGrid> => {
+    const r = await rpc.catalog.getReferenceRows({ ...W(wsId), name })
+    return {
+      columns: r.columns,
+      rows: r.rows.map((row) => ({ key: row.key, values: row.values.map((v) => v.value) })),
+      maxRows: r.maxRows,
+      columnTypes: r.columnTypes,
+    }
+  },
+  editReferenceTable: async (wsId: number, name: string, ops: ReferenceOp[]): Promise<ReferenceEditResult> => {
+    const r = await rpc.catalog.editReferenceTable({ ...W(wsId), name, ops: ops.map(referenceOp) })
+    return { errors: r.errors, insertedKeys: r.insertedKeys, edits: r.edits.map(referenceEdit) }
+  },
+  addReferenceColumn: async (wsId: number, name: string, column: string, type: string) =>
+    must((await rpc.catalog.addReferenceColumn({ ...W(wsId), name, column: { name: column, type } })).table, 'table'),
+  referenceEdits: async (wsId: number, name: string, limit = 0) =>
+    (await rpc.catalog.listReferenceEdits({ ...W(wsId), name, limit })).edits.map(referenceEdit),
+  revertReferenceEdit: async (wsId: number, name: string, editId: number) => {
+    const r = await rpc.catalog.revertReferenceEdit({ ...W(wsId), name, editId: big(editId) })
+    return { errors: r.errors, edits: r.edits.map(referenceEdit) }
+  },
   lineage: async (wsId: number): Promise<Lineage> => rpc.catalog.getLineage(W(wsId)),
   macros: async (wsId: number) => (await rpc.catalog.listMacros(W(wsId))).macros,
   /** Case-insensitive substrings; every word must match, quoted text is one phrase. Name matches first. */

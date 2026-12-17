@@ -11,6 +11,7 @@ import (
 	"github.com/IEP/workbench/internal/analysis"
 	"github.com/IEP/workbench/internal/domain"
 	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/reference"
 	"github.com/IEP/workbench/internal/refresh"
 	"github.com/IEP/workbench/internal/search"
 )
@@ -26,6 +27,7 @@ type CatalogHandler struct {
 	imports   refresh.SourceRefresher
 	macros    *analysis.MacroLibrary
 	search    *search.Service
+	refs      *reference.Service
 }
 
 var _ workbenchv1connect.CatalogServiceHandler = (*CatalogHandler)(nil)
@@ -33,10 +35,11 @@ var _ workbenchv1connect.CatalogServiceHandler = (*CatalogHandler)(nil)
 // NewCatalogHandler builds the handler; imports refreshes snapshot sources.
 func NewCatalogHandler(access *Access, catalog *analysis.Catalog, profiler *analysis.Profiler, refresher *refresh.Refresher,
 	sources domain.DataSourceRepo, imports refresh.SourceRefresher, macros *analysis.MacroLibrary, search *search.Service,
+	refs *reference.Service,
 ) *CatalogHandler {
 	return &CatalogHandler{
 		access: access, catalog: catalog, profiler: profiler, refresher: refresher, sources: sources, imports: imports,
-		macros: macros, search: search,
+		macros: macros, search: search, refs: refs,
 	}
 }
 
@@ -183,6 +186,7 @@ func tableDetailToProto(t analysis.Table) *v1.TableDetail {
 	d := &v1.TableDetail{
 		Name: t.Name, Kind: tableKindToProto(t.Kind), Engine: t.Engine, Rows: t.Rows.Ptr(), Bytes: t.Bytes.Ptr(),
 		DependsOn: t.DependsOn, UsedBy: t.UsedBy, Description: t.Description, Columns: columnsToProto(t.Columns),
+		Editable: t.Editable,
 	}
 	if t.Cube != "" {
 		d.Cube = &t.Cube

@@ -54,6 +54,7 @@ type env struct {
 	locks     *workspace.TableLocks
 	imports   *fakeImports
 	refresher *Refresher
+	refs      *store.ReferenceRepo
 }
 
 // setup is a workspace on a real embedded DuckDB engine with a fresh metadata store, both in temporary
@@ -86,7 +87,8 @@ func setup(t *testing.T) env {
 	}
 
 	sources, analyses := store.NewDataSourceRepo(db), store.NewAnalysisRepo(db)
-	catalog := analysis.NewCatalog(engine, sources, analyses, store.NewCubeRepo(db), store.NewTableNoteRepo(db))
+	refs := store.NewReferenceRepo(db)
+	catalog := analysis.NewCatalog(engine, sources, analyses, store.NewCubeRepo(db), store.NewTableNoteRepo(db), refs)
 	locks := workspace.NewTableLocks()
 	svc := analysis.NewService(engine, cfg, analysis.NewDependencies(engine), catalog, db.Tx(), analyses, sources,
 		store.NewCellRepo(db), locks)
@@ -100,7 +102,7 @@ func setup(t *testing.T) env {
 	return env{
 		ctx: ctx, sweeps: sweeps, stopSweeps: stop, access: entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleOwner},
 		queries: query.NewService(engine, cfg), analyses: svc, sources: sources, users: users, members: workspaces,
-		locks: locks, imports: imports, refresher: r,
+		locks: locks, imports: imports, refresher: r, refs: refs,
 	}
 }
 
@@ -136,6 +138,20 @@ func (e env) rows(t *testing.T, sql string) string {
 }
 
 // source adds an import record (and its table): pasted when definition is empty, else a snapshot.
+func TestReferenceTablesAreNotScheduled(t *testing.T) {
+	e := setup(t)
+	e.source(t, "codes", `{"url":"https://example.com/codes.csv"}`)
+	if _, err := e.refs.Create(e.ctx, entities.ReferenceTable{WorkspaceID: e.access.WorkspaceID(), Table: "codes", CreatedAt: entities.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := e.refresher.Schedule(e.ctx, e.access, "codes", null.IntFrom(60))
+	wantKind(t, err, apperr.KindConflict, "lose its edits")
+	// Clearing a schedule is always allowed.
+	if _, err := e.refresher.Schedule(e.ctx, e.access, "codes", null.Int{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (e env) source(t *testing.T, table, definition string) entities.DataSource {
 	t.Helper()
 	e.sql(t, "CREATE TABLE "+duck.Ident(table)+" (k VARCHAR, v BIGINT)", "INSERT INTO "+duck.Ident(table)+" VALUES ('a', 1), ('b', 2)")

@@ -30,6 +30,9 @@ func (s *Service) RefreshSource(ctx context.Context, access entities.WorkspaceAc
 	if !ds.Definition.Valid {
 		return ds, apperr.Invalid("Uploaded files can't be refreshed; upload the new file instead.")
 	}
+	if err := s.catalog.RequireNotReference(ctx, access.WorkspaceID(), ds.TableName); err != nil {
+		return ds, err
+	}
 	var def remote.Definition
 	if err := json.Unmarshal([]byte(ds.Definition.String), &def); err != nil {
 		return ds, apperr.Invalid("This source's definition can't be read; import it again.")

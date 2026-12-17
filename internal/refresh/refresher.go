@@ -131,6 +131,11 @@ func (r *Refresher) Schedule(ctx context.Context, access entities.WorkspaceAcces
 	if !d.Definition.Valid {
 		return entities.RefreshSchedule{}, apperr.Invalid("Uploaded files can't be refreshed; nothing to schedule.")
 	}
+	if everyMinutes.Valid {
+		if err := r.analyses.RequireNotReference(ctx, access.WorkspaceID(), d.TableName); err != nil {
+			return entities.RefreshSchedule{}, err
+		}
+	}
 	return r.updateSource(ctx, access.WorkspaceID(), d.ID, func(s *entities.RefreshSchedule) {
 		s.EveryMinutes, s.ScheduledBy = everyMinutes, by
 	})

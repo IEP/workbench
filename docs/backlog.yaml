@@ -35,7 +35,7 @@
     edits and change history, instead of replacing the whole table by paste-import. Natural home for entity aliases.
   category: [modeling, ingest, collaboration]
   priority: medium
-  done: false
+  done: true
 
 - name: Workspace search
   description: >-

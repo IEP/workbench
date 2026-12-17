@@ -21,4 +21,5 @@ var (
 	_ domain.CubeRepo        = (*CubeRepo)(nil)
 	_ domain.TableNoteRepo   = (*TableNoteRepo)(nil)
 	_ domain.MacroNoteRepo   = (*MacroNoteRepo)(nil)
+	_ domain.ReferenceRepo   = (*ReferenceRepo)(nil)
 )

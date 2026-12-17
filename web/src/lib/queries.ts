@@ -14,11 +14,15 @@ export const connectionTablesQuery = (ws: number, id: number) =>
 export const analysesQuery = (ws: number) => queryOptions({ queryKey: ['analyses', ws], queryFn: () => api.analyses(ws) })
 export const tableQuery = (ws: number, name: string) =>
   queryOptions({ queryKey: ['table', ws, name], queryFn: () => api.table(ws, name) })
+export const referenceRowsQuery = (ws: number, name: string) =>
+  queryOptions({ queryKey: ['reference', ws, name, 'rows'], queryFn: () => api.referenceRows(ws, name) })
+export const referenceEditsQuery = (ws: number, name: string) =>
+  queryOptions({ queryKey: ['reference', ws, name, 'edits'], queryFn: () => api.referenceEdits(ws, name) })
 export const lineageQuery = (ws: number) => queryOptions({ queryKey: ['lineage', ws], queryFn: () => api.lineage(ws) })
 
 /** After anything that creates, changes or drops tables: every view of the catalog is stale. */
 export function invalidateCatalog(qc: QueryClient, ws: number) {
-  for (const key of ['tables', 'sources', 'analyses', 'lineage', 'table', 'usage', 'macros']) void qc.invalidateQueries({ queryKey: [key, ws] })
+  for (const key of ['tables', 'sources', 'analyses', 'lineage', 'table', 'usage', 'macros', 'reference']) void qc.invalidateQueries({ queryKey: [key, ws] })
 }
 export const authStatusQuery = queryOptions({ queryKey: ['auth-status'], queryFn: api.authStatus, staleTime: 60_000 })
 export const macrosQuery = (ws: number) => queryOptions({ queryKey: ['macros', ws], queryFn: () => api.macros(ws) })

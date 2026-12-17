@@ -1,7 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { ClipboardPasteIcon, DatabaseIcon, FileUpIcon, GlobeIcon } from 'lucide-react'
+import { ClipboardPasteIcon, DatabaseIcon, FileUpIcon, GlobeIcon, Grid3x3Icon } from 'lucide-react'
 import { DatabaseCard, UrlCard } from '@/components/import/remote-cards'
 import { toast } from 'sonner'
 import { api, type ImportPreview, type Source } from '@/lib/api'
@@ -77,6 +77,7 @@ function Sources() {
           <TabsContent value="file" className="grid gap-6">
             <UploadCard wsId={wsId} onDraft={setDraft} />
             <PasteCard wsId={wsId} onImported={onImported} />
+            <ReferenceCard wsId={wsId} />
           </TabsContent>
           <TabsContent value="remote">
             <SourceCard icon={GlobeIcon} title="Read from a URL or S3"><UrlCard wsId={wsId} onDraft={setDraft} /></SourceCard>
@@ -192,6 +193,52 @@ function PasteCard({ wsId, onImported }: { wsId: number; onImported: (s: Source,
           {paste.isPending && <Spinner />} {replacing ? `Replace rows of ${replacing}` : 'Create table'}
         </Button>
         {existing && <ReplaceNote table={existing} checked={!!replacing} onCheckedChange={(v) => setReplaceFor(v ? existing : null)} />}
+      </div>
+    </SourceCard>
+  )
+}
+
+/** An empty table edited cell by cell: columns as `name` or `name:TYPE`, separated by commas. */
+function ReferenceCard({ wsId }: { wsId: number }) {
+  const qc = useQueryClient()
+  const navigate = useNavigate()
+  const [table, setTable] = useState('')
+  const [columns, setColumns] = useState('')
+  // Commas inside a type's parentheses (DECIMAL(38,10)) don't separate columns.
+  const parsed = columns.split(/,(?![^(]*\))/).map((c) => c.trim()).filter(Boolean).map((c) => {
+    const [name, type = ''] = c.split(':').map((p) => p.trim())
+    return { name, type }
+  })
+  const create = useMutation({
+    mutationFn: () => api.createReferenceTable(wsId, table.trim(), parsed),
+    onSuccess: (t) => {
+      toast.success(`Created ${t.name}`)
+      invalidateCatalog(qc, wsId)
+      void navigate({ to: '/w/$ws/t/$table', params: { ws: String(wsId), table: t.name } })
+    },
+    onError: (e) => toast.error((e as Error).message),
+  })
+  return (
+    <SourceCard icon={Grid3x3Icon} title="New reference table">
+      <p className="text-sm text-muted-foreground">
+        A small table you keep by hand (a mapping, overrides, targets, an alias list), edited cell by cell with a history.
+        Any table of up to 10,000 rows can also be made editable from its page.
+      </p>
+      <div className="grid grid-cols-[1fr_2fr] gap-3">
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="rtable">Table name</FieldLabel>
+          <Input id="rtable" value={table} onChange={(e) => setTable(e.target.value)} placeholder="region_targets" className="font-mono" />
+        </Field>
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="rcolumns">Columns</FieldLabel>
+          <Input id="rcolumns" value={columns} onChange={(e) => setColumns(e.target.value)} placeholder="region, target:DOUBLE" className="font-mono" />
+        </Field>
+      </div>
+      <div className="flex items-center gap-3">
+        <Button onClick={() => create.mutate()} disabled={!table.trim() || !parsed.length || create.isPending}>
+          {create.isPending && <Spinner />} Create table
+        </Button>
+        <span className="text-xs text-muted-foreground">Types: VARCHAR (default), BIGINT, DOUBLE, DECIMAL(38,10), BOOLEAN, DATE, TIMESTAMP</span>
       </div>
     </SourceCard>
   )
