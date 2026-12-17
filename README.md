@@ -21,6 +21,10 @@ Tailwind), and doubles as the command-line client agents and scripts use.
   lists a column's unknown names with near-miss suggestions (Entities page, `workbench entities`).
 - **Reference tables**: small hand-kept tables (mappings, overrides, targets, alias lists) edited cell by cell in a
   grid, with a paste of a spreadsheet block, conflict checks between editors and a revertible change history.
+- **Data checks** on tables and analyses (not null, unique, accepted values, row count, freshness, or SQL returning
+  the failing rows), run after each refresh and on demand, with failing rows kept as samples. A failing check holds
+  back the refreshes of what reads its table, and alerts go to a signed webhook (not email: the server has no mail
+  sender).
 - **Workspace search** across notebooks, cell SQL and markdown, analyses, cubes, macros, tables, columns and notes
   (Ctrl/⌘ K in the UI, `workbench search` in the CLI).
 - **AI assistant** with your own provider key, and plain-language questions in reports answered only from cubes (the only
@@ -258,6 +262,9 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
   use a client that checks every address, redirects included (at most 5); S3 requests from DuckDB go through a
   loopback proxy in the server that does the same; database connections are made to the exact address that was
   checked (`hostaddr=` for PostgreSQL), so a DNS answer can't change in between.
+- A workspace's check-alert webhook follows that rule too (`imports.allow_private_hosts`): checked when an owner sets
+  it and again as each delivery is dialed, with no redirects. Its signing secret is encrypted like connection secrets
+  and never returned.
 - Assistant replies never render images (a prompt-injected reply could leak data through an image URL), and HTML pages
   carry `Content-Security-Policy: img-src 'self' data: blob:`.
 

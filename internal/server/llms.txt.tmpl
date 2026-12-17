@@ -29,6 +29,7 @@ This server has **no MCP endpoint**. Agents use the `workbench` command-line cli
 - `workbench notebooks list`, `workbench notebooks show <notebook> --markdown` — existing work
 - `workbench search <words or "a phrase">` — where text appears: notebooks, cell SQL, analyses, cubes, macros, tables, columns and notes (case-insensitive substrings; every word must match, a quoted argument is one phrase)
 - `workbench tables rows|set|add-row|history <table>` — edit a reference table (a small hand-kept table, made editable with `workbench tables editable <table>`) cell by cell, with a history
+- `workbench checks list|add|run|history` — data checks on tables (not null, unique, accepted values, row count, freshness, SQL returning failing rows); they run after each refresh, and a failing one holds back refreshes of what reads its table. `workbench checks run` exits 1 when a check fails
 - `workbench --help`, `workbench <command> --help` — everything else
 
 ## Rules

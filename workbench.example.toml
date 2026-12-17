@@ -75,6 +75,6 @@ warn_rows = 100000000
 draft_ttl = "6h"
 xlsx_max_uncompressed_bytes = 2147483648
 max_upload_bytes = 4294967296
-# Let remote imports (URLs, S3 endpoints, PostgreSQL / MySQL hosts) reach private, loopback or link-local
-# addresses. Default: allowed in single-user mode, refused in multi-user mode.
+# Let remote imports (URLs, S3 endpoints, PostgreSQL / MySQL hosts) and check-alert webhooks reach private,
+# loopback or link-local addresses. Default: allowed in single-user mode, refused in multi-user mode.
 # allow_private_hosts = false

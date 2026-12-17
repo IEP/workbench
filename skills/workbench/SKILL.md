@@ -324,6 +324,26 @@ workbench tables revert region_targets 42                       # undo one edit
 
 Rows are keyed by a `_row_id` column, which SQL sees like any other (`SELECT * EXCLUDE (_row_id)` leaves it out). Edits are all or nothing: a value that doesn't fit its column, or a cell that changed since it was read, is reported and nothing changes. Prefer `--expect` with the value you read, so you never overwrite someone else's edit. Changes made with raw SQL (`UPDATE`, `INSERT`) work but skip the history. While a table is editable, refreshing it, scheduling a refresh or replacing it with an import is refused, since that would drop its edits.
 
+## Data checks
+
+A check asserts something about a table or analysis. Checks run after each refresh of their table and on demand. While a check of severity `error` (the default) fails, or can't run, refreshes of everything that reads its table are held back ("Held back by failing check on …"); `--warn` only reports. Check a table before building on it, and after you change what feeds it.
+
+```sh
+workbench checks list orders                                       # checks with their latest result; no table: all
+workbench checks add orders not_null -c customer_id
+workbench checks add orders unique -c order_id                     # repeat -c for a key of several columns
+workbench checks add orders accepted_values -c status --values open,shipped,cancelled
+workbench checks add daily_sales row_count --min 1 --max 100000
+workbench checks add fx_rates freshness --max-age 26h              # built that recently; -c ts checks a timestamp column instead
+workbench checks add orders sql --warn --sql "SELECT * FROM orders WHERE total < 0"
+workbench checks run orders                                        # failing rows are printed; exits 1 when any check fails
+workbench checks history 3                                         # a check's latest runs
+workbench checks edit 3 row_count --min 10                         # replaces the definition; the table stays
+workbench checks remove 3
+```
+
+A `sql` check is a SELECT returning the failing rows: it passes when it returns none. Freshness without `-c` works for imports and table analyses, whose builds the workbench records. Owners point alerts at a webhook with `workbench checks webhook --url URL --secret S`; leave that to the person.
+
 ## Export
 
 ```sh
