@@ -2,8 +2,11 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -31,7 +34,7 @@ func parseCellKind(s string) (v1.CellKind, error) {
 
 func (a *app) cellsCmd() *cobra.Command {
 	return group("cells", "Add, edit, move, delete and run notebook cells", []string{"cell"},
-		a.cellAddCmd(), a.cellNoteCmd(), a.cellUpdateCmd(), a.cellDeleteCmd(), a.cellMoveCmd(), a.cellRunCmd())
+		a.cellAddCmd(), a.cellNoteCmd(), a.cellUpdateCmd(), a.cellDeleteCmd(), a.cellMoveCmd(), a.cellRunCmd(), a.cellReadsCmd(), a.cellConflictsCmd())
 }
 
 func (a *app) cellAddCmd() *cobra.Command {
@@ -261,4 +264,158 @@ func cellQuery(nb *v1.GetNotebookResponse, cellID int64) (*v1.RunQueryRequest, e
 	}
 	id := c.Id
 	return &v1.RunQueryRequest{Sql: c.Content, CellId: &id, Params: nb.Notebook.Params}, nil
+}
+
+func (a *app) cellReadsCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "reads NOTEBOOK",
+		Short: "Which SQL cells each SQL cell reads by name (FROM revenue_by_region)",
+		Long: "A SQL cell can read a SQL cell above it as a table, by the cell's name or key when that is a plain\n" +
+			"identifier (any case). Running the cell runs those cells too, as CTEs of one statement. A table\n" +
+			"(or view) wins over a cell of the same name: the cell reads the table and gets a warning; rename\n" +
+			"the cell to read it (see: workbench cells conflicts).",
+		Example: "  workbench cells reads 12\n" +
+			"  workbench cells reads 12 --json",
+		Args: cobra.ExactArgs(1),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			ws, nb, err := a.notebookArg(ctx, args[0])
+			if err != nil {
+				return err
+			}
+			res, err := a.clients().notebooks.GetCellDependencies(ctx, connect.NewRequest(&v1.GetCellDependenciesRequest{WorkspaceId: ws, NotebookId: nb}))
+			if err != nil {
+				return err
+			}
+			if a.json {
+				return printJSON(cmd.OutOrStdout(), res.Msg)
+			}
+			t := newTable(cmd.OutOrStdout(), "CELL", "READS")
+			for _, c := range res.Msg.Cells {
+				var reads []string
+				for _, r := range c.Reads {
+					reads = append(reads, fmt.Sprintf("%s (cell %d)", r.Name, r.CellId))
+				}
+				if c.Error != nil {
+					reads = append(reads, "error: "+c.GetError())
+				}
+				for _, w := range c.Warnings {
+					reads = append(reads, "warning: "+w)
+				}
+				if len(reads) == 0 {
+					reads = []string{"-"}
+				}
+				t.row(strconv.FormatInt(c.CellId, 10), printable(strings.Join(reads, ", ")))
+			}
+			return t.flush()
+		}),
+	}
+}
+
+// cellConflict is a SQL cell whose name a table has too, for cells conflicts.
+type cellConflict struct {
+	NotebookID    int64   `json:"notebookId"`
+	NotebookTitle string  `json:"notebookTitle"`
+	CellID        int64   `json:"cellId"`
+	Position      int32   `json:"position"`
+	CellName      string  `json:"cellName,omitempty"`
+	Name          string  `json:"name"`
+	Kind          string  `json:"kind"`
+	ReadBy        []int64 `json:"readBy"`
+}
+
+func (a *app) cellConflictsCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "conflicts [NOTEBOOK]",
+		Short: "SQL cells named like a table: cells below read the table, not the cell",
+		Long: "A table (or view) wins over a SQL cell of the same name: a cell below that reads the name reads\n" +
+			"the table, as before cells could be read, and gets a warning. Lists each SQL cell whose name or\n" +
+			"key a table has too, in one notebook or in every notebook of the workspace, with the cells below\n" +
+			"that read the name (READ BY: they read the table). Rename the cell to read it. Exits 0 either way.",
+		Example: "  workbench cells conflicts\n" +
+			"  workbench cells conflicts 12 --json",
+		Args: cobra.MaximumNArgs(1),
+		RunE: a.run(func(ctx context.Context, cmd *cobra.Command, args []string) error {
+			ws, err := a.workspaceID(ctx)
+			if err != nil {
+				return err
+			}
+			res, err := a.clients().notebooks.ListNotebooks(ctx, connect.NewRequest(&v1.ListNotebooksRequest{WorkspaceId: ws}))
+			if err != nil {
+				return err
+			}
+			notebooks := res.Msg.Notebooks
+			if len(args) == 1 {
+				id, err := a.notebookID(ctx, ws, args[0])
+				if err != nil {
+					return err
+				}
+				notebooks = slices.DeleteFunc(notebooks, func(nb *v1.Notebook) bool { return nb.Id != id })
+				if len(notebooks) == 0 {
+					notebooks = []*v1.Notebook{{Id: id}}
+				}
+			}
+			out := []cellConflict{}
+			for _, nb := range notebooks {
+				found, err := a.notebookConflicts(ctx, ws, nb)
+				if err != nil {
+					return err
+				}
+				out = append(out, found...)
+			}
+			if a.json {
+				enc := json.NewEncoder(cmd.OutOrStdout())
+				enc.SetIndent("", "  ")
+				return enc.Encode(out)
+			}
+			if len(out) == 0 {
+				fmt.Fprintln(cmd.OutOrStdout(), "no SQL cell is named like a table")
+				return nil
+			}
+			t := newTable(cmd.OutOrStdout(), "NOTEBOOK", "CELL", "POSITION", "NAME", "IS A", "READ BY")
+			for _, c := range out {
+				readBy := "-"
+				if len(c.ReadBy) > 0 {
+					ids := make([]string, len(c.ReadBy))
+					for i, id := range c.ReadBy {
+						ids[i] = strconv.FormatInt(id, 10)
+					}
+					readBy = "cells " + strings.Join(ids, ", ")
+				}
+				t.row(printable(fmt.Sprintf("%d %s", c.NotebookID, c.NotebookTitle)), strconv.FormatInt(c.CellID, 10),
+					strconv.Itoa(int(c.Position)), c.Name, c.Kind, readBy)
+			}
+			return t.flush()
+		}),
+	}
+}
+
+// notebookConflicts are nb's SQL cells named like a table, by position.
+func (a *app) notebookConflicts(ctx context.Context, ws int64, nb *v1.Notebook) ([]cellConflict, error) {
+	res, err := a.clients().notebooks.GetCellDependencies(ctx, connect.NewRequest(&v1.GetCellDependenciesRequest{WorkspaceId: ws, NotebookId: nb.Id}))
+	if err != nil {
+		return nil, err
+	}
+	var out []cellConflict
+	var cells *v1.GetNotebookResponse
+	for _, d := range res.Msg.Cells {
+		for _, c := range d.Conflicts {
+			if cells == nil {
+				if cells, err = a.getNotebook(ctx, ws, nb.Id); err != nil {
+					return nil, err
+				}
+			}
+			cc := cellConflict{
+				NotebookID: nb.Id, NotebookTitle: cells.GetNotebook().GetTitle(), CellID: d.CellId,
+				Name: c.Name, Kind: c.Kind, ReadBy: c.ReadBy,
+			}
+			if cc.ReadBy == nil {
+				cc.ReadBy = []int64{}
+			}
+			if i := indexOf(cells.Cells, d.CellId); i >= 0 {
+				cc.Position, cc.CellName = cells.Cells[i].Position, cells.Cells[i].GetName()
+			}
+			out = append(out, cc)
+		}
+	}
+	return out, nil
 }

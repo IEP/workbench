@@ -18,7 +18,7 @@
     email or webhook; lineage holds back downstream refreshes while a check fails.
   category: [data-quality, operations]
   priority: high
-  done: false
+  done: true
 
 - name: Panel model and entity registry
   description: >-
@@ -27,7 +27,7 @@
     time-bounded group memberships.
   category: [modeling, authoring]
   priority: high
-  done: false
+  done: true
 
 - name: Editable reference tables
   description: >-
@@ -35,7 +35,7 @@
     edits and change history, instead of replacing the whole table by paste-import. Natural home for entity aliases.
   category: [modeling, ingest, collaboration]
   priority: medium
-  done: false
+  done: true
 
 - name: Workspace search
   description: >-
@@ -43,7 +43,7 @@
     Metadata lives in SQLite, so SQLite FTS5 can back it.
   category: [authoring, governance]
   priority: medium
-  done: false
+  done: true
 
 - name: Refresh history and diffs
   description: >-
@@ -91,7 +91,7 @@
     statement with CTEs, so it stays single-statement and ReadOnly-safe, with no temporary tables.
   category: [authoring]
   priority: high
-  done: false
+  done: true
 
 - name: Typed parameters and input widgets
   description: >-
@@ -107,7 +107,7 @@
     tables, columns, macros and cube members from the catalog.
   category: [authoring]
   priority: medium
-  done: false
+  done: true
 
 - name: Reshape wizard for wide spreadsheets
   description: >-
@@ -139,7 +139,7 @@
     semantic layer's measures and joins instead of free SQL.
   category: [self-service, modeling]
   priority: medium
-  done: false
+  done: true
 
 - name: Chart annotations and series breaks
   description: >-
@@ -218,4 +218,40 @@
     workspace's database opens (the lockdown fixes them while it stays open).
   category: [operations]
   priority: low
+  done: false
+
+- name: Assistant tools over lineage, search and the semantic layer
+  description: >-
+    Give the assistant read-only tools over the workspace's graph: what a table reads and what reads it (lineage,
+    with certified and deprecated status), workspace search (where a column, sheet name or macro is used), cube
+    members with their meaning, and registry entities and groups, so it reuses certified analyses and cube measures
+    instead of writing SQL again.
+  category: [modeling, self-service, governance]
+  priority: high
+  done: true
+
+- name: Email alerts for data checks
+  description: >-
+    Data checks alert by webhook only: the server has no mail sender. Add SMTP settings and send a check's status
+    changes by email to chosen workspace members, alongside the webhook.
+  category: [data-quality, operations]
+  priority: medium
+  done: false
+
+- name: Panel units and events
+  description: >-
+    Step 5 of docs/design/panel-model.md: unit conversion as a modifier (ei.tes:to(TWh)), refusing sums across
+    units, and panel events and series breaks drawn on panel charts, with a warning when a per-entity modifier spans
+    a break.
+  category: [modeling]
+  priority: low
+  done: false
+
+- name: Shared workspace provider key for viewer questions
+  description: >-
+    Report questions are paid with the asker's own provider key, so most viewers can't use them. Let an owner share
+    one of their keys with the workspace: members without a key, viewers included, use it for cube-only questions
+    only (never the full assistant), with the person's own key preferred, and per-workspace rate or token limits.
+  category: [self-service, governance]
+  priority: high
   done: false

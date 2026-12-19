@@ -20,6 +20,7 @@ type AiThread struct {
 	NativeFor   null.String
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	Mode        string
 }
 
 type Analysis struct {
@@ -99,6 +100,17 @@ type CellRevision struct {
 	Key        null.String
 }
 
+type CheckWebhook struct {
+	WorkspaceID    int64
+	Url            string
+	Secret         null.String
+	UpdatedBy      null.Int
+	UpdatedAt      time.Time
+	DeliveredAt    null.Time
+	DeliveryStatus null.Int
+	DeliveryError  null.String
+}
+
 type Connection struct {
 	ID          int64
 	WorkspaceID int64
@@ -122,6 +134,38 @@ type Cube struct {
 	UpdatedAt   time.Time
 }
 
+type DataCheck struct {
+	ID          int64
+	WorkspaceID int64
+	TableName   string
+	Kind        string
+	Params      string
+	Severity    string
+	CreatedBy   null.Int
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	Status      null.String
+	RanAt       null.Time
+	FailingRows null.Int
+	Observed    null.String
+	Sample      null.String
+	Error       null.String
+	DurationMs  null.Int
+}
+
+type DataCheckRun struct {
+	ID          int64
+	CheckID     int64
+	Status      string
+	RanAt       time.Time
+	FailingRows null.Int
+	Observed    null.String
+	Sample      null.String
+	Error       null.String
+	DurationMs  int64
+	Trigger     string
+}
+
 type DataSource struct {
 	ID                  int64
 	WorkspaceID         int64
@@ -141,6 +185,35 @@ type DataSource struct {
 	RefreshScheduledBy  null.Int
 }
 
+type Entity struct {
+	ID          int64
+	WorkspaceID int64
+	Code        string
+	Name        string
+	Kind        string
+}
+
+type EntityAlias struct {
+	ID          int64
+	WorkspaceID int64
+	Code        string
+	Alias       string
+	AliasKey    string
+	Source      null.String
+}
+
+type EntityGroup struct {
+	ID          int64
+	WorkspaceID int64
+	Name        string
+	Title       string
+}
+
+type EntityRegistryRevision struct {
+	WorkspaceID int64
+	Revision    int64
+}
+
 type Folder struct {
 	ID          int64
 	WorkspaceID int64
@@ -149,6 +222,15 @@ type Folder struct {
 	CreatedBy   null.Int
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+type GroupMember struct {
+	ID          int64
+	WorkspaceID int64
+	GroupName   string
+	Code        string
+	FromYear    null.Int
+	ToYear      null.Int
 }
 
 type ImportDraft struct {
@@ -200,6 +282,35 @@ type ProviderKey struct {
 	KeyEnc    string
 	KeyLast4  string
 	CreatedAt time.Time
+}
+
+type ReferenceEdit struct {
+	ID          int64
+	ReferenceID int64
+	Kind        string
+	RowKey      null.Int
+	ColumnName  null.String
+	OldValue    null.String
+	NewValue    null.String
+	RowValues   null.String
+	Reverts     null.Int
+	EditedBy    null.Int
+	EditedAt    time.Time
+}
+
+type ReferenceTable struct {
+	ID          int64
+	WorkspaceID int64
+	TableName   string
+	CreatedBy   null.Int
+	CreatedAt   time.Time
+}
+
+type SearchDoc struct {
+	Title       string
+	Body        string
+	WorkspaceID string
+	Kind        string
 }
 
 type TableNote struct {

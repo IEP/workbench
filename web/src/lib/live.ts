@@ -4,7 +4,7 @@
 import { useEffect } from 'react'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, clientId, watchWorkspace, type Notebook, type WorkspaceTopic } from './api'
-import { invalidateCatalog, invalidateCubes } from './queries'
+import { invalidateCatalog, invalidateChecks, invalidateCubes } from './queries'
 import { cellKey, getResult, runQuery } from './query-runner'
 
 /** Changes arriving this close together are applied once. */
@@ -131,6 +131,8 @@ function apply(qc: QueryClient, ws: number, p: Pending) {
     void qc.invalidateQueries({ queryKey: ['session'] })
     void qc.invalidateQueries({ queryKey: ['members', ws] })
   }
+  // Checks' results and check alerts' delivery come on either.
+  if (has('catalog') || has('workspace')) invalidateChecks(qc, ws)
   if (has('assistant')) void qc.invalidateQueries({ queryKey: ['assistant', ws] })
   if (p.topics.has('all')) showResults(qc, ws, null)
   else if (p.results.size) showResults(qc, ws, p.results)

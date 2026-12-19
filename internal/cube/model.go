@@ -27,6 +27,8 @@ type Model struct {
 	Measures        []Measure        `yaml:"measures"`
 	Segments        []Segment        `yaml:"segments"`
 	PreAggregations []PreAggregation `yaml:"pre_aggregations"`
+	// Set: the cube is a panel (entity × year × measure, one value per row); see panel.go.
+	Panel Panel `yaml:"panel"`
 }
 
 // Join links a cube to another; the other cube is on the "one" side.
@@ -47,6 +49,8 @@ type Dimension struct {
 	PrimaryKey  bool   `yaml:"primary_key"`
 	Format      string `yaml:"format"`
 	Line        int    `yaml:"-"`
+	// Derived from the panel block, not written in the YAML.
+	Derived bool `yaml:"-"`
 }
 
 // Measure is an aggregate, or (type number) a formula over other measures.
@@ -58,6 +62,9 @@ type Measure struct {
 	Type        string `yaml:"type"`
 	Format      string `yaml:"format"`
 	Line        int    `yaml:"-"`
+	// Set on a panel's measures, which are derived from its panel block.
+	Panel PanelSource `yaml:"-"`
+	Unit  string      `yaml:"-"`
 }
 
 // Segment is a named filter.
@@ -174,6 +181,7 @@ func Parse(src string) (Model, error) {
 		return Model{}, yamlProblem(err)
 	}
 	setLines(root, &m)
+	m.derivePanel()
 	return m, nil
 }
 
@@ -205,6 +213,14 @@ func lineProblem(msg string) Problem {
 // checkKeys reports mapping keys that t (a struct, or a slice of structs) has no field for, at any
 // depth. yaml.v3's KnownFields applies only to a Decoder, not to Node.Decode.
 func checkKeys(n *yaml.Node, t reflect.Type, path string, problems *Problems) {
+	if t == reflect.TypeFor[PanelMeasures]() {
+		if n.Kind == yaml.MappingNode {
+			for i := 1; i < len(n.Content); i += 2 {
+				checkKeys(n.Content[i], reflect.TypeFor[PanelMeasure](), "panel measure '"+n.Content[i-1].Value+"'", problems)
+			}
+		}
+		return
+	}
 	switch t.Kind() {
 	case reflect.Slice:
 		if n.Kind != yaml.SequenceNode {
@@ -273,6 +289,11 @@ func setLines(root *yaml.Node, m *Model) {
 	for i, l := range lines("pre_aggregations") {
 		m.PreAggregations[i].Line = l
 	}
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		if root.Content[i].Value == "panel" {
+			m.Panel.Line = root.Content[i].Line
+		}
+	}
 }
 
 // dimension is the dimension called name, if any.
@@ -290,6 +311,12 @@ func (m *Model) measure(name string) (Measure, bool) {
 		return Measure{}, false
 	}
 	return m.Measures[i], true
+}
+
+func (m *Model) hasDimensionOrSegment(name string) bool {
+	_, d := m.dimension(name)
+	_, s := m.segment(name)
+	return d || s
 }
 
 func (m *Model) segment(name string) (Segment, bool) {

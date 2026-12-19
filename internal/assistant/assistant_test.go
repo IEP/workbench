@@ -4,12 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guregu/null/v6"
 
 	"github.com/IEP/workbench/internal/apperr"
+	"github.com/IEP/workbench/internal/config"
+	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/duck"
+	"github.com/IEP/workbench/internal/notebook"
 )
 
 func toolDelta(index int, id, name, args string) string {
@@ -109,7 +115,7 @@ func TestToolsStreamAndSurviveAProviderSwitch(t *testing.T) {
 		} `json:"tools"`
 	}
 	_ = json.Unmarshal(calls[0].body, &first)
-	if first.Model != "local-model" || !first.Stream || len(first.Tools) != 5 {
+	if first.Model != "local-model" || !first.Stream || len(first.Tools) != 7 {
 		t.Errorf("first request: %s", calls[0].body)
 	}
 	// The tool results went back to the model: the count, and the refusal of the write.
@@ -204,7 +210,7 @@ func TestToolsStreamAndSurviveAProviderSwitch(t *testing.T) {
 	}
 
 	// The transcript holds both exchanges; reset clears it.
-	th, err := e.svc.Thread(ctx, e.ws, null.Int{})
+	th, err := e.svc.Thread(ctx, e.ws, null.Int{}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,10 +218,10 @@ func TestToolsStreamAndSurviveAProviderSwitch(t *testing.T) {
 		th.Messages[1].Tools[1].OK.Bool {
 		t.Fatalf("transcript: %+v", th.Messages)
 	}
-	if err := e.svc.Reset(ctx, e.ws, null.Int{}); err != nil {
+	if err := e.svc.Reset(ctx, e.ws, null.Int{}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if th, _ := e.svc.Thread(ctx, e.ws, null.Int{}); len(th.Messages) != 0 {
+	if th, _ := e.svc.Thread(ctx, e.ws, null.Int{}, ""); len(th.Messages) != 0 {
 		t.Fatalf("after reset: %+v", th)
 	}
 
@@ -230,7 +236,7 @@ func TestToolsStreamAndSurviveAProviderSwitch(t *testing.T) {
 		t.Fatalf("provider error: %v", err)
 	}
 	// The failed exchange isn't recorded, and the thread is free again.
-	if th, _ := e.svc.Thread(ctx, e.ws, null.Int{}); len(th.Messages) != 0 {
+	if th, _ := e.svc.Thread(ctx, e.ws, null.Int{}, ""); len(th.Messages) != 0 {
 		t.Fatalf("failed exchange recorded: %+v", th.Messages)
 	}
 
@@ -345,30 +351,30 @@ func TestOneReplyAtATimePerThread(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	id := e.addKey(t, e.ann, NewKey{Provider: "anthropic", APIKey: "sk-ant-1"})
-	p, err := e.svc.Prepare(ctx, e.ws, null.Int{}, id, "hi")
+	p, err := e.svc.Prepare(ctx, e.ws, null.Int{}, "", id, "hi")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.Prepare(ctx, e.ws, null.Int{}, id, "hi"); apperr.KindOf(err) != apperr.KindConflict {
+	if _, err := e.svc.Prepare(ctx, e.ws, null.Int{}, "", id, "hi"); apperr.KindOf(err) != apperr.KindConflict {
 		t.Fatalf("second reply: %v", err)
 	}
 	// Another user's thread isn't blocked.
 	bob := e.ws
 	bob.UserID = e.bob
 	bobKey := e.addKey(t, e.bob, NewKey{Provider: "anthropic", APIKey: "sk-ant-2"})
-	if _, err := e.svc.Prepare(ctx, bob, null.Int{}, bobKey, "hi"); err != nil {
+	if _, err := e.svc.Prepare(ctx, bob, null.Int{}, "", bobKey, "hi"); err != nil {
 		t.Fatal(err)
 	}
 	// Nor can one use someone else's key.
-	if _, err := e.svc.Prepare(ctx, bob, null.Int{}, id, "hi"); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := e.svc.Prepare(ctx, bob, null.Int{}, "", id, "hi"); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("someone else's key: %v", err)
 	}
 	e.svc.Abandon(p)
-	if _, err := e.svc.Prepare(ctx, e.ws, null.Int{}, id, "hi"); err != nil {
+	if _, err := e.svc.Prepare(ctx, e.ws, null.Int{}, "", id, "hi"); err != nil {
 		t.Fatalf("after abandon: %v", err)
 	}
 	for _, msg := range []string{" ", strings.Repeat("x", 20_001)} {
-		if _, err := e.svc.Prepare(ctx, bob, null.Int{}, bobKey, msg); apperr.KindOf(err) != apperr.KindInvalid {
+		if _, err := e.svc.Prepare(ctx, bob, null.Int{}, "", bobKey, msg); apperr.KindOf(err) != apperr.KindInvalid {
 			t.Errorf("message %d chars: %v", len(msg), err)
 		}
 	}
@@ -420,7 +426,7 @@ func TestNotebookContext(t *testing.T) {
 	if got != want {
 		t.Fatalf("context:\n%s\nwant:\n%s", got, want)
 	}
-	if _, err := e.svc.Thread(ctx, e.ws, null.IntFrom(nb.ID+100)); apperr.KindOf(err) != apperr.KindNotFound {
+	if _, err := e.svc.Thread(ctx, e.ws, null.IntFrom(nb.ID+100), ""); apperr.KindOf(err) != apperr.KindNotFound {
 		t.Fatalf("unknown notebook: %v", err)
 	}
 }
@@ -435,5 +441,37 @@ func TestSummary(t *testing.T) {
 		if got := summary(tt.in); got != tt.want {
 			t.Errorf("summary(%q) = %q, want %q", tt.in, got, tt.want)
 		}
+	}
+}
+
+func TestNotebookContextNamesCellReads(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	cfg := &config.Config{
+		DataDir: t.TempDir(),
+		DuckDB:  config.DuckDB{MemoryLimitBytes: 256 << 20, Threads: 2, IdleClose: time.Hour},
+	}
+	engine := duck.New(cfg, slog.New(slog.DiscardHandler))
+	t.Cleanup(func() { _ = engine.Shutdown(context.Background()) })
+	e.svc.chains = notebook.NewChains(engine, e.svc.notebooks)
+	nb, err := e.svc.notebooks.Create(ctx, e.ws, "Chain", null.Int{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []notebook.NewCell{
+		{Kind: entities.CellSQL, Name: null.StringFrom("paid"), Content: "SELECT 1 AS x"},
+		{Kind: entities.CellSQL, Content: "SELECT * FROM paid"},
+	} {
+		if _, err := e.svc.notebooks.AddCell(ctx, e.ws, nb.ID, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := e.svc.withContext(ctx, e.ws, null.IntFrom(nb.ID), "hi")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "[1 sql, read as paid] SELECT 1 AS x\n[2 sql; reads paid] SELECT * FROM paid\n") ||
+		!strings.Contains(got, "put the cells they read in their WITH") {
+		t.Errorf("context:\n%s", got)
 	}
 }

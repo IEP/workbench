@@ -17,8 +17,9 @@ import (
 	"github.com/IEP/workbench/internal/domain/entities"
 )
 
-// AssistantHandler serves the assistant: a conversation per notebook (or workspace) and user. Tools
-// only read (as the workspace's read-only login); proposed cells are returned for the user to add.
+// AssistantHandler serves the assistant: a conversation per notebook (or workspace), user and mode.
+// Tools only read (as the workspace's read-only login); proposed cells are returned for the user to add.
+// Viewers get cube-only mode whatever they ask for (assistant.ModeFor).
 type AssistantHandler struct {
 	access    *Access
 	assistant *assistant.Service
@@ -39,7 +40,7 @@ func (h *AssistantHandler) GetThread(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
-	t, err := h.assistant.Thread(ctx, access, nullInt(req.Msg.NotebookId))
+	t, err := h.assistant.Thread(ctx, access, nullInt(req.Msg.NotebookId), modeOf(req.Msg.Mode))
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +52,7 @@ func (h *AssistantHandler) ResetThread(ctx context.Context, req *connect.Request
 	if err != nil {
 		return nil, err
 	}
-	if err := h.assistant.Reset(ctx, access, nullInt(req.Msg.NotebookId)); err != nil {
+	if err := h.assistant.Reset(ctx, access, nullInt(req.Msg.NotebookId), modeOf(req.Msg.Mode)); err != nil {
 		return nil, err
 	}
 	return connect.NewResponse(&v1.ResetThreadResponse{}), nil
@@ -75,7 +76,7 @@ func (h *AssistantHandler) Ask(ctx context.Context, req *connect.Request[v1.AskR
 	if err != nil {
 		return err
 	}
-	p, err := h.assistant.Prepare(ctx, access, nullInt(m.NotebookId), m.KeyId, m.Message)
+	p, err := h.assistant.Prepare(ctx, access, nullInt(m.NotebookId), modeOf(m.Mode), m.KeyId, m.Message)
 	if err != nil {
 		return err
 	}
@@ -150,12 +151,32 @@ func (s *askSink) Notice(text string) {
 	s.send(&v1.AskResponse{Event: &v1.AskResponse_Notice{Notice: text}})
 }
 
+func (s *askSink) CubeQuery(query string) {
+	s.send(&v1.AskResponse{Event: &v1.AskResponse_CubeQuery{CubeQuery: query}})
+}
+
+func modeOf(m v1.AssistantMode) entities.AIMode {
+	if m == v1.AssistantMode_ASSISTANT_MODE_CUBES {
+		return entities.AIModeCubes
+	}
+	return entities.AIModeNotebook
+}
+
+func modeToProto(m entities.AIMode) v1.AssistantMode {
+	if m == entities.AIModeCubes {
+		return v1.AssistantMode_ASSISTANT_MODE_CUBES
+	}
+	return v1.AssistantMode_ASSISTANT_MODE_NOTEBOOK
+}
+
 func threadToProto(t assistant.Thread) *v1.Thread {
-	out := &v1.Thread{Id: t.ID, NotebookId: t.NotebookID.Ptr()}
+	out := &v1.Thread{Id: t.ID, NotebookId: t.NotebookID.Ptr(), Mode: modeToProto(t.Mode)}
 	for _, e := range t.Messages {
 		entry := &v1.AssistantEntry{Role: e.Role, Text: e.Text, Notices: e.Notices}
 		for _, u := range e.Tools {
-			entry.Tools = append(entry.Tools, &v1.ToolUse{Name: u.Name, Input: valueOf(u.Input), Ok: u.OK.Ptr(), Summary: u.Summary.Ptr()})
+			entry.Tools = append(entry.Tools, &v1.ToolUse{
+				Name: u.Name, Input: valueOf(u.Input), Ok: u.OK.Ptr(), Summary: u.Summary.Ptr(), CubeQuery: u.CubeQuery.Ptr(),
+			})
 		}
 		for _, p := range e.Proposals {
 			entry.Proposals = append(entry.Proposals, proposalToProto(p))

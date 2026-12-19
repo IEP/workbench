@@ -10,7 +10,10 @@ import (
 
 	v1 "github.com/IEP/workbench/gen/workbench/v1"
 	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
+	"github.com/IEP/workbench/internal/apperr"
+	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/live"
+	"github.com/IEP/workbench/internal/notebook"
 	"github.com/IEP/workbench/internal/query"
 )
 
@@ -19,15 +22,25 @@ import (
 type QueryHandler struct {
 	access  *Access
 	queries *query.Service
+	chains  *notebook.Chains
 	hub     *live.Hub
 }
 
 var _ workbenchv1connect.QueryServiceHandler = (*QueryHandler)(nil)
 
 // NewQueryHandler returns the handler: any workspace member (viewer or above) may run, export,
-// estimate and cancel queries.
-func NewQueryHandler(access *Access, queries *query.Service, hub *live.Hub) *QueryHandler {
-	return &QueryHandler{access: access, queries: queries, hub: hub}
+// estimate and cancel queries. SQL sent with its cell gets the cells it reads compiled in (chains).
+func NewQueryHandler(access *Access, queries *query.Service, chains *notebook.Chains, hub *live.Hub) *QueryHandler {
+	return &QueryHandler{access: access, queries: queries, chains: chains, hub: hub}
+}
+
+// cellSQL is the statement to run for sql sent from a cell: with the cells it reads as CTEs. The
+// compiled text is what results are kept under, so a change to a cell read makes the kept result stale.
+func (h *QueryHandler) cellSQL(ctx context.Context, a entities.WorkspaceAccess, cellID *int64, sql string) (string, error) {
+	if cellID == nil {
+		return sql, nil
+	}
+	return h.chains.Compile(ctx, a, *cellID, sql)
 }
 
 func (h *QueryHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -60,8 +73,12 @@ func (h *QueryHandler) RunQuery(ctx context.Context, req *connect.Request[v1.Run
 	if m.CellId != nil {
 		origin = fmt.Sprintf("cell=%d", *m.CellId)
 	}
+	sql, err := h.cellSQL(ctx, a, m.CellId, m.Sql)
+	if err != nil {
+		return err
+	}
 	out, err := h.queries.Stream(ctx, a, query.Run{
-		SQL: m.Sql, Limit: m.GetLimit(), QueryID: m.GetQueryId(), Origin: origin, Params: m.Params,
+		SQL: sql, Limit: m.GetLimit(), QueryID: m.GetQueryId(), Origin: origin, Params: m.Params,
 		Store: m.CellId != nil, CachedOnly: m.CachedOnly,
 	}, streamSink{stream: stream})
 	if err != nil {
@@ -94,13 +111,17 @@ func (h *QueryHandler) ExportQuery(ctx context.Context, req *connect.Request[v1.
 	if err != nil {
 		return err
 	}
+	sql, err := h.cellSQL(ctx, a, m.CellId, m.Sql)
+	if err != nil {
+		return err
+	}
 	filename := query.ExportFilename(m.GetFilename(), f)
 	start := func(queryID string) error {
 		return stream.Send(&v1.ExportQueryResponse{Event: &v1.ExportQueryResponse_Header{
 			Header: &v1.ExportHeader{Filename: filename, ContentType: f.ContentType, QueryId: queryID},
 		}})
 	}
-	return h.queries.Export(ctx, a, m.Sql, f, m.GetQueryId(), m.Params, start, chunkWriter{stream})
+	return h.queries.Export(ctx, a, sql, f, m.GetQueryId(), m.Params, start, chunkWriter{stream})
 }
 
 // chunkWriter sends each write as one chunk message.
@@ -122,7 +143,11 @@ func (h *QueryHandler) EstimateQuery(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
-	e, err := h.queries.Estimate(ctx, a, req.Msg.Sql, req.Msg.Params)
+	sql, err := h.cellSQL(ctx, a, req.Msg.CellId, req.Msg.Sql)
+	if err != nil {
+		return nil, err
+	}
+	e, err := h.queries.Estimate(ctx, a, sql, req.Msg.Params)
 	if err != nil {
 		return nil, err
 	}
@@ -132,6 +157,39 @@ func (h *QueryHandler) EstimateQuery(ctx context.Context, req *connect.Request[v
 	}
 	for _, t := range e.Tables {
 		out.Tables = append(out.Tables, &v1.TableEstimate{Table: t.Table, Rows: t.Rows})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *QueryHandler) CheckQuery(ctx context.Context, req *connect.Request[v1.CheckQueryRequest]) (*connect.Response[v1.CheckQueryResponse], error) {
+	m := req.Msg
+	a, err := h.access.Viewer(ctx, m.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	var problems []query.Problem
+	sql, shadowed := m.Sql, []notebook.Shadowed(nil)
+	if m.CellId != nil {
+		sql, shadowed, err = h.chains.CompileShadowed(ctx, a, *m.CellId, m.Sql)
+	}
+	if ae, ok := apperr.As(err); ok && ae.Kind == apperr.KindInvalid {
+		// The cells it reads can't be compiled in (a cell below, a name two cells have…).
+		problems = []query.Problem{query.RefusalProblem(ae)}
+	} else if err != nil {
+		return nil, err
+	} else if problems, err = h.queries.Check(ctx, a, sql, m.Sql); err != nil {
+		return nil, err
+	}
+	// A cell named like a table the SQL reads isn't read: said, though it runs.
+	problems = append(problems, notebook.ShadowedProblems(m.Sql, shadowed)...)
+	out := &v1.CheckQueryResponse{Problems: make([]*v1.QueryProblem, len(problems))}
+	for i, p := range problems {
+		qp := &v1.QueryProblem{Kind: p.Kind, Message: p.Message, Length: toInt32(p.Length)}
+		if p.Line.Valid {
+			line, col := toInt32(p.Line.Int64), toInt32(p.Column.Int64)
+			qp.Line, qp.Column = &line, &col
+		}
+		out.Problems[i] = qp
 	}
 	return connect.NewResponse(out), nil
 }

@@ -1,0 +1,191 @@
+syntax = "proto3";
+
+package workbench.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
+
+// Data checks: assertions on the workspace's tables and analyses, run after each refresh of their table
+// and on demand. While a check of severity error fails, refreshes of what reads its table are held back.
+// When a check starts failing or passes again, the workspace's webhook is told.
+service CheckService {
+  // The workspace's checks with their latest results, or one table's.
+  rpc ListChecks(ListChecksRequest) returns (ListChecksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Adds a check on a table or analysis and runs it once (editors).
+  rpc AddCheck(AddCheckRequest) returns (AddCheckResponse);
+  // Changes a check's kind, parameters or severity, not its table, and runs it again (editors).
+  rpc UpdateCheck(UpdateCheckRequest) returns (UpdateCheckResponse);
+  // Deletes a check with its history (editors).
+  rpc RemoveCheck(RemoveCheckRequest) returns (RemoveCheckResponse);
+  // Runs one check, a table's checks, or every check in the workspace now (editors).
+  rpc RunChecks(RunChecksRequest) returns (RunChecksResponse);
+  // A check's latest runs, newest first (at most 50 are kept).
+  rpc ListCheckRuns(ListCheckRunsRequest) returns (ListCheckRunsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
+  // Where check alerts go, with the last delivery's outcome (owners).
+  rpc GetCheckWebhook(GetCheckWebhookRequest) returns (GetCheckWebhookResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // Sets or removes the webhook (owners). It is POSTed JSON (event, workspace, and the checks whose outcome
+  // changed); with a secret, the X-Workbench-Signature header is "sha256=" and the hex HMAC-SHA256 of the
+  // body. Public http(s) addresses only, unless the server allows private import hosts.
+  rpc SetCheckWebhook(SetCheckWebhookRequest) returns (SetCheckWebhookResponse);
+  // Posts a test delivery now and returns its outcome (owners).
+  rpc TestCheckWebhook(TestCheckWebhookRequest) returns (TestCheckWebhookResponse);
+}
+
+// What a check asserts. Each kind reads its own fields.
+message CheckDefinition {
+  // The table or analysis checked.
+  string table = 1;
+  // not_null (one column), unique (columns), accepted_values (one column and values), row_count
+  // (min_rows and/or max_rows), freshness (max_age_minutes, and a timestamp column or else the time the
+  // workbench last built the table), sql (a SELECT returning the failing rows).
+  string kind = 2;
+  repeated string columns = 3;
+  repeated string values = 4;
+  optional int64 min_rows = 5;
+  optional int64 max_rows = 6;
+  optional int64 max_age_minutes = 7;
+  string sql = 8;
+  // error (default) holds back what reads the table while the check fails; warn only reports.
+  string severity = 9;
+}
+
+message CheckResult {
+  // pass, fail, or error (the check couldn't run: a dropped column, a SQL error).
+  string status = 1;
+  google.protobuf.Timestamp ran_at = 2;
+  // Row-level kinds and sql: how many rows failed.
+  optional int64 failing_rows = 3;
+  // row_count and freshness: what was measured.
+  optional string observed = 4;
+  // Up to five failing rows, each a JSON object.
+  repeated string sample = 5;
+  optional string error = 6;
+  int64 duration_ms = 7;
+}
+
+message DataCheck {
+  int64 id = 1;
+  CheckDefinition definition = 2;
+  // What it asserts, in a few words: "id is never null".
+  string description = 3;
+  // Unset until it first runs.
+  CheckResult latest = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message CheckRun {
+  int64 id = 1;
+  // refresh, schedule or manual.
+  string trigger = 2;
+  CheckResult result = 3;
+}
+
+message CheckWebhook {
+  string url = 1;
+  bool has_secret = 2;
+  google.protobuf.Timestamp updated_at = 3;
+  // The last delivery: when, the HTTP status it got, or why it failed.
+  google.protobuf.Timestamp delivered_at = 4;
+  optional int32 delivery_status = 5;
+  optional string delivery_error = 6;
+}
+
+message ListChecksRequest {
+  int64 workspace_id = 1;
+  // Empty: every table's.
+  string table = 2;
+}
+
+message ListChecksResponse {
+  repeated DataCheck checks = 1;
+}
+
+message AddCheckRequest {
+  int64 workspace_id = 1;
+  CheckDefinition check = 2;
+}
+
+message AddCheckResponse {
+  DataCheck check = 1;
+}
+
+message UpdateCheckRequest {
+  int64 workspace_id = 1;
+  int64 id = 2;
+  // Its table is ignored.
+  CheckDefinition check = 3;
+}
+
+message UpdateCheckResponse {
+  DataCheck check = 1;
+}
+
+message RemoveCheckRequest {
+  int64 workspace_id = 1;
+  int64 id = 2;
+}
+
+message RemoveCheckResponse {}
+
+message RunChecksRequest {
+  int64 workspace_id = 1;
+  // One check; else table's checks; else every check.
+  int64 id = 2;
+  string table = 3;
+}
+
+message RunChecksResponse {
+  repeated DataCheck checks = 1;
+  // "checks: 3 passed" or "checks: 1 of 3 failing".
+  string summary = 2;
+}
+
+message ListCheckRunsRequest {
+  int64 workspace_id = 1;
+  int64 check_id = 2;
+  // 0: all kept.
+  int32 limit = 3;
+}
+
+message ListCheckRunsResponse {
+  repeated CheckRun runs = 1;
+}
+
+message GetCheckWebhookRequest {
+  int64 workspace_id = 1;
+}
+
+message GetCheckWebhookResponse {
+  // Unset when there is none.
+  CheckWebhook webhook = 1;
+}
+
+message SetCheckWebhookRequest {
+  int64 workspace_id = 1;
+  // Empty removes the webhook.
+  string url = 2;
+  // Unset keeps the current secret; empty removes it.
+  optional string secret = 3;
+}
+
+message SetCheckWebhookResponse {
+  // Unset once removed.
+  CheckWebhook webhook = 1;
+}
+
+message TestCheckWebhookRequest {
+  int64 workspace_id = 1;
+}
+
+message TestCheckWebhookResponse {
+  CheckWebhook webhook = 1;
+}

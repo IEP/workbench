@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeftIcon, BoxIcon, CodeIcon, DatabaseIcon, EyeIcon, FileCodeIcon, LinkIcon, SearchIcon, TableIcon, WorkflowIcon } from 'lucide-react'
-import type { TableInfo } from '@/lib/api'
+import { ArrowLeftIcon, BoxIcon, ChartLineIcon, CodeIcon, DatabaseIcon, EyeIcon, FileCodeIcon, LinkIcon, SearchIcon, TableIcon, WorkflowIcon } from 'lucide-react'
+import { queryEvents, type TableInfo } from '@/lib/api'
 import { cubesQuery, tablesQuery } from '@/lib/queries'
 import {
-  blankYaml, type ColumnMeasure, type CubeSpec, cubeNameFor, cubeSourceTables, cubeYamlFromSpec, defaultSpec, type DimensionType, sqlStarterYaml,
+  blankYaml, type ColumnMeasure, type CubeSpec, cubeNameFor, cubeSourceTables, cubeYamlFromSpec, defaultSpec, type DimensionType, guessPanelColumns,
+  looksLikePanel, PANEL_ROLES, type PanelColumns, panelValuesSql, panelYaml, sqlStarterYaml,
 } from '@/lib/cube-template'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -41,10 +42,20 @@ export function CubeSourcePicker({ wsId, onDone }: { wsId: number; onDone: (yaml
   const sources = useMemo(() => cubeSourceTables(tables), [tables])
   const [search, setSearch] = useState('')
   const [spec, setSpec] = useState<CubeSpec | null>(null)
+  const [panel, setPanel] = useState(false)
   const shown = sources.filter((t) => t.name.toLowerCase().includes(search.trim().toLowerCase()))
   const taken = cubes.map((c) => c.name)
+  const table = spec ? sources.find((t) => t.name === spec.table) : undefined
 
-  if (spec) return <ColumnsStep spec={spec} taken={taken} onChange={setSpec} onBack={() => setSpec(null)} onDone={onDone} />
+  if (spec && panel && table) {
+    return <PanelStep wsId={wsId} table={table} name={spec.name} title={spec.title} taken={taken} onBack={() => setPanel(false)} onDone={onDone} />
+  }
+  if (spec) {
+    return (
+      <ColumnsStep spec={spec} taken={taken} onChange={setSpec} onBack={() => setSpec(null)} onDone={onDone}
+        panelHint={table ? (looksLikePanel(table) ? 'likely' : 'possible') : null} onPanel={() => setPanel(true)} />
+    )
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-8">
@@ -110,12 +121,15 @@ export function CubeSourcePicker({ wsId, onDone }: { wsId: number; onDone: (yaml
   )
 }
 
-function ColumnsStep({ spec, taken, onChange, onBack, onDone }: {
+function ColumnsStep({ spec, taken, onChange, onBack, onDone, panelHint, onPanel }: {
   spec: CubeSpec
   taken: string[]
   onChange: (s: CubeSpec) => void
   onBack: () => void
   onDone: (yaml: string) => void
+  /** Whether the table may be a panel (one value per entity, year and measure); null: can't tell. */
+  panelHint: 'likely' | 'possible' | null
+  onPanel: () => void
 }) {
   const setColumn = (i: number, patch: Partial<CubeSpec['columns'][number]>) =>
     onChange({ ...spec, columns: spec.columns.map((c, j) => (j === i ? { ...c, ...patch } : c)) })
@@ -133,6 +147,16 @@ function ColumnsStep({ spec, taken, onChange, onBack, onDone }: {
       <h1 className="mt-2 text-lg font-semibold">
         New cube on <span className="font-mono">{spec.table}</span>
       </h1>
+      {panelHint === 'likely' && (
+        <div className="mt-3 flex items-center gap-3 rounded-lg border border-run/50 bg-run/5 px-3 py-2 text-sm">
+          <ChartLineIcon className="size-4 shrink-0 text-run" />
+          <span className="flex-1 text-xs text-muted-foreground">
+            This looks like a long table: one value per entity, year and measure. As a panel, every measure is named and
+            queries get year-on-year change, indexes, ranks and growth rates.
+          </span>
+          <Button size="sm" onClick={onPanel}>Make it a panel</Button>
+        </div>
+      )}
       <div className="mt-4 grid grid-cols-2 gap-3">
         <label className="grid gap-1 text-sm">
           <span className="text-xs text-muted-foreground">Cube name (members are written name.member; it can't change later)</span>
@@ -228,6 +252,86 @@ function ColumnsStep({ spec, taken, onChange, onBack, onDone }: {
         </Button>
         <span className="text-xs text-muted-foreground">
           {dims} dimension{dims === 1 ? '' : 's'}, {measures} measure{measures === 1 ? '' : 's'}. You can fine-tune it before creating it.
+        </span>
+        {panelHint === 'possible' && (
+          <Button size="sm" variant="ghost" className="ml-auto" onClick={onPanel} title="One value per entity, year and measure">
+            <ChartLineIcon /> Make it a panel instead
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** A panel instead of a plain cube: which column is the entity, the year, the measure name, the value and the unit. */
+function PanelStep({ wsId, table, name: initialName, title, taken, onBack, onDone }: {
+  wsId: number
+  table: TableInfo
+  name: string
+  title: string
+  taken: string[]
+  onBack: () => void
+  onDone: (yaml: string) => void
+}) {
+  const [cols, setCols] = useState<PanelColumns>(() => guessPanelColumns(table))
+  const [name, setName] = useState(initialName)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const missing = PANEL_ROLES.filter((r) => !r.optional && !cols[r.role])
+  const nameProblem = !/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(name) ? 'Letters, digits and _, starting with a letter or _' : taken.includes(name) ? 'A cube already has this name' : null
+
+  // Lists the measure values from the data, so each one is a named measure in the query builder.
+  const create = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const rows: unknown[][] = []
+      for await (const e of queryEvents(wsId, { sql: panelValuesSql(table.name, cols), limit: 2000, queryId: crypto.randomUUID() }, new AbortController().signal)) {
+        if (e.type === 'rows') rows.push(...e.rows)
+        if (e.type === 'error') throw new Error(e.message)
+      }
+      onDone(panelYaml(name, title, table.name, cols, rows.map((r) => ({ from: String(r[0]), unit: r[1] == null ? null : String(r[1]) }))))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-3xl px-6 py-8">
+      <Button size="sm" variant="ghost" className="-ml-2" onClick={onBack}><ArrowLeftIcon /> Back to columns</Button>
+      <h1 className="mt-2 text-lg font-semibold">New panel on <span className="font-mono">{table.name}</span></h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        One value per entity, year and measure. The panel gets an entity and a year dimension, and a measure for every value of the measure column.
+      </p>
+      <label className="mt-4 grid max-w-sm gap-1 text-sm">
+        <span className="text-xs text-muted-foreground">Cube name</span>
+        <Input value={name} onChange={(e) => setName(e.target.value.trim())} className="font-mono" aria-invalid={!!nameProblem} />
+        {nameProblem && <span className="text-xs text-destructive">{nameProblem}</span>}
+      </label>
+      <div className="mt-4 grid gap-2">
+        {PANEL_ROLES.map((r) => (
+          <div key={r.role} className="flex items-center gap-3 text-sm">
+            <span className="w-32 shrink-0">{r.label}</span>
+            <Select value={cols[r.role] || 'none'} onValueChange={(v) => setCols({ ...cols, [r.role]: v === 'none' ? '' : v })}>
+              <SelectTrigger size="sm" className="h-7 w-56 font-mono text-xs" aria-label={`${r.label} column`}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">—</SelectItem>
+                {table.columns.map((c) => <SelectItem key={c.name} value={c.name}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <span className="text-xs text-muted-foreground">{r.hint}</span>
+          </div>
+        ))}
+      </div>
+      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+      <div className="mt-8 flex items-center gap-3 border-t pt-4">
+        <Button onClick={() => void create()} disabled={busy || missing.length > 0 || !!nameProblem}>
+          {busy && <Spinner />} Continue to review
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          {missing.length ? `Pick the ${missing.map((r) => r.label.toLowerCase()).join(', ')} column.` : 'Mark intensities and shares additive: false in the YAML next.'}
         </span>
       </div>
     </div>

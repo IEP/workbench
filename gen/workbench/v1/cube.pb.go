@@ -45,7 +45,9 @@ type Cube struct {
 	// built); queries use the cube's own tables until each is ready.
 	Building bool `protobuf:"varint,15,opt,name=building,proto3" json:"building,omitempty"`
 	// Why the last background build failed, if it did.
-	BuildError    *string `protobuf:"bytes,16,opt,name=build_error,json=buildError,proto3,oneof" json:"build_error,omitempty"`
+	BuildError *string `protobuf:"bytes,16,opt,name=build_error,json=buildError,proto3,oneof" json:"build_error,omitempty"`
+	// Set when the cube is a panel (it has a panel: block): its measures take modifiers.
+	Panel         *CubePanel `protobuf:"bytes,17,opt,name=panel,proto3,oneof" json:"panel,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -192,6 +194,69 @@ func (x *Cube) GetBuildError() string {
 	return ""
 }
 
+func (x *Cube) GetPanel() *CubePanel {
+	if x != nil {
+		return x.Panel
+	}
+	return nil
+}
+
+// A panel: entity × year × measure, one value per row. Its measures take modifiers after a colon in a
+// query's measures (ei.co2:yoy, ei.co2:cagr(2015,2025)).
+type CubePanel struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// cube.entity
+	EntityDimension string `protobuf:"bytes,1,opt,name=entity_dimension,json=entityDimension,proto3" json:"entity_dimension,omitempty"`
+	// cube.year, a number
+	YearDimension string `protobuf:"bytes,2,opt,name=year_dimension,json=yearDimension,proto3" json:"year_dimension,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CubePanel) Reset() {
+	*x = CubePanel{}
+	mi := &file_workbench_v1_cube_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CubePanel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CubePanel) ProtoMessage() {}
+
+func (x *CubePanel) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_cube_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CubePanel.ProtoReflect.Descriptor instead.
+func (*CubePanel) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *CubePanel) GetEntityDimension() string {
+	if x != nil {
+		return x.EntityDimension
+	}
+	return ""
+}
+
+func (x *CubePanel) GetYearDimension() string {
+	if x != nil {
+		return x.YearDimension
+	}
+	return ""
+}
+
 type CubeMember struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// cube.member
@@ -200,16 +265,21 @@ type CubeMember struct {
 	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
 	// Dimensions: string, number, time or boolean. Measures: count, count_distinct, sum, avg, min, max or
 	// number. Segments: empty.
-	Type          string `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
-	Format        string `protobuf:"bytes,5,opt,name=format,proto3" json:"format,omitempty"`
-	PrimaryKey    bool   `protobuf:"varint,6,opt,name=primary_key,json=primaryKey,proto3" json:"primary_key,omitempty"`
+	Type       string `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	Format     string `protobuf:"bytes,5,opt,name=format,proto3" json:"format,omitempty"`
+	PrimaryKey bool   `protobuf:"varint,6,opt,name=primary_key,json=primaryKey,proto3" json:"primary_key,omitempty"`
+	// A panel measure's unit, if given.
+	Unit string `protobuf:"bytes,7,opt,name=unit,proto3" json:"unit,omitempty"`
+	// A panel measure marked additive: false (or a number measure using one): it can't be combined over
+	// several entities, so a query must group by the entity or filter it to one.
+	NonAdditive   bool `protobuf:"varint,8,opt,name=non_additive,json=nonAdditive,proto3" json:"non_additive,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CubeMember) Reset() {
 	*x = CubeMember{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[1]
+	mi := &file_workbench_v1_cube_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -221,7 +291,7 @@ func (x *CubeMember) String() string {
 func (*CubeMember) ProtoMessage() {}
 
 func (x *CubeMember) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[1]
+	mi := &file_workbench_v1_cube_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -234,7 +304,7 @@ func (x *CubeMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CubeMember.ProtoReflect.Descriptor instead.
 func (*CubeMember) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{1}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *CubeMember) GetName() string {
@@ -279,6 +349,20 @@ func (x *CubeMember) GetPrimaryKey() bool {
 	return false
 }
 
+func (x *CubeMember) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *CubeMember) GetNonAdditive() bool {
+	if x != nil {
+		return x.NonAdditive
+	}
+	return false
+}
+
 type PreAggregation struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -300,7 +384,7 @@ type PreAggregation struct {
 
 func (x *PreAggregation) Reset() {
 	*x = PreAggregation{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[2]
+	mi := &file_workbench_v1_cube_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -312,7 +396,7 @@ func (x *PreAggregation) String() string {
 func (*PreAggregation) ProtoMessage() {}
 
 func (x *PreAggregation) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[2]
+	mi := &file_workbench_v1_cube_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -325,7 +409,7 @@ func (x *PreAggregation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreAggregation.ProtoReflect.Descriptor instead.
 func (*PreAggregation) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{2}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *PreAggregation) GetName() string {
@@ -409,7 +493,7 @@ type CubeProblem struct {
 
 func (x *CubeProblem) Reset() {
 	*x = CubeProblem{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[3]
+	mi := &file_workbench_v1_cube_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -421,7 +505,7 @@ func (x *CubeProblem) String() string {
 func (*CubeProblem) ProtoMessage() {}
 
 func (x *CubeProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[3]
+	mi := &file_workbench_v1_cube_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +518,7 @@ func (x *CubeProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CubeProblem.ProtoReflect.Descriptor instead.
 func (*CubeProblem) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{3}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CubeProblem) GetLine() int32 {
@@ -460,7 +544,7 @@ type ListCubesRequest struct {
 
 func (x *ListCubesRequest) Reset() {
 	*x = ListCubesRequest{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[4]
+	mi := &file_workbench_v1_cube_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -472,7 +556,7 @@ func (x *ListCubesRequest) String() string {
 func (*ListCubesRequest) ProtoMessage() {}
 
 func (x *ListCubesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[4]
+	mi := &file_workbench_v1_cube_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -485,7 +569,7 @@ func (x *ListCubesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCubesRequest.ProtoReflect.Descriptor instead.
 func (*ListCubesRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{4}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListCubesRequest) GetWorkspaceId() int64 {
@@ -505,7 +589,7 @@ type ListCubesResponse struct {
 
 func (x *ListCubesResponse) Reset() {
 	*x = ListCubesResponse{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[5]
+	mi := &file_workbench_v1_cube_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -517,7 +601,7 @@ func (x *ListCubesResponse) String() string {
 func (*ListCubesResponse) ProtoMessage() {}
 
 func (x *ListCubesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[5]
+	mi := &file_workbench_v1_cube_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -530,7 +614,7 @@ func (x *ListCubesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCubesResponse.ProtoReflect.Descriptor instead.
 func (*ListCubesResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{5}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListCubesResponse) GetCubes() []*Cube {
@@ -550,7 +634,7 @@ type GetCubeRequest struct {
 
 func (x *GetCubeRequest) Reset() {
 	*x = GetCubeRequest{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[6]
+	mi := &file_workbench_v1_cube_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -562,7 +646,7 @@ func (x *GetCubeRequest) String() string {
 func (*GetCubeRequest) ProtoMessage() {}
 
 func (x *GetCubeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[6]
+	mi := &file_workbench_v1_cube_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -575,7 +659,7 @@ func (x *GetCubeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCubeRequest.ProtoReflect.Descriptor instead.
 func (*GetCubeRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{6}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetCubeRequest) GetWorkspaceId() int64 {
@@ -601,7 +685,7 @@ type GetCubeResponse struct {
 
 func (x *GetCubeResponse) Reset() {
 	*x = GetCubeResponse{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[7]
+	mi := &file_workbench_v1_cube_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +697,7 @@ func (x *GetCubeResponse) String() string {
 func (*GetCubeResponse) ProtoMessage() {}
 
 func (x *GetCubeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[7]
+	mi := &file_workbench_v1_cube_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +710,7 @@ func (x *GetCubeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCubeResponse.ProtoReflect.Descriptor instead.
 func (*GetCubeResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{7}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetCubeResponse) GetCube() *Cube {
@@ -648,7 +732,7 @@ type ValidateCubeRequest struct {
 
 func (x *ValidateCubeRequest) Reset() {
 	*x = ValidateCubeRequest{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[8]
+	mi := &file_workbench_v1_cube_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -660,7 +744,7 @@ func (x *ValidateCubeRequest) String() string {
 func (*ValidateCubeRequest) ProtoMessage() {}
 
 func (x *ValidateCubeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[8]
+	mi := &file_workbench_v1_cube_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -673,7 +757,7 @@ func (x *ValidateCubeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateCubeRequest.ProtoReflect.Descriptor instead.
 func (*ValidateCubeRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{8}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ValidateCubeRequest) GetWorkspaceId() int64 {
@@ -709,7 +793,7 @@ type ValidateCubeResponse struct {
 
 func (x *ValidateCubeResponse) Reset() {
 	*x = ValidateCubeResponse{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[9]
+	mi := &file_workbench_v1_cube_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -721,7 +805,7 @@ func (x *ValidateCubeResponse) String() string {
 func (*ValidateCubeResponse) ProtoMessage() {}
 
 func (x *ValidateCubeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[9]
+	mi := &file_workbench_v1_cube_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -734,7 +818,7 @@ func (x *ValidateCubeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateCubeResponse.ProtoReflect.Descriptor instead.
 func (*ValidateCubeResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{9}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ValidateCubeResponse) GetProblems() []*CubeProblem {
@@ -761,7 +845,7 @@ type CreateCubeRequest struct {
 
 func (x *CreateCubeRequest) Reset() {
 	*x = CreateCubeRequest{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[10]
+	mi := &file_workbench_v1_cube_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -773,7 +857,7 @@ func (x *CreateCubeRequest) String() string {
 func (*CreateCubeRequest) ProtoMessage() {}
 
 func (x *CreateCubeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[10]
+	mi := &file_workbench_v1_cube_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -786,7 +870,7 @@ func (x *CreateCubeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCubeRequest.ProtoReflect.Descriptor instead.
 func (*CreateCubeRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{10}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateCubeRequest) GetWorkspaceId() int64 {
@@ -814,7 +898,7 @@ type CreateCubeResponse struct {
 
 func (x *CreateCubeResponse) Reset() {
 	*x = CreateCubeResponse{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[11]
+	mi := &file_workbench_v1_cube_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -826,7 +910,7 @@ func (x *CreateCubeResponse) String() string {
 func (*CreateCubeResponse) ProtoMessage() {}
 
 func (x *CreateCubeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[11]
+	mi := &file_workbench_v1_cube_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -839,7 +923,7 @@ func (x *CreateCubeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCubeResponse.ProtoReflect.Descriptor instead.
 func (*CreateCubeResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{11}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateCubeResponse) GetCube() *Cube {
@@ -867,7 +951,7 @@ type UpdateCubeRequest struct {
 
 func (x *UpdateCubeRequest) Reset() {
 	*x = UpdateCubeRequest{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[12]
+	mi := &file_workbench_v1_cube_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -879,7 +963,7 @@ func (x *UpdateCubeRequest) String() string {
 func (*UpdateCubeRequest) ProtoMessage() {}
 
 func (x *UpdateCubeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[12]
+	mi := &file_workbench_v1_cube_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -892,7 +976,7 @@ func (x *UpdateCubeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCubeRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCubeRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{12}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *UpdateCubeRequest) GetWorkspaceId() int64 {
@@ -926,7 +1010,7 @@ type UpdateCubeResponse struct {
 
 func (x *UpdateCubeResponse) Reset() {
 	*x = UpdateCubeResponse{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[13]
+	mi := &file_workbench_v1_cube_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -938,7 +1022,7 @@ func (x *UpdateCubeResponse) String() string {
 func (*UpdateCubeResponse) ProtoMessage() {}
 
 func (x *UpdateCubeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[13]
+	mi := &file_workbench_v1_cube_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -951,7 +1035,7 @@ func (x *UpdateCubeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCubeResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCubeResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{13}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateCubeResponse) GetCube() *Cube {
@@ -978,7 +1062,7 @@ type DeleteCubeRequest struct {
 
 func (x *DeleteCubeRequest) Reset() {
 	*x = DeleteCubeRequest{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[14]
+	mi := &file_workbench_v1_cube_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -990,7 +1074,7 @@ func (x *DeleteCubeRequest) String() string {
 func (*DeleteCubeRequest) ProtoMessage() {}
 
 func (x *DeleteCubeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[14]
+	mi := &file_workbench_v1_cube_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1003,7 +1087,7 @@ func (x *DeleteCubeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCubeRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCubeRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{14}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeleteCubeRequest) GetWorkspaceId() int64 {
@@ -1030,7 +1114,7 @@ type DeleteCubeResponse struct {
 
 func (x *DeleteCubeResponse) Reset() {
 	*x = DeleteCubeResponse{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[15]
+	mi := &file_workbench_v1_cube_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1042,7 +1126,7 @@ func (x *DeleteCubeResponse) String() string {
 func (*DeleteCubeResponse) ProtoMessage() {}
 
 func (x *DeleteCubeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[15]
+	mi := &file_workbench_v1_cube_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1055,7 +1139,7 @@ func (x *DeleteCubeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCubeResponse.ProtoReflect.Descriptor instead.
 func (*DeleteCubeResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{15}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeleteCubeResponse) GetWarnings() []string {
@@ -1076,7 +1160,7 @@ type RefreshPreAggregationRequest struct {
 
 func (x *RefreshPreAggregationRequest) Reset() {
 	*x = RefreshPreAggregationRequest{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[16]
+	mi := &file_workbench_v1_cube_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1088,7 +1172,7 @@ func (x *RefreshPreAggregationRequest) String() string {
 func (*RefreshPreAggregationRequest) ProtoMessage() {}
 
 func (x *RefreshPreAggregationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[16]
+	mi := &file_workbench_v1_cube_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1101,7 +1185,7 @@ func (x *RefreshPreAggregationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshPreAggregationRequest.ProtoReflect.Descriptor instead.
 func (*RefreshPreAggregationRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{16}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RefreshPreAggregationRequest) GetWorkspaceId() int64 {
@@ -1135,7 +1219,7 @@ type RefreshPreAggregationResponse struct {
 
 func (x *RefreshPreAggregationResponse) Reset() {
 	*x = RefreshPreAggregationResponse{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[17]
+	mi := &file_workbench_v1_cube_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1147,7 +1231,7 @@ func (x *RefreshPreAggregationResponse) String() string {
 func (*RefreshPreAggregationResponse) ProtoMessage() {}
 
 func (x *RefreshPreAggregationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[17]
+	mi := &file_workbench_v1_cube_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1160,7 +1244,7 @@ func (x *RefreshPreAggregationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshPreAggregationResponse.ProtoReflect.Descriptor instead.
 func (*RefreshPreAggregationResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{17}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RefreshPreAggregationResponse) GetMessage() string {
@@ -1179,21 +1263,24 @@ func (x *RefreshPreAggregationResponse) GetCube() *Cube {
 
 // A cube query. Members are cube.member.
 type CubeQuery struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Measures       []string               `protobuf:"bytes,1,rep,name=measures,proto3" json:"measures,omitempty"`
-	Dimensions     []string               `protobuf:"bytes,2,rep,name=dimensions,proto3" json:"dimensions,omitempty"`
-	TimeDimensions []*CubeTimeDimension   `protobuf:"bytes,3,rep,name=time_dimensions,json=timeDimensions,proto3" json:"time_dimensions,omitempty"`
-	Filters        []*CubeFilter          `protobuf:"bytes,4,rep,name=filters,proto3" json:"filters,omitempty"`
-	Segments       []string               `protobuf:"bytes,5,rep,name=segments,proto3" json:"segments,omitempty"`
-	Order          []*CubeOrder           `protobuf:"bytes,6,rep,name=order,proto3" json:"order,omitempty"`
-	Limit          int64                  `protobuf:"varint,7,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A panel's measures may carry a modifier after a colon: yoy, diff, index(Y), share_of(m), rank
+	// (per row, by year); cagr(a,b), peak, peak_year, first_year_above(x), years_between(a,b) (one row
+	// per entity).
+	Measures       []string             `protobuf:"bytes,1,rep,name=measures,proto3" json:"measures,omitempty"`
+	Dimensions     []string             `protobuf:"bytes,2,rep,name=dimensions,proto3" json:"dimensions,omitempty"`
+	TimeDimensions []*CubeTimeDimension `protobuf:"bytes,3,rep,name=time_dimensions,json=timeDimensions,proto3" json:"time_dimensions,omitempty"`
+	Filters        []*CubeFilter        `protobuf:"bytes,4,rep,name=filters,proto3" json:"filters,omitempty"`
+	Segments       []string             `protobuf:"bytes,5,rep,name=segments,proto3" json:"segments,omitempty"`
+	Order          []*CubeOrder         `protobuf:"bytes,6,rep,name=order,proto3" json:"order,omitempty"`
+	Limit          int64                `protobuf:"varint,7,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CubeQuery) Reset() {
 	*x = CubeQuery{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[18]
+	mi := &file_workbench_v1_cube_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1205,7 +1292,7 @@ func (x *CubeQuery) String() string {
 func (*CubeQuery) ProtoMessage() {}
 
 func (x *CubeQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[18]
+	mi := &file_workbench_v1_cube_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1218,7 +1305,7 @@ func (x *CubeQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CubeQuery.ProtoReflect.Descriptor instead.
 func (*CubeQuery) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{18}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CubeQuery) GetMeasures() []string {
@@ -1283,7 +1370,7 @@ type CubeTimeDimension struct {
 
 func (x *CubeTimeDimension) Reset() {
 	*x = CubeTimeDimension{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[19]
+	mi := &file_workbench_v1_cube_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1382,7 @@ func (x *CubeTimeDimension) String() string {
 func (*CubeTimeDimension) ProtoMessage() {}
 
 func (x *CubeTimeDimension) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[19]
+	mi := &file_workbench_v1_cube_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1395,7 @@ func (x *CubeTimeDimension) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CubeTimeDimension.ProtoReflect.Descriptor instead.
 func (*CubeTimeDimension) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{19}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CubeTimeDimension) GetDimension() string {
@@ -1345,7 +1432,7 @@ type CubeFilter struct {
 
 func (x *CubeFilter) Reset() {
 	*x = CubeFilter{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[20]
+	mi := &file_workbench_v1_cube_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1357,7 +1444,7 @@ func (x *CubeFilter) String() string {
 func (*CubeFilter) ProtoMessage() {}
 
 func (x *CubeFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[20]
+	mi := &file_workbench_v1_cube_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1370,7 +1457,7 @@ func (x *CubeFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CubeFilter.ProtoReflect.Descriptor instead.
 func (*CubeFilter) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{20}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CubeFilter) GetMember() string {
@@ -1405,7 +1492,7 @@ type CubeOrder struct {
 
 func (x *CubeOrder) Reset() {
 	*x = CubeOrder{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[21]
+	mi := &file_workbench_v1_cube_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1417,7 +1504,7 @@ func (x *CubeOrder) String() string {
 func (*CubeOrder) ProtoMessage() {}
 
 func (x *CubeOrder) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[21]
+	mi := &file_workbench_v1_cube_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1430,7 +1517,7 @@ func (x *CubeOrder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CubeOrder.ProtoReflect.Descriptor instead.
 func (*CubeOrder) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{21}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CubeOrder) GetMember() string {
@@ -1464,7 +1551,7 @@ type CompileCubeQueryRequest struct {
 
 func (x *CompileCubeQueryRequest) Reset() {
 	*x = CompileCubeQueryRequest{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[22]
+	mi := &file_workbench_v1_cube_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1476,7 +1563,7 @@ func (x *CompileCubeQueryRequest) String() string {
 func (*CompileCubeQueryRequest) ProtoMessage() {}
 
 func (x *CompileCubeQueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[22]
+	mi := &file_workbench_v1_cube_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1489,7 +1576,7 @@ func (x *CompileCubeQueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompileCubeQueryRequest.ProtoReflect.Descriptor instead.
 func (*CompileCubeQueryRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{22}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CompileCubeQueryRequest) GetWorkspaceId() int64 {
@@ -1550,21 +1637,24 @@ func (*CompileCubeQueryRequest_Json) isCompileCubeQueryRequest_Query() {}
 
 type CubeColumn struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The result column's name: cube.member or cube.member.granularity.
+	// The result column's name: cube.member, cube.member.granularity, or a measure with its modifier
+	// (cube.member:yoy).
 	Key   string `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
 	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// string, number, time or boolean.
 	Type   string `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
 	Format string `protobuf:"bytes,4,opt,name=format,proto3" json:"format,omitempty"`
 	// dimension, time or measure.
-	Kind          string `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
+	Kind string `protobuf:"bytes,5,opt,name=kind,proto3" json:"kind,omitempty"`
+	// A panel measure's unit, if known.
+	Unit          string `protobuf:"bytes,6,opt,name=unit,proto3" json:"unit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CubeColumn) Reset() {
 	*x = CubeColumn{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[23]
+	mi := &file_workbench_v1_cube_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1576,7 +1666,7 @@ func (x *CubeColumn) String() string {
 func (*CubeColumn) ProtoMessage() {}
 
 func (x *CubeColumn) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[23]
+	mi := &file_workbench_v1_cube_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1589,7 +1679,7 @@ func (x *CubeColumn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CubeColumn.ProtoReflect.Descriptor instead.
 func (*CubeColumn) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{23}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CubeColumn) GetKey() string {
@@ -1627,6 +1717,13 @@ func (x *CubeColumn) GetKind() string {
 	return ""
 }
 
+func (x *CubeColumn) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
 type CompileCubeQueryResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Sql   string                 `protobuf:"bytes,1,opt,name=sql,proto3" json:"sql,omitempty"`
@@ -1638,14 +1735,16 @@ type CompileCubeQueryResponse struct {
 	// When that pre-aggregation was last built: its data may be older than the tables'.
 	RefreshedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=refreshed_at,json=refreshedAt,proto3" json:"refreshed_at,omitempty"`
 	// The query as JSON (for a cube cell).
-	Json          string `protobuf:"bytes,6,opt,name=json,proto3" json:"json,omitempty"`
+	Json string `protobuf:"bytes,6,opt,name=json,proto3" json:"json,omitempty"`
+	// How the result was computed, for the reader: e.g. that a panel was added up over countries only.
+	Notes         []string `protobuf:"bytes,7,rep,name=notes,proto3" json:"notes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CompileCubeQueryResponse) Reset() {
 	*x = CompileCubeQueryResponse{}
-	mi := &file_workbench_v1_cube_proto_msgTypes[24]
+	mi := &file_workbench_v1_cube_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1657,7 +1756,7 @@ func (x *CompileCubeQueryResponse) String() string {
 func (*CompileCubeQueryResponse) ProtoMessage() {}
 
 func (x *CompileCubeQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_cube_proto_msgTypes[24]
+	mi := &file_workbench_v1_cube_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1670,7 +1769,7 @@ func (x *CompileCubeQueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompileCubeQueryResponse.ProtoReflect.Descriptor instead.
 func (*CompileCubeQueryResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{24}
+	return file_workbench_v1_cube_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CompileCubeQueryResponse) GetSql() string {
@@ -1715,11 +1814,18 @@ func (x *CompileCubeQueryResponse) GetJson() string {
 	return ""
 }
 
+func (x *CompileCubeQueryResponse) GetNotes() []string {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
 var File_workbench_v1_cube_proto protoreflect.FileDescriptor
 
 const file_workbench_v1_cube_proto_rawDesc = "" +
 	"\n" +
-	"\x17workbench/v1/cube.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x99\x05\n" +
+	"\x17workbench/v1/cube.proto\x12\fworkbench.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd7\x05\n" +
 	"\x04Cube\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
@@ -1743,8 +1849,13 @@ const file_workbench_v1_cube_proto_rawDesc = "" +
 	"\bproblems\x18\x0e \x03(\v2\x19.workbench.v1.CubeProblemR\bproblems\x12\x1a\n" +
 	"\bbuilding\x18\x0f \x01(\bR\bbuilding\x12$\n" +
 	"\vbuild_error\x18\x10 \x01(\tH\x00R\n" +
-	"buildError\x88\x01\x01B\x0e\n" +
-	"\f_build_error\"\xa5\x01\n" +
+	"buildError\x88\x01\x01\x122\n" +
+	"\x05panel\x18\x11 \x01(\v2\x17.workbench.v1.CubePanelH\x01R\x05panel\x88\x01\x01B\x0e\n" +
+	"\f_build_errorB\b\n" +
+	"\x06_panel\"]\n" +
+	"\tCubePanel\x12)\n" +
+	"\x10entity_dimension\x18\x01 \x01(\tR\x0fentityDimension\x12%\n" +
+	"\x0eyear_dimension\x18\x02 \x01(\tR\ryearDimension\"\xdc\x01\n" +
 	"\n" +
 	"CubeMember\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
@@ -1753,7 +1864,9 @@ const file_workbench_v1_cube_proto_rawDesc = "" +
 	"\x04type\x18\x04 \x01(\tR\x04type\x12\x16\n" +
 	"\x06format\x18\x05 \x01(\tR\x06format\x12\x1f\n" +
 	"\vprimary_key\x18\x06 \x01(\bR\n" +
-	"primaryKey\"\xa3\x03\n" +
+	"primaryKey\x12\x12\n" +
+	"\x04unit\x18\a \x01(\tR\x04unit\x12!\n" +
+	"\fnon_additive\x18\b \x01(\bR\vnonAdditive\"\xa3\x03\n" +
 	"\x0ePreAggregation\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05table\x18\x02 \x01(\tR\x05table\x12\x1a\n" +
@@ -1846,21 +1959,23 @@ const file_workbench_v1_cube_proto_rawDesc = "" +
 	"\n" +
 	"draft_yaml\x18\x04 \x01(\tH\x01R\tdraftYaml\x88\x01\x01B\a\n" +
 	"\x05queryB\r\n" +
-	"\v_draft_yaml\"t\n" +
+	"\v_draft_yaml\"\x88\x01\n" +
 	"\n" +
 	"CubeColumn\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
 	"\x04type\x18\x03 \x01(\tR\x04type\x12\x16\n" +
 	"\x06format\x18\x04 \x01(\tR\x06format\x12\x12\n" +
-	"\x04kind\x18\x05 \x01(\tR\x04kind\"\xfc\x02\n" +
+	"\x04kind\x18\x05 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04unit\x18\x06 \x01(\tR\x04unit\"\x92\x03\n" +
 	"\x18CompileCubeQueryResponse\x12\x10\n" +
 	"\x03sql\x18\x01 \x01(\tR\x03sql\x12J\n" +
 	"\x06params\x18\x02 \x03(\v22.workbench.v1.CompileCubeQueryResponse.ParamsEntryR\x06params\x122\n" +
 	"\acolumns\x18\x03 \x03(\v2\x18.workbench.v1.CubeColumnR\acolumns\x12,\n" +
 	"\x0fpre_aggregation\x18\x04 \x01(\tH\x00R\x0epreAggregation\x88\x01\x01\x12=\n" +
 	"\frefreshed_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\vrefreshedAt\x12\x12\n" +
-	"\x04json\x18\x06 \x01(\tR\x04json\x1a9\n" +
+	"\x04json\x18\x06 \x01(\tR\x04json\x12\x14\n" +
+	"\x05notes\x18\a \x03(\tR\x05notes\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x12\n" +
@@ -1890,80 +2005,82 @@ func file_workbench_v1_cube_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_cube_proto_rawDescData
 }
 
-var file_workbench_v1_cube_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_workbench_v1_cube_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_workbench_v1_cube_proto_goTypes = []any{
 	(*Cube)(nil),                          // 0: workbench.v1.Cube
-	(*CubeMember)(nil),                    // 1: workbench.v1.CubeMember
-	(*PreAggregation)(nil),                // 2: workbench.v1.PreAggregation
-	(*CubeProblem)(nil),                   // 3: workbench.v1.CubeProblem
-	(*ListCubesRequest)(nil),              // 4: workbench.v1.ListCubesRequest
-	(*ListCubesResponse)(nil),             // 5: workbench.v1.ListCubesResponse
-	(*GetCubeRequest)(nil),                // 6: workbench.v1.GetCubeRequest
-	(*GetCubeResponse)(nil),               // 7: workbench.v1.GetCubeResponse
-	(*ValidateCubeRequest)(nil),           // 8: workbench.v1.ValidateCubeRequest
-	(*ValidateCubeResponse)(nil),          // 9: workbench.v1.ValidateCubeResponse
-	(*CreateCubeRequest)(nil),             // 10: workbench.v1.CreateCubeRequest
-	(*CreateCubeResponse)(nil),            // 11: workbench.v1.CreateCubeResponse
-	(*UpdateCubeRequest)(nil),             // 12: workbench.v1.UpdateCubeRequest
-	(*UpdateCubeResponse)(nil),            // 13: workbench.v1.UpdateCubeResponse
-	(*DeleteCubeRequest)(nil),             // 14: workbench.v1.DeleteCubeRequest
-	(*DeleteCubeResponse)(nil),            // 15: workbench.v1.DeleteCubeResponse
-	(*RefreshPreAggregationRequest)(nil),  // 16: workbench.v1.RefreshPreAggregationRequest
-	(*RefreshPreAggregationResponse)(nil), // 17: workbench.v1.RefreshPreAggregationResponse
-	(*CubeQuery)(nil),                     // 18: workbench.v1.CubeQuery
-	(*CubeTimeDimension)(nil),             // 19: workbench.v1.CubeTimeDimension
-	(*CubeFilter)(nil),                    // 20: workbench.v1.CubeFilter
-	(*CubeOrder)(nil),                     // 21: workbench.v1.CubeOrder
-	(*CompileCubeQueryRequest)(nil),       // 22: workbench.v1.CompileCubeQueryRequest
-	(*CubeColumn)(nil),                    // 23: workbench.v1.CubeColumn
-	(*CompileCubeQueryResponse)(nil),      // 24: workbench.v1.CompileCubeQueryResponse
-	nil,                                   // 25: workbench.v1.CompileCubeQueryResponse.ParamsEntry
-	(*timestamppb.Timestamp)(nil),         // 26: google.protobuf.Timestamp
+	(*CubePanel)(nil),                     // 1: workbench.v1.CubePanel
+	(*CubeMember)(nil),                    // 2: workbench.v1.CubeMember
+	(*PreAggregation)(nil),                // 3: workbench.v1.PreAggregation
+	(*CubeProblem)(nil),                   // 4: workbench.v1.CubeProblem
+	(*ListCubesRequest)(nil),              // 5: workbench.v1.ListCubesRequest
+	(*ListCubesResponse)(nil),             // 6: workbench.v1.ListCubesResponse
+	(*GetCubeRequest)(nil),                // 7: workbench.v1.GetCubeRequest
+	(*GetCubeResponse)(nil),               // 8: workbench.v1.GetCubeResponse
+	(*ValidateCubeRequest)(nil),           // 9: workbench.v1.ValidateCubeRequest
+	(*ValidateCubeResponse)(nil),          // 10: workbench.v1.ValidateCubeResponse
+	(*CreateCubeRequest)(nil),             // 11: workbench.v1.CreateCubeRequest
+	(*CreateCubeResponse)(nil),            // 12: workbench.v1.CreateCubeResponse
+	(*UpdateCubeRequest)(nil),             // 13: workbench.v1.UpdateCubeRequest
+	(*UpdateCubeResponse)(nil),            // 14: workbench.v1.UpdateCubeResponse
+	(*DeleteCubeRequest)(nil),             // 15: workbench.v1.DeleteCubeRequest
+	(*DeleteCubeResponse)(nil),            // 16: workbench.v1.DeleteCubeResponse
+	(*RefreshPreAggregationRequest)(nil),  // 17: workbench.v1.RefreshPreAggregationRequest
+	(*RefreshPreAggregationResponse)(nil), // 18: workbench.v1.RefreshPreAggregationResponse
+	(*CubeQuery)(nil),                     // 19: workbench.v1.CubeQuery
+	(*CubeTimeDimension)(nil),             // 20: workbench.v1.CubeTimeDimension
+	(*CubeFilter)(nil),                    // 21: workbench.v1.CubeFilter
+	(*CubeOrder)(nil),                     // 22: workbench.v1.CubeOrder
+	(*CompileCubeQueryRequest)(nil),       // 23: workbench.v1.CompileCubeQueryRequest
+	(*CubeColumn)(nil),                    // 24: workbench.v1.CubeColumn
+	(*CompileCubeQueryResponse)(nil),      // 25: workbench.v1.CompileCubeQueryResponse
+	nil,                                   // 26: workbench.v1.CompileCubeQueryResponse.ParamsEntry
+	(*timestamppb.Timestamp)(nil),         // 27: google.protobuf.Timestamp
 }
 var file_workbench_v1_cube_proto_depIdxs = []int32{
-	1,  // 0: workbench.v1.Cube.dimensions:type_name -> workbench.v1.CubeMember
-	1,  // 1: workbench.v1.Cube.measures:type_name -> workbench.v1.CubeMember
-	1,  // 2: workbench.v1.Cube.segments:type_name -> workbench.v1.CubeMember
-	2,  // 3: workbench.v1.Cube.pre_aggregations:type_name -> workbench.v1.PreAggregation
-	26, // 4: workbench.v1.Cube.created_at:type_name -> google.protobuf.Timestamp
-	26, // 5: workbench.v1.Cube.updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 6: workbench.v1.Cube.problems:type_name -> workbench.v1.CubeProblem
-	26, // 7: workbench.v1.PreAggregation.refreshed_at:type_name -> google.protobuf.Timestamp
-	0,  // 8: workbench.v1.ListCubesResponse.cubes:type_name -> workbench.v1.Cube
-	0,  // 9: workbench.v1.GetCubeResponse.cube:type_name -> workbench.v1.Cube
-	3,  // 10: workbench.v1.ValidateCubeResponse.problems:type_name -> workbench.v1.CubeProblem
-	0,  // 11: workbench.v1.ValidateCubeResponse.cube:type_name -> workbench.v1.Cube
-	0,  // 12: workbench.v1.CreateCubeResponse.cube:type_name -> workbench.v1.Cube
-	0,  // 13: workbench.v1.UpdateCubeResponse.cube:type_name -> workbench.v1.Cube
-	0,  // 14: workbench.v1.RefreshPreAggregationResponse.cube:type_name -> workbench.v1.Cube
-	19, // 15: workbench.v1.CubeQuery.time_dimensions:type_name -> workbench.v1.CubeTimeDimension
-	20, // 16: workbench.v1.CubeQuery.filters:type_name -> workbench.v1.CubeFilter
-	21, // 17: workbench.v1.CubeQuery.order:type_name -> workbench.v1.CubeOrder
-	18, // 18: workbench.v1.CompileCubeQueryRequest.cube_query:type_name -> workbench.v1.CubeQuery
-	25, // 19: workbench.v1.CompileCubeQueryResponse.params:type_name -> workbench.v1.CompileCubeQueryResponse.ParamsEntry
-	23, // 20: workbench.v1.CompileCubeQueryResponse.columns:type_name -> workbench.v1.CubeColumn
-	26, // 21: workbench.v1.CompileCubeQueryResponse.refreshed_at:type_name -> google.protobuf.Timestamp
-	4,  // 22: workbench.v1.CubeService.ListCubes:input_type -> workbench.v1.ListCubesRequest
-	6,  // 23: workbench.v1.CubeService.GetCube:input_type -> workbench.v1.GetCubeRequest
-	8,  // 24: workbench.v1.CubeService.ValidateCube:input_type -> workbench.v1.ValidateCubeRequest
-	10, // 25: workbench.v1.CubeService.CreateCube:input_type -> workbench.v1.CreateCubeRequest
-	12, // 26: workbench.v1.CubeService.UpdateCube:input_type -> workbench.v1.UpdateCubeRequest
-	14, // 27: workbench.v1.CubeService.DeleteCube:input_type -> workbench.v1.DeleteCubeRequest
-	16, // 28: workbench.v1.CubeService.RefreshPreAggregation:input_type -> workbench.v1.RefreshPreAggregationRequest
-	22, // 29: workbench.v1.CubeService.CompileCubeQuery:input_type -> workbench.v1.CompileCubeQueryRequest
-	5,  // 30: workbench.v1.CubeService.ListCubes:output_type -> workbench.v1.ListCubesResponse
-	7,  // 31: workbench.v1.CubeService.GetCube:output_type -> workbench.v1.GetCubeResponse
-	9,  // 32: workbench.v1.CubeService.ValidateCube:output_type -> workbench.v1.ValidateCubeResponse
-	11, // 33: workbench.v1.CubeService.CreateCube:output_type -> workbench.v1.CreateCubeResponse
-	13, // 34: workbench.v1.CubeService.UpdateCube:output_type -> workbench.v1.UpdateCubeResponse
-	15, // 35: workbench.v1.CubeService.DeleteCube:output_type -> workbench.v1.DeleteCubeResponse
-	17, // 36: workbench.v1.CubeService.RefreshPreAggregation:output_type -> workbench.v1.RefreshPreAggregationResponse
-	24, // 37: workbench.v1.CubeService.CompileCubeQuery:output_type -> workbench.v1.CompileCubeQueryResponse
-	30, // [30:38] is the sub-list for method output_type
-	22, // [22:30] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	2,  // 0: workbench.v1.Cube.dimensions:type_name -> workbench.v1.CubeMember
+	2,  // 1: workbench.v1.Cube.measures:type_name -> workbench.v1.CubeMember
+	2,  // 2: workbench.v1.Cube.segments:type_name -> workbench.v1.CubeMember
+	3,  // 3: workbench.v1.Cube.pre_aggregations:type_name -> workbench.v1.PreAggregation
+	27, // 4: workbench.v1.Cube.created_at:type_name -> google.protobuf.Timestamp
+	27, // 5: workbench.v1.Cube.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 6: workbench.v1.Cube.problems:type_name -> workbench.v1.CubeProblem
+	1,  // 7: workbench.v1.Cube.panel:type_name -> workbench.v1.CubePanel
+	27, // 8: workbench.v1.PreAggregation.refreshed_at:type_name -> google.protobuf.Timestamp
+	0,  // 9: workbench.v1.ListCubesResponse.cubes:type_name -> workbench.v1.Cube
+	0,  // 10: workbench.v1.GetCubeResponse.cube:type_name -> workbench.v1.Cube
+	4,  // 11: workbench.v1.ValidateCubeResponse.problems:type_name -> workbench.v1.CubeProblem
+	0,  // 12: workbench.v1.ValidateCubeResponse.cube:type_name -> workbench.v1.Cube
+	0,  // 13: workbench.v1.CreateCubeResponse.cube:type_name -> workbench.v1.Cube
+	0,  // 14: workbench.v1.UpdateCubeResponse.cube:type_name -> workbench.v1.Cube
+	0,  // 15: workbench.v1.RefreshPreAggregationResponse.cube:type_name -> workbench.v1.Cube
+	20, // 16: workbench.v1.CubeQuery.time_dimensions:type_name -> workbench.v1.CubeTimeDimension
+	21, // 17: workbench.v1.CubeQuery.filters:type_name -> workbench.v1.CubeFilter
+	22, // 18: workbench.v1.CubeQuery.order:type_name -> workbench.v1.CubeOrder
+	19, // 19: workbench.v1.CompileCubeQueryRequest.cube_query:type_name -> workbench.v1.CubeQuery
+	26, // 20: workbench.v1.CompileCubeQueryResponse.params:type_name -> workbench.v1.CompileCubeQueryResponse.ParamsEntry
+	24, // 21: workbench.v1.CompileCubeQueryResponse.columns:type_name -> workbench.v1.CubeColumn
+	27, // 22: workbench.v1.CompileCubeQueryResponse.refreshed_at:type_name -> google.protobuf.Timestamp
+	5,  // 23: workbench.v1.CubeService.ListCubes:input_type -> workbench.v1.ListCubesRequest
+	7,  // 24: workbench.v1.CubeService.GetCube:input_type -> workbench.v1.GetCubeRequest
+	9,  // 25: workbench.v1.CubeService.ValidateCube:input_type -> workbench.v1.ValidateCubeRequest
+	11, // 26: workbench.v1.CubeService.CreateCube:input_type -> workbench.v1.CreateCubeRequest
+	13, // 27: workbench.v1.CubeService.UpdateCube:input_type -> workbench.v1.UpdateCubeRequest
+	15, // 28: workbench.v1.CubeService.DeleteCube:input_type -> workbench.v1.DeleteCubeRequest
+	17, // 29: workbench.v1.CubeService.RefreshPreAggregation:input_type -> workbench.v1.RefreshPreAggregationRequest
+	23, // 30: workbench.v1.CubeService.CompileCubeQuery:input_type -> workbench.v1.CompileCubeQueryRequest
+	6,  // 31: workbench.v1.CubeService.ListCubes:output_type -> workbench.v1.ListCubesResponse
+	8,  // 32: workbench.v1.CubeService.GetCube:output_type -> workbench.v1.GetCubeResponse
+	10, // 33: workbench.v1.CubeService.ValidateCube:output_type -> workbench.v1.ValidateCubeResponse
+	12, // 34: workbench.v1.CubeService.CreateCube:output_type -> workbench.v1.CreateCubeResponse
+	14, // 35: workbench.v1.CubeService.UpdateCube:output_type -> workbench.v1.UpdateCubeResponse
+	16, // 36: workbench.v1.CubeService.DeleteCube:output_type -> workbench.v1.DeleteCubeResponse
+	18, // 37: workbench.v1.CubeService.RefreshPreAggregation:output_type -> workbench.v1.RefreshPreAggregationResponse
+	25, // 38: workbench.v1.CubeService.CompileCubeQuery:output_type -> workbench.v1.CompileCubeQueryResponse
+	31, // [31:39] is the sub-list for method output_type
+	23, // [23:31] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_cube_proto_init() }
@@ -1972,20 +2089,20 @@ func file_workbench_v1_cube_proto_init() {
 		return
 	}
 	file_workbench_v1_cube_proto_msgTypes[0].OneofWrappers = []any{}
-	file_workbench_v1_cube_proto_msgTypes[2].OneofWrappers = []any{}
-	file_workbench_v1_cube_proto_msgTypes[8].OneofWrappers = []any{}
-	file_workbench_v1_cube_proto_msgTypes[22].OneofWrappers = []any{
+	file_workbench_v1_cube_proto_msgTypes[3].OneofWrappers = []any{}
+	file_workbench_v1_cube_proto_msgTypes[9].OneofWrappers = []any{}
+	file_workbench_v1_cube_proto_msgTypes[23].OneofWrappers = []any{
 		(*CompileCubeQueryRequest_CubeQuery)(nil),
 		(*CompileCubeQueryRequest_Json)(nil),
 	}
-	file_workbench_v1_cube_proto_msgTypes[24].OneofWrappers = []any{}
+	file_workbench_v1_cube_proto_msgTypes[25].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_cube_proto_rawDesc), len(file_workbench_v1_cube_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

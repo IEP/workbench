@@ -390,6 +390,13 @@ func (s *Session) IsQuery(sqlText string) (bool, error) {
 	return st.Type == duckdb.STATEMENT_TYPE_SELECT, err
 }
 
+// ParamNames checks a statement for the session and returns the names of the parameters ($name or
+// ?) it needs bound. Nothing runs.
+func (s *Session) ParamNames(sqlText string) ([]string, error) {
+	st, err := s.check(sqlText)
+	return st.Params, err
+}
+
 // CopyQuery writes a query's result to a file in the workspace's files directory with COPY, which
 // people's SQL may not run itself: the query is checked as the session's (it must be a SELECT), then
 // the COPY around it is built here. options is COPY's option list, e.g. "FORMAT csv, HEADER true".
@@ -431,4 +438,14 @@ func (s *Session) Explain(ctx context.Context, query string, params Params) (str
 func inside(dir, path string) bool {
 	rel, err := filepath.Rel(dir, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+// Validate checks sqlText as a session with access a checks a statement before running it: one
+// statement, of a type a allows, that parses and binds (its tables, columns and functions exist). The
+// check happens in a read-only session, and nothing runs.
+func (e *Engine) Validate(ctx context.Context, workspaceID int64, a Access, sqlText string) error {
+	return e.Session(ctx, workspaceID, ReadOnly, func(_ context.Context, s *Session) error {
+		_, err := (&Session{conn: s.conn, access: a, Files: s.Files}).check(sqlText)
+		return err
+	})
 }

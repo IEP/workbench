@@ -93,7 +93,7 @@ func TestAssistantOverConnect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := wsRepo.PutMembership(ctx, entities.Membership{WorkspaceID: ws, UserID: ann, Role: entities.RoleViewer}); err != nil {
+	if err := wsRepo.PutMembership(ctx, entities.Membership{WorkspaceID: ws, UserID: ann, Role: entities.RoleEditor}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,7 +101,7 @@ func TestAssistantOverConnect(t *testing.T) {
 	notebooks := notebook.NewService(db.Tx(), store.NewNotebookRepo(db), store.NewCellRepo(db), store.NewRevisionRepo(db),
 		store.NewFolderRepo(db), users)
 	// A sql proposal never reaches the database.
-	svc := assistant.NewService(db.Tx(), store.NewAIThreadRepo(db), notebooks, keys, assistant.NewTools(nil, nil, nil, nil), cfg)
+	svc := assistant.NewService(db.Tx(), store.NewAIThreadRepo(db), notebooks, nil, keys, assistant.NewTools(nil, nil, nil, nil, nil, nil, nil), cfg)
 	access := NewAccess(workspace.NewService(db.Tx(), wsRepo, users, nil, slog.New(slog.DiscardHandler)))
 
 	mux := http.NewServeMux()
@@ -192,7 +192,7 @@ func TestAssistantOverConnect(t *testing.T) {
 		}
 	}
 
-	// A viewer may use the assistant: it only reads and proposes.
+	// An editor's assistant proposes cells.
 	evs, err := ask(req(&v1.AskRequest{WorkspaceId: ws, KeyId: key.Id, Message: "Make a cell"}, as(ann, "write")))
 	if err != nil {
 		t.Fatal(err)
@@ -252,6 +252,20 @@ func TestAssistantOverConnect(t *testing.T) {
 	as(ann, "")(get)
 	if th, err := asst.GetThread(ctx, get); err != nil || len(th.Msg.Thread.Messages) != 0 {
 		t.Fatalf("after reset: %v, %v", th, err)
+	}
+
+	// As a viewer, ann gets cube-only mode whatever she asks for; the workspace has no cubes, so she's told.
+	if err := wsRepo.PutMembership(ctx, entities.Membership{WorkspaceID: ws, UserID: ann, Role: entities.RoleViewer}); err != nil {
+		t.Fatal(err)
+	}
+	evs, err = ask(req(&v1.AskRequest{WorkspaceId: ws, KeyId: key.Id, Message: "hi", Mode: v1.AssistantMode_ASSISTANT_MODE_NOTEBOOK}, as(ann, "")))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "no cubes") || len(evs) != 0 {
+		t.Fatalf("viewer without cubes: %v (%d events)", err, len(evs))
+	}
+	get = connect.NewRequest(&v1.GetThreadRequest{WorkspaceId: ws, Mode: v1.AssistantMode_ASSISTANT_MODE_NOTEBOOK})
+	as(ann, "")(get)
+	if th, err := asst.GetThread(ctx, get); err != nil || th.Msg.Thread.Mode != v1.AssistantMode_ASSISTANT_MODE_CUBES {
+		t.Fatalf("viewer thread: %v, %v", th, err)
 	}
 
 	del := connect.NewRequest(&v1.DeleteProviderKeyRequest{Id: key.Id})

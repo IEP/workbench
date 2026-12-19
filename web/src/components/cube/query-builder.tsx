@@ -4,9 +4,10 @@ import {
 } from 'lucide-react'
 import type { Cube, CubeFilter, CubeOperator, CubeQuery, Granularity } from '@/lib/api'
 import {
-  DEFAULT_GRANULARITY, GRANULARITIES, OPERATOR_LABELS, type MemberInfo, filterText, isSelected, memberIndex, memberLabel, operatorsFor,
-  outputKeys, pruneOrder, setGranularity, setSelected, shortName as short, toggleIn as toggle, valueArity,
+  DEFAULT_GRANULARITY, GRANULARITIES, OPERATOR_LABELS, type MemberInfo, baseMeasure, filterText, isSelected, memberIndex, memberLabel, operatorsFor,
+  outputKeys, pruneOrder, replaceMeasure, setGranularity, setSelected, shortName as short, takesModifiers, toggleIn as toggle, valueArity,
 } from '@/lib/cube'
+import { ModifierPicker } from '@/components/cube/modifier-picker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -55,7 +56,7 @@ export function MemberPicker({ cubes, value, onChange, disabled, className }: Pr
                 <div key={g.title} className="mt-1">
                   <div className="px-1.5 py-1 text-[10.5px] font-medium tracking-wide text-muted-foreground uppercase">{g.title}</div>
                   {g.members.map((m) => (
-                    <MemberRow key={m.name} member={index.get(m.name)!} value={value} onChange={onChange} disabled={disabled} />
+                    <MemberRow key={m.name} member={index.get(m.name)!} index={index} value={value} onChange={onChange} disabled={disabled} />
                   ))}
                 </div>
               ))}
@@ -88,16 +89,20 @@ export function CubeGroup({ cube, forceOpen, defaultOpen, children }: { cube: Cu
 
 const KIND_ICON = { measure: SigmaIcon, dimension: TagIcon, segment: FilterIcon } as const
 
-function MemberRow({ member: m, value, onChange, disabled }: { member: MemberInfo; value: CubeQuery; onChange: (q: CubeQuery) => void; disabled?: boolean }) {
+function MemberRow({ member: m, index, value, onChange, disabled }: { member: MemberInfo; index: Map<string, MemberInfo>; value: CubeQuery; onChange: (q: CubeQuery) => void; disabled?: boolean }) {
   const id = useId()
-  const checked = isSelected(value, m)
+  // A measure may be in the query several times, with different modifiers (ei.co2, ei.co2:yoy).
+  const uses = m.kind === 'measure' ? value.measures.filter((x) => baseMeasure(x) === m.name) : []
+  const checked = m.kind === 'measure' ? uses.length > 0 : isSelected(value, m)
+  const toggleMember = (on: boolean) =>
+    !on && uses.length ? onChange(pruneOrder({ ...value, measures: value.measures.filter((x) => baseMeasure(x) !== m.name) })) : onChange(setSelected(value, m, on))
   const time = m.kind === 'dimension' && m.type === 'time'
   const Icon = time ? CalendarIcon : KIND_ICON[m.kind]
   const granularity = value.timeDimensions.find((t) => t.dimension === m.name)?.granularity
   return (
     <div className="rounded-md hover:bg-accent/60">
       <div className="flex items-start gap-2 px-1.5 py-1" title={m.name}>
-        <Checkbox id={id} className="mt-0.5" checked={checked} disabled={disabled} onCheckedChange={(c) => onChange(setSelected(value, m, c === true))} />
+        <Checkbox id={id} className="mt-0.5" checked={checked} disabled={disabled} onCheckedChange={(c) => toggleMember(c === true)} />
         <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
           <span className="flex items-center gap-1.5 text-[13px] leading-tight">
             <Icon className={cn('size-3 shrink-0', m.kind === 'measure' ? 'text-run' : 'text-muted-foreground')} />
@@ -107,6 +112,11 @@ function MemberRow({ member: m, value, onChange, disabled }: { member: MemberInf
           {m.description && <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-muted-foreground">{m.description}</span>}
         </label>
       </div>
+      {takesModifiers(m) && uses.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1 pb-1.5 pl-7">
+          {uses.map((u) => <ModifierPicker key={u} index={index} measure={u} disabled={disabled} onChange={(next) => onChange(replaceMeasure(value, u, next))} />)}
+        </div>
+      )}
       {time && checked && (
         <div className="pb-1.5 pl-7">
           <GranularitySelect value={granularity} onChange={(g) => onChange(setGranularity(value, m.name, g ?? DEFAULT_GRANULARITY))} disabled={disabled} allowNone={false} />
@@ -139,6 +149,7 @@ export function QueryControls({ cubes, value, onChange, disabled, showSelection 
   const remove = (name: string) => {
     const m = index.get(name)
     if (m) return onChange(setSelected(value, m, false))
+    if (baseMeasure(name) !== name) return onChange(pruneOrder({ ...value, measures: value.measures.filter((x) => x !== name) }))
     // A member no cube has any more: drop it wherever it is.
     onChange(pruneOrder({ ...value, measures: toggle(value.measures, name, false), dimensions: toggle(value.dimensions, name, false), segments: toggle(value.segments, name, false) }))
   }
@@ -148,12 +159,15 @@ export function QueryControls({ cubes, value, onChange, disabled, showSelection 
       {showSelection && (
         <Row label="Show">
           {selection.map((name) => {
-            const m = index.get(name)
+            const m = index.get(name) ?? (value.measures.includes(name) ? index.get(baseMeasure(name)) : undefined)
             const Icon = m ? KIND_ICON[m.kind] : TagIcon
             return (
               <Chip key={name} title={m?.description || name} onRemove={disabled ? undefined : () => remove(name)} invalid={!m}>
                 <Icon className={cn('size-3', m?.kind === 'measure' ? 'text-run' : 'text-muted-foreground')} />
                 {memberLabel(index, name)}
+                {value.measures.includes(name) && takesModifiers(m) && (
+                  <ModifierPicker index={index} measure={name} disabled={disabled} onChange={(next) => onChange(replaceMeasure(value, name, next))} />
+                )}
               </Chip>
             )
           })}

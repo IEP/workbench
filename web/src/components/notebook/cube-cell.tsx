@@ -8,7 +8,7 @@ import { cancelQuery, cellKey, useQueryResult } from '@/lib/query-runner'
 import { cubeQueryJson, isEmptyQuery, parseCubeQuery, runCubeQuery, useBuilderMode, useCompiled } from '@/lib/cube'
 import { QueryBuilder } from '@/components/cube/query-builder'
 import { BuilderModeToggle, CompactShelves } from '@/components/cube/query-shelves'
-import { PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
+import { CubeNotes, PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
 import { ResultGrid } from '@/components/result-grid'
 import { QueryStatus } from '@/components/query-status'
 import { ExportMenu } from '@/components/export-menu'
@@ -62,6 +62,7 @@ export function CubeCell({ cell, onMove, onDelete }: { cell: Cell; onMove: (d: -
         <>
           <QueryStatus result={result} />
           {result.status !== 'idle' && <PreAggregationBadge compiled={compiled} />}
+          {result.status !== 'idle' && <CubeNotes compiled={compiled} />}
         </>
       }
       toolbar={

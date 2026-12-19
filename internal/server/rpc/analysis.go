@@ -11,20 +11,23 @@ import (
 	"github.com/IEP/workbench/internal/analysis"
 	"github.com/IEP/workbench/internal/domain"
 	"github.com/IEP/workbench/internal/domain/entities"
+	"github.com/IEP/workbench/internal/refresh"
 )
 
 // AnalysisHandler serves AnalysisService: saved queries materialized as views or tables.
 type AnalysisHandler struct {
-	access   *Access
-	analyses *analysis.Service
-	cubes    domain.CubeRepo
+	access    *Access
+	analyses  *analysis.Service
+	cubes     domain.CubeRepo
+	refresher *refresh.Refresher
 }
 
 var _ workbenchv1connect.AnalysisServiceHandler = (*AnalysisHandler)(nil)
 
 // NewAnalysisHandler returns the handler: viewers read analyses, editors create and change them.
-func NewAnalysisHandler(access *Access, analyses *analysis.Service, cubes domain.CubeRepo) *AnalysisHandler {
-	return &AnalysisHandler{access: access, analyses: analyses, cubes: cubes}
+// A refresh goes through refresher, for the tables' checks.
+func NewAnalysisHandler(access *Access, analyses *analysis.Service, cubes domain.CubeRepo, refresher *refresh.Refresher) *AnalysisHandler {
+	return &AnalysisHandler{access: access, analyses: analyses, cubes: cubes, refresher: refresher}
 }
 
 func (h *AnalysisHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -96,7 +99,13 @@ func (h *AnalysisHandler) UpdateAnalysis(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, err
 	}
-	saved, err := h.analyses.Update(ctx, a, req.Msg.AnalysisId, nullString(req.Msg.Sql), MaterializationFromProto(req.Msg.Materialization))
+	mat := MaterializationFromProto(req.Msg.Materialization)
+	var saved analysis.Saved
+	if req.Msg.CellId != nil && req.Msg.Sql != nil {
+		saved, err = h.analyses.UpdateFromCell(ctx, a, req.Msg.AnalysisId, *req.Msg.CellId, *req.Msg.Sql, mat)
+	} else {
+		saved, err = h.analyses.Update(ctx, a, req.Msg.AnalysisId, nullString(req.Msg.Sql), mat)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -132,8 +141,14 @@ func (h *AnalysisHandler) RefreshAnalysis(ctx context.Context, req *connect.Requ
 	if err != nil {
 		return nil, err
 	}
-	x, err := h.analyses.Refresh(ctx, a, req.Msg.AnalysisId)
+	x, err := h.analyses.Get(ctx, a, req.Msg.AnalysisId)
 	if err != nil {
+		return nil, err
+	}
+	if err := h.refresher.Guard(ctx, a, x.Name, func() error {
+		x, err = h.analyses.Refresh(ctx, a, x.ID)
+		return err
+	}); err != nil {
 		return nil, err
 	}
 	p, err := h.describe(ctx, a, x, nil)

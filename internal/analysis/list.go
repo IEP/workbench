@@ -78,7 +78,7 @@ func (c *Catalog) List(ctx context.Context, access entities.WorkspaceAccess) ([]
 			c = []Column{}
 		}
 		t := Table{
-			Name: o.Name, Kind: k, Engine: o.Engine, Rows: o.Rows, Columns: c, Cube: owners[strings.ToLower(o.Name)],
+			Name: o.Name, Kind: k, Engine: o.Engine, Rows: o.Rows, Columns: c, Cube: owners[strings.ToLower(o.Name)], System: o.System,
 			DependsOn: []string{}, UsedBy: []string{},
 		}
 		annotate(&t, notes[strings.ToLower(o.Name)])

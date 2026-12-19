@@ -24,14 +24,15 @@ type NotebookHandler struct {
 	notebooks *notebook.Service
 	queries   *query.Service
 	cubes     *cube.Service
+	chains    *notebook.Chains
 }
 
 var _ workbenchv1connect.NotebookServiceHandler = (*NotebookHandler)(nil)
 
 // NewNotebookHandler builds the handler; queries describes a chart's source cell to check its columns
-// (cubes compiles a cube cell's query first).
-func NewNotebookHandler(access *Access, notebooks *notebook.Service, queries *query.Service, cubes *cube.Service) *NotebookHandler {
-	return &NotebookHandler{access: access, notebooks: notebooks, queries: queries, cubes: cubes}
+// (cubes compiles a cube cell's query first, chains the cells a SQL cell reads).
+func NewNotebookHandler(access *Access, notebooks *notebook.Service, queries *query.Service, cubes *cube.Service, chains *notebook.Chains) *NotebookHandler {
+	return &NotebookHandler{access: access, notebooks: notebooks, queries: queries, cubes: cubes, chains: chains}
 }
 
 func (h *NotebookHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -284,6 +285,11 @@ func (h *NotebookHandler) chart(ctx context.Context, a entities.WorkspaceAccess,
 		return notebook.ChartSpec{}, apperr.Invalid("%s is empty", label)
 	}
 	sql, params := src.Content, nb.Params
+	if src.Kind == entities.CellSQL {
+		if sql, err = h.chains.Compile(ctx, a, src.ID, src.Content); err != nil {
+			return notebook.ChartSpec{}, err
+		}
+	}
 	if src.Kind == entities.CellCube {
 		compiled, err := h.cubes.CompileJSON(ctx, a, src.Content)
 		if err != nil {
@@ -433,4 +439,33 @@ func (h *NotebookHandler) RestoreRevision(ctx context.Context, req *connect.Requ
 		return nil, err
 	}
 	return connect.NewResponse(&v1.RestoreRevisionResponse{Cell: cellToProto(c)}), nil
+}
+
+func (h *NotebookHandler) GetCellDependencies(ctx context.Context, req *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error) {
+	a, err := h.access.Viewer(ctx, req.Msg.WorkspaceId)
+	if err != nil {
+		return nil, err
+	}
+	deps, err := h.chains.Dependencies(ctx, a, req.Msg.NotebookId)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1.GetCellDependenciesResponse{}
+	for _, d := range deps {
+		cd := &v1.CellDependencies{CellId: d.CellID}
+		if d.Error != "" {
+			cd.Error = &d.Error
+		}
+		for _, r := range d.Reads {
+			cd.Reads = append(cd.Reads, &v1.CellRead{CellId: r.CellID, Name: r.Name})
+		}
+		for _, s := range d.Shadowed {
+			cd.Warnings = append(cd.Warnings, s.Message)
+		}
+		for _, c := range d.Conflicts {
+			cd.Conflicts = append(cd.Conflicts, &v1.CellNameConflict{Name: c.Name, Kind: c.Kind, ReadBy: c.ReadBy})
+		}
+		out.Cells = append(out.Cells, cd)
+	}
+	return connect.NewResponse(out), nil
 }

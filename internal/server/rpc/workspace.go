@@ -188,7 +188,7 @@ func (h *WorkspaceHandler) ListTables(ctx context.Context, req *connect.Request[
 	for _, tb := range tables {
 		t := &v1.TableInfo{
 			Name: tb.Name, Engine: tb.Engine, Kind: tableKindToProto(tb.Kind), Rows: tb.Rows.Ptr(),
-			Columns: columnsToProto(tb.Columns), Description: tb.Description,
+			Columns: columnsToProto(tb.Columns), Description: tb.Description, System: tb.System,
 		}
 		if tb.Cube != "" {
 			t.Cube = &tb.Cube

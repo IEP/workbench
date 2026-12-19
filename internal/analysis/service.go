@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/guregu/null/v6"
 
@@ -32,6 +33,32 @@ type Service struct {
 	sources  domain.DataSourceRepo
 	cells    domain.CellRepo
 	locks    *workspace.TableLocks
+	cellRead atomic.Pointer[CellReads]
+}
+
+// CellReads finds the earlier notebook cells SQL reads by name when it is a cell's text (notebook.Chains).
+type CellReads interface {
+	Reads(ctx context.Context, access entities.WorkspaceAccess, cellID int64, sql string) ([]string, error)
+}
+
+// UseCells has analyses made from a cell refuse SQL that reads other cells. Call it while the app is
+// assembled.
+func (s *Service) UseCells(c CellReads) { s.cellRead.Store(&c) }
+
+// requireStandalone refuses sql, the text of notebook cell cellID, when there it reads cells above it:
+// saved as an analysis those names would be tables, or nothing, and the analysis would silently differ
+// from the cell.
+func (s *Service) requireStandalone(ctx context.Context, access entities.WorkspaceAccess, cellID int64, sql string) error {
+	c := s.cellRead.Load()
+	if c == nil {
+		return nil
+	}
+	reads, err := (*c).Reads(ctx, access, cellID, sql)
+	if err != nil || len(reads) == 0 {
+		return err
+	}
+	return apperr.Invalid("This SQL reads %s of its notebook, which an analysis can't: an analysis reads tables only. "+
+		"Put what it reads in its WITH first, or save those cells as analyses", strings.Join(reads, " and "))
 }
 
 // NewService is the analysis service; table rebuilds are serialized per table through locks, and take
@@ -146,6 +173,11 @@ func (s *Service) create(ctx context.Context, access entities.WorkspaceAccess, i
 	if err != nil {
 		return entities.Analysis{}, err
 	}
+	if in.CellID.Valid {
+		if err := s.requireStandalone(ctx, access, in.CellID.Int64, raw); err != nil {
+			return entities.Analysis{}, err
+		}
+	}
 	if err := checkParams(sql, mat); err != nil {
 		return entities.Analysis{}, err
 	}
@@ -197,6 +229,18 @@ func (s *Service) create(ctx context.Context, access entities.WorkspaceAccess, i
 // in place; tables are rebuilt and swapped. One rebuild per table at a time.
 func (s *Service) Update(ctx context.Context, access entities.WorkspaceAccess, id int64, sql null.String, mat entities.Materialization) (Saved, error) {
 	return s.change(ctx, access, id, sql, mat, false)
+}
+
+// UpdateFromCell is Update with SQL from notebook cell cellID (its editor text), refused when there it
+// reads other cells.
+func (s *Service) UpdateFromCell(ctx context.Context, access entities.WorkspaceAccess, id, cellID int64, sql string, mat entities.Materialization) (Saved, error) {
+	if err := requireEditor(access); err != nil {
+		return Saved{}, err
+	}
+	if err := s.requireStandalone(ctx, access, cellID, sql); err != nil {
+		return Saved{}, err
+	}
+	return s.change(ctx, access, id, null.StringFrom(sql), mat, false)
 }
 
 // UpdateOwned rebuilds a cube's pre-aggregation with new SQL: only the cube service, reconciling the
@@ -453,7 +497,10 @@ func (s *Service) Rename(ctx context.Context, access entities.WorkspaceAccess, i
 		if err := s.catalog.notes.DeleteTable(ctx, access.WorkspaceID(), name); err != nil {
 			return err
 		}
-		return s.catalog.notes.Rename(ctx, access.WorkspaceID(), a.Name, name)
+		if err := s.catalog.notes.Rename(ctx, access.WorkspaceID(), a.Name, name); err != nil {
+			return err
+		}
+		return s.catalog.renameTracked(ctx, access.WorkspaceID(), a.Name, name)
 	})
 	return saved, err
 }

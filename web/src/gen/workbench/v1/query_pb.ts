@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/query.proto.
  */
 export const file_workbench_v1_query: GenFile = /*@__PURE__*/
-  fileDesc("Chh3b3JrYmVuY2gvdjEvcXVlcnkucHJvdG8SDHdvcmtiZW5jaC52MSKXAgoPUnVuUXVlcnlSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxILCgNzcWwYAiABKAkSEgoFbGltaXQYAyABKANIAIgBARIVCghxdWVyeV9pZBgEIAEoCUgBiAEBEhQKB2NlbGxfaWQYBSABKANIAogBARI5CgZwYXJhbXMYBiADKAsyKS53b3JrYmVuY2gudjEuUnVuUXVlcnlSZXF1ZXN0LlBhcmFtc0VudHJ5EhMKC2NhY2hlZF9vbmx5GAcgASgIGi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCCAoGX2xpbWl0QgsKCV9xdWVyeV9pZEIKCghfY2VsbF9pZCLHAQoQUnVuUXVlcnlSZXNwb25zZRIsCgZoZWFkZXIYASABKAsyGi53b3JrYmVuY2gudjEuUmVzdWx0SGVhZGVySAASJgoEcm93cxgCIAEoCzIWLndvcmtiZW5jaC52MS5Sb3dCYXRjaEgAEigKBGRvbmUYAyABKAsyGC53b3JrYmVuY2gudjEuUmVzdWx0RG9uZUgAEioKBWVycm9yGAQgASgLMhkud29ya2JlbmNoLnYxLlN0cmVhbUVycm9ySABCBwoFZXZlbnQiQAoMUmVzdWx0SGVhZGVyEhAKCHF1ZXJ5X2lkGAEgASgJEg8KB2NvbHVtbnMYAiADKAkSDQoFdHlwZXMYAyADKAkiHQoIUm93QmF0Y2gSEQoJanNvbl9yb3dzGAEgAygJIlwKClJlc3VsdERvbmUSDAoEcm93cxgBIAEoAxIRCgl0cnVuY2F0ZWQYAiABKAgSLQoJY2FjaGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCL8AQoSRXhwb3J0UXVlcnlSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxILCgNzcWwYAiABKAkSDgoGZm9ybWF0GAMgASgJEhUKCGZpbGVuYW1lGAQgASgJSACIAQESFQoIcXVlcnlfaWQYBSABKAlIAYgBARI8CgZwYXJhbXMYBiADKAsyLC53b3JrYmVuY2gudjEuRXhwb3J0UXVlcnlSZXF1ZXN0LlBhcmFtc0VudHJ5Gi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCCwoJX2ZpbGVuYW1lQgsKCV9xdWVyeV9pZCJdChNFeHBvcnRRdWVyeVJlc3BvbnNlEiwKBmhlYWRlchgBIAEoCzIaLndvcmtiZW5jaC52MS5FeHBvcnRIZWFkZXJIABIPCgVjaHVuaxgCIAEoDEgAQgcKBWV2ZW50IkgKDEV4cG9ydEhlYWRlchIQCghmaWxlbmFtZRgBIAEoCRIUCgxjb250ZW50X3R5cGUYAiABKAkSEAoIcXVlcnlfaWQYAyABKAkiqAEKFEVzdGltYXRlUXVlcnlSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxILCgNzcWwYAiABKAkSPgoGcGFyYW1zGAMgAygLMi4ud29ya2JlbmNoLnYxLkVzdGltYXRlUXVlcnlSZXF1ZXN0LlBhcmFtc0VudHJ5Gi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiRgoNVGFibGVFc3RpbWF0ZRINCgV0YWJsZRgBIAEoCRIMCgRyb3dzGAIgASgDSgQIAxAESgQIBBAFUgVwYXJ0c1IFbWFya3MijAEKFUVzdGltYXRlUXVlcnlSZXNwb25zZRINCgVrbm93bhgBIAEoCBIMCgRyb3dzGAIgASgDEg0KBWxhcmdlGAMgASgIEisKBnRhYmxlcxgEIAMoCzIbLndvcmtiZW5jaC52MS5UYWJsZUVzdGltYXRlEhEKBG5vdGUYBSABKAlIAIgBAUIHCgVfbm90ZSI8ChJDYW5jZWxRdWVyeVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEhAKCHF1ZXJ5X2lkGAIgASgJIhUKE0NhbmNlbFF1ZXJ5UmVzcG9uc2Uy5AIKDFF1ZXJ5U2VydmljZRJLCghSdW5RdWVyeRIdLndvcmtiZW5jaC52MS5SdW5RdWVyeVJlcXVlc3QaHi53b3JrYmVuY2gudjEuUnVuUXVlcnlSZXNwb25zZTABElQKC0V4cG9ydFF1ZXJ5EiAud29ya2JlbmNoLnYxLkV4cG9ydFF1ZXJ5UmVxdWVzdBohLndvcmtiZW5jaC52MS5FeHBvcnRRdWVyeVJlc3BvbnNlMAESXQoNRXN0aW1hdGVRdWVyeRIiLndvcmtiZW5jaC52MS5Fc3RpbWF0ZVF1ZXJ5UmVxdWVzdBojLndvcmtiZW5jaC52MS5Fc3RpbWF0ZVF1ZXJ5UmVzcG9uc2UiA5ACARJSCgtDYW5jZWxRdWVyeRIgLndvcmtiZW5jaC52MS5DYW5jZWxRdWVyeVJlcXVlc3QaIS53b3JrYmVuY2gudjEuQ2FuY2VsUXVlcnlSZXNwb25zZUI3WjVnaXRodWIuY29tL0lFUC93b3JrYmVuY2gvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chh3b3JrYmVuY2gvdjEvcXVlcnkucHJvdG8SDHdvcmtiZW5jaC52MSKXAgoPUnVuUXVlcnlSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxILCgNzcWwYAiABKAkSEgoFbGltaXQYAyABKANIAIgBARIVCghxdWVyeV9pZBgEIAEoCUgBiAEBEhQKB2NlbGxfaWQYBSABKANIAogBARI5CgZwYXJhbXMYBiADKAsyKS53b3JrYmVuY2gudjEuUnVuUXVlcnlSZXF1ZXN0LlBhcmFtc0VudHJ5EhMKC2NhY2hlZF9vbmx5GAcgASgIGi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCCAoGX2xpbWl0QgsKCV9xdWVyeV9pZEIKCghfY2VsbF9pZCLHAQoQUnVuUXVlcnlSZXNwb25zZRIsCgZoZWFkZXIYASABKAsyGi53b3JrYmVuY2gudjEuUmVzdWx0SGVhZGVySAASJgoEcm93cxgCIAEoCzIWLndvcmtiZW5jaC52MS5Sb3dCYXRjaEgAEigKBGRvbmUYAyABKAsyGC53b3JrYmVuY2gudjEuUmVzdWx0RG9uZUgAEioKBWVycm9yGAQgASgLMhkud29ya2JlbmNoLnYxLlN0cmVhbUVycm9ySABCBwoFZXZlbnQiQAoMUmVzdWx0SGVhZGVyEhAKCHF1ZXJ5X2lkGAEgASgJEg8KB2NvbHVtbnMYAiADKAkSDQoFdHlwZXMYAyADKAkiHQoIUm93QmF0Y2gSEQoJanNvbl9yb3dzGAEgAygJIlwKClJlc3VsdERvbmUSDAoEcm93cxgBIAEoAxIRCgl0cnVuY2F0ZWQYAiABKAgSLQoJY2FjaGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKeAgoSRXhwb3J0UXVlcnlSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxILCgNzcWwYAiABKAkSDgoGZm9ybWF0GAMgASgJEhUKCGZpbGVuYW1lGAQgASgJSACIAQESFQoIcXVlcnlfaWQYBSABKAlIAYgBARI8CgZwYXJhbXMYBiADKAsyLC53b3JrYmVuY2gudjEuRXhwb3J0UXVlcnlSZXF1ZXN0LlBhcmFtc0VudHJ5EhQKB2NlbGxfaWQYByABKANIAogBARotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQgsKCV9maWxlbmFtZUILCglfcXVlcnlfaWRCCgoIX2NlbGxfaWQiXQoTRXhwb3J0UXVlcnlSZXNwb25zZRIsCgZoZWFkZXIYASABKAsyGi53b3JrYmVuY2gudjEuRXhwb3J0SGVhZGVySAASDwoFY2h1bmsYAiABKAxIAEIHCgVldmVudCJICgxFeHBvcnRIZWFkZXISEAoIZmlsZW5hbWUYASABKAkSFAoMY29udGVudF90eXBlGAIgASgJEhAKCHF1ZXJ5X2lkGAMgASgJIsoBChRFc3RpbWF0ZVF1ZXJ5UmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSCwoDc3FsGAIgASgJEj4KBnBhcmFtcxgDIAMoCzIuLndvcmtiZW5jaC52MS5Fc3RpbWF0ZVF1ZXJ5UmVxdWVzdC5QYXJhbXNFbnRyeRIUCgdjZWxsX2lkGAQgASgDSACIAQEaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUIKCghfY2VsbF9pZCJGCg1UYWJsZUVzdGltYXRlEg0KBXRhYmxlGAEgASgJEgwKBHJvd3MYAiABKANKBAgDEARKBAgEEAVSBXBhcnRzUgVtYXJrcyKMAQoVRXN0aW1hdGVRdWVyeVJlc3BvbnNlEg0KBWtub3duGAEgASgIEgwKBHJvd3MYAiABKAMSDQoFbGFyZ2UYAyABKAgSKwoGdGFibGVzGAQgAygLMhsud29ya2JlbmNoLnYxLlRhYmxlRXN0aW1hdGUSEQoEbm90ZRgFIAEoCUgAiAEBQgcKBV9ub3RlIlgKEUNoZWNrUXVlcnlSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxILCgNzcWwYAiABKAkSFAoHY2VsbF9pZBgDIAEoA0gAiAEBQgoKCF9jZWxsX2lkIkIKEkNoZWNrUXVlcnlSZXNwb25zZRIsCghwcm9ibGVtcxgBIAMoCzIaLndvcmtiZW5jaC52MS5RdWVyeVByb2JsZW0ieQoMUXVlcnlQcm9ibGVtEgwKBGtpbmQYASABKAkSDwoHbWVzc2FnZRgCIAEoCRIRCgRsaW5lGAMgASgFSACIAQESEwoGY29sdW1uGAQgASgFSAGIAQESDgoGbGVuZ3RoGAUgASgFQgcKBV9saW5lQgkKB19jb2x1bW4iPAoSQ2FuY2VsUXVlcnlSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIQCghxdWVyeV9pZBgCIAEoCSIVChNDYW5jZWxRdWVyeVJlc3BvbnNlMroDCgxRdWVyeVNlcnZpY2USSwoIUnVuUXVlcnkSHS53b3JrYmVuY2gudjEuUnVuUXVlcnlSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLlJ1blF1ZXJ5UmVzcG9uc2UwARJUCgtFeHBvcnRRdWVyeRIgLndvcmtiZW5jaC52MS5FeHBvcnRRdWVyeVJlcXVlc3QaIS53b3JrYmVuY2gudjEuRXhwb3J0UXVlcnlSZXNwb25zZTABEl0KDUVzdGltYXRlUXVlcnkSIi53b3JrYmVuY2gudjEuRXN0aW1hdGVRdWVyeVJlcXVlc3QaIy53b3JrYmVuY2gudjEuRXN0aW1hdGVRdWVyeVJlc3BvbnNlIgOQAgESVAoKQ2hlY2tRdWVyeRIfLndvcmtiZW5jaC52MS5DaGVja1F1ZXJ5UmVxdWVzdBogLndvcmtiZW5jaC52MS5DaGVja1F1ZXJ5UmVzcG9uc2UiA5ACARJSCgtDYW5jZWxRdWVyeRIgLndvcmtiZW5jaC52MS5DYW5jZWxRdWVyeVJlcXVlc3QaIS53b3JrYmVuY2gudjEuQ2FuY2VsUXVlcnlSZXNwb25zZUI3WjVnaXRodWIuY29tL0lFUC93b3JrYmVuY2gvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.RunQueryRequest
@@ -45,7 +45,8 @@ export type RunQueryRequest = Message<"workbench.v1.RunQueryRequest"> & {
   queryId?: string | undefined;
 
   /**
-   * The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs.
+   * The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs. A SQL cell's
+   * SQL may read SQL cells above it by name (FROM revenue_by_region): those run as CTEs of the statement.
    *
    * @generated from field: optional int64 cell_id = 5;
    */
@@ -243,6 +244,13 @@ export type ExportQueryRequest = Message<"workbench.v1.ExportQueryRequest"> & {
    * @generated from field: map<string, string> params = 6;
    */
   params: { [key: string]: string };
+
+  /**
+   * The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+   *
+   * @generated from field: optional int64 cell_id = 7;
+   */
+  cellId?: bigint | undefined;
 };
 
 /**
@@ -332,6 +340,13 @@ export type EstimateQueryRequest = Message<"workbench.v1.EstimateQueryRequest"> 
    * @generated from field: map<string, string> params = 3;
    */
   params: { [key: string]: string };
+
+  /**
+   * The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+   *
+   * @generated from field: optional int64 cell_id = 4;
+   */
+  cellId?: bigint | undefined;
 };
 
 /**
@@ -405,6 +420,102 @@ export const EstimateQueryResponseSchema: GenMessage<EstimateQueryResponse> = /*
   messageDesc(file_workbench_v1_query, 10);
 
 /**
+ * @generated from message workbench.v1.CheckQueryRequest
+ */
+export type CheckQueryRequest = Message<"workbench.v1.CheckQueryRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * {name:Type} placeholders need no values.
+   *
+   * @generated from field: string sql = 2;
+   */
+  sql: string;
+
+  /**
+   * The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+   *
+   * @generated from field: optional int64 cell_id = 3;
+   */
+  cellId?: bigint | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.CheckQueryRequest.
+ * Use `create(CheckQueryRequestSchema)` to create a new message.
+ */
+export const CheckQueryRequestSchema: GenMessage<CheckQueryRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_query, 11);
+
+/**
+ * @generated from message workbench.v1.CheckQueryResponse
+ */
+export type CheckQueryResponse = Message<"workbench.v1.CheckQueryResponse"> & {
+  /**
+   * At most one error today (DuckDB stops at the first), and any warnings.
+   *
+   * @generated from field: repeated workbench.v1.QueryProblem problems = 1;
+   */
+  problems: QueryProblem[];
+};
+
+/**
+ * Describes the message workbench.v1.CheckQueryResponse.
+ * Use `create(CheckQueryResponseSchema)` to create a new message.
+ */
+export const CheckQueryResponseSchema: GenMessage<CheckQueryResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_query, 12);
+
+/**
+ * @generated from message workbench.v1.QueryProblem
+ */
+export type QueryProblem = Message<"workbench.v1.QueryProblem"> & {
+  /**
+   * DuckDB's kind of error (Parser, Binder, Catalog…), Invalid / Forbidden for the workbench's own
+   * refusals (one statement at a time, viewers run SELECT only, a cell read wrongly), or Warning for
+   * what runs but likely not as meant (a cell above named like a table the SQL reads: the table wins).
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * DuckDB's message with its hints ("Candidate bindings: …"), without the LINE marker.
+   *
+   * @generated from field: string message = 2;
+   */
+  message: string;
+
+  /**
+   * Where it is in the SQL sent: 1-based line and column, and its length, in characters (Unicode code
+   * points). Unset when unknown, or when it is in a cell the SQL reads.
+   *
+   * @generated from field: optional int32 line = 3;
+   */
+  line?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 column = 4;
+   */
+  column?: number | undefined;
+
+  /**
+   * @generated from field: int32 length = 5;
+   */
+  length: number;
+};
+
+/**
+ * Describes the message workbench.v1.QueryProblem.
+ * Use `create(QueryProblemSchema)` to create a new message.
+ */
+export const QueryProblemSchema: GenMessage<QueryProblem> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_query, 13);
+
+/**
  * @generated from message workbench.v1.CancelQueryRequest
  */
 export type CancelQueryRequest = Message<"workbench.v1.CancelQueryRequest"> & {
@@ -424,7 +535,7 @@ export type CancelQueryRequest = Message<"workbench.v1.CancelQueryRequest"> & {
  * Use `create(CancelQueryRequestSchema)` to create a new message.
  */
 export const CancelQueryRequestSchema: GenMessage<CancelQueryRequest> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_query, 11);
+  messageDesc(file_workbench_v1_query, 14);
 
 /**
  * @generated from message workbench.v1.CancelQueryResponse
@@ -437,7 +548,7 @@ export type CancelQueryResponse = Message<"workbench.v1.CancelQueryResponse"> & 
  * Use `create(CancelQueryResponseSchema)` to create a new message.
  */
 export const CancelQueryResponseSchema: GenMessage<CancelQueryResponse> = /*@__PURE__*/
-  messageDesc(file_workbench_v1_query, 12);
+  messageDesc(file_workbench_v1_query, 15);
 
 /**
  * SQL against the workspace's own DuckDB database: one statement per request. Editors may change data;
@@ -480,6 +591,18 @@ export const QueryService: GenService<{
     methodKind: "unary";
     input: typeof EstimateQueryRequestSchema;
     output: typeof EstimateQueryResponseSchema;
+  },
+  /**
+   * What keeps SQL from running, found without running it: it's parsed and bound (its tables, columns
+   * and functions resolved) as RunQuery would with the caller's role, in a read-only session. Problems
+   * are the response, not an error; none means it would start. For editors that check as people type.
+   *
+   * @generated from rpc workbench.v1.QueryService.CheckQuery
+   */
+  checkQuery: {
+    methodKind: "unary";
+    input: typeof CheckQueryRequestSchema;
+    output: typeof CheckQueryResponseSchema;
   },
   /**
    * Stops a running query of this workspace.

@@ -494,7 +494,10 @@ type TableInfo struct {
 	// Set when it's a cube's pre-aggregation: that cube's name.
 	Cube *string `protobuf:"bytes,6,opt,name=cube,proto3,oneof" json:"cube,omitempty"`
 	// The table's note; empty when it has none.
-	Description   string `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	Description string `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	// A system table: the entity registry's copy, rebuilt by the server. Queryable, but table lists leave
+	// it out.
+	System        bool `protobuf:"varint,8,opt,name=system,proto3" json:"system,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -576,6 +579,13 @@ func (x *TableInfo) GetDescription() string {
 		return x.Description
 	}
 	return ""
+}
+
+func (x *TableInfo) GetSystem() bool {
+	if x != nil {
+		return x.System
+	}
+	return false
 }
 
 type Source struct {
@@ -870,7 +880,7 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\x06Column\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xfa\x01\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\x92\x02\n" +
 	"\tTableInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x17.workbench.v1.TableKindR\x04kind\x12\x16\n" +
@@ -878,7 +888,8 @@ const file_workbench_v1_common_proto_rawDesc = "" +
 	"\x04rows\x18\x04 \x01(\x03H\x00R\x04rows\x88\x01\x01\x12.\n" +
 	"\acolumns\x18\x05 \x03(\v2\x14.workbench.v1.ColumnR\acolumns\x12\x17\n" +
 	"\x04cube\x18\x06 \x01(\tH\x01R\x04cube\x88\x01\x01\x12 \n" +
-	"\vdescription\x18\a \x01(\tR\vdescriptionB\a\n" +
+	"\vdescription\x18\a \x01(\tR\vdescription\x12\x16\n" +
+	"\x06system\x18\b \x01(\bR\x06systemB\a\n" +
 	"\x05_rowsB\a\n" +
 	"\x05_cube\"\xea\x02\n" +
 	"\x06Source\x12\x0e\n" +

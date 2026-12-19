@@ -7,11 +7,28 @@ Tailwind), and doubles as the command-line client agents and scripts use.
 - **Import:** CSV, TSV, JSON lines and Parquet uploads, paste, messy Excel workbooks, web URLs, S3 objects and
   PostgreSQL / MySQL tables, each with a preview step.
 - **Notebooks**, organized in nested folders: SQL cells with streamed, virtualized results, charts and markdown notes;
-  query parameters, history with restore, a report view.
+  cells that build on each other (`FROM revenue_by_region` reads the cell above), query parameters, history with
+  restore, a report view.
 - **Named analyses** (views and tables other SQL uses by name), lineage, scheduled refresh, column profiles, exports.
 - **Cubes**: a semantic layer defined in YAML (dimensions, measures, segments, joins, pre-aggregations), explored
   by picking measures and dimensions, in notebooks as cube cells, and from the CLI and the assistant.
-- **AI assistant** with your own provider key; **CLI and agent skill** for the same operations.
+- **Panels**: cubes over entity × year × measure data whose measures are addressed by name and take time
+  modifiers (YoY, change, index, rank, share, CAGR, peak year, first year above a threshold) instead of
+  hand-written pivots and window functions; `workbench cubes scaffold TABLE --panel` writes one.
+- **Entity registry**: the workspace's countries, regions and aggregates by code, the names each source gives them,
+  and groups with year-bounded members (EU-27 without the UK from 2020), seeded from ISO 3166. Panels resolve
+  names through it at query time, group by `group`, and add up only countries across entities; a match report
+  lists a column's unknown names with near-miss suggestions (Entities page, `workbench entities`).
+- **Reference tables**: small hand-kept tables (mappings, overrides, targets, alias lists) edited cell by cell in a
+  grid, with a paste of a spreadsheet block, conflict checks between editors and a revertible change history.
+- **Data checks** on tables and analyses (not null, unique, accepted values, row count, freshness, or SQL returning
+  the failing rows), run after each refresh and on demand, with failing rows kept as samples. A failing check holds
+  back the refreshes of what reads its table, and alerts go to a signed webhook (not email: the server has no mail
+  sender).
+- **Workspace search** across notebooks, cell SQL and markdown, analyses, cubes, macros, tables, columns and notes
+  (Ctrl/⌘ K in the UI, `workbench search` in the CLI).
+- **AI assistant** with your own provider key, and plain-language questions in reports answered only from cubes (the only
+  mode viewers get); **CLI and agent skill** for the same operations.
 
 ## Install
 
@@ -19,11 +36,11 @@ Each [release](https://github.com/IEP/workbench/releases) has two builds, with `
 
 | Archive | What | Platforms |
 | --- | --- | --- |
-| `workbench_<version>_<os>_<arch>.tar.gz` | `workbench`: the server (`workbench serve`, with the UI and DuckDB extensions built in) and the CLI | Linux, macOS (amd64, arm64) |
+| `workbench_<version>_<os>_<arch>.tar.gz` | `workbench`: the server (`workbench serve`, with the UI and DuckDB extensions built in) and the CLI | Linux (amd64, arm64) |
 | `workbench-client_<version>_<os>_<arch>.tar.gz` / `.zip` | `workbench-client`: the CLI alone, every command but `serve` | Linux, macOS, Windows (amd64, arm64) |
 
-The Linux server needs glibc 2.35 or later (Ubuntu 22.04, Debian 12). There is no Windows server: run it in Docker, or
-on Linux or macOS, and use `workbench-client` on Windows. The image is `ghcr.io/iep/workbench:<version>` (also
+The Linux server needs glibc 2.35 or later (Ubuntu 22.04, Debian 12). There is no macOS or Windows server binary: run
+the server in Docker there (or build it from source, below), and use `workbench-client` for the CLI. The image is `ghcr.io/iep/workbench:<version>` (also
 `:latest`, and `:main` for the main branch). `workbench --version` and `workbench-client --version` print the release.
 
 ## Run (development)
@@ -111,7 +128,7 @@ the `binary` workflow attaches both builds to a GitHub release, and the `image` 
 | `internal/tx` | Transactions carried in the context (`Runner.Execute`; nested calls join the outer one) |
 | `internal/store` | SQLite: schema in `migrations/`, queries in `queries/`, sqlc output in `sqlcdb/`, repositories that map rows to entities |
 | `internal/duck` | The DuckDB engine: one locked-down database per workspace, the statement gate, and the fetcher for remote sources |
-| `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `cube`, `assistant` |
+| `internal/<feature>` | Services: `workspace`, `auth`, `query`, `notebook`, `ingest`, `analysis`, `refresh`, `cube`, `search`, `reference`, `assistant` |
 | `internal/server` | HTTP server, request guard, uploads and sign-in endpoints; `server/rpc` maps services to Connect |
 | `internal/cli` | Cobra commands; `cli/client` is the API client side |
 | `internal/buildinfo` | The build's version and the API revision the server and the CLI exchange |
@@ -175,6 +192,12 @@ workbench --help
   `imports file|remote|paste --replace --table NAME` swaps new rows into an existing import, keeping its name.
 - `tables note NAME [--column COL] TEXT` stores a note (a caveat, a unit, a summing rule) on a table or column. Notes show
   in `tables describe`, on the table page and in the sidebar, and in what the assistant sees of the table.
+- `tables create NAME COL[:TYPE]…` or `tables editable NAME` makes a reference table, edited with `tables rows`, `set`,
+  `add-row`, `remove-rows` and `add-column`, each change kept in `tables history` and undone with `tables revert`.
+  Rows are keyed by a `_row_id` column; a refresh, refresh schedule or replacing import of an editable table is
+  refused, since it would drop the edits.
+- `search WORDS…` finds where text appears (case-insensitive substrings; every word must match, a quoted argument is
+  one phrase): `workbench search 'Net revenue'` lists the cells and analyses reading that metric.
 - `notebooks push DIR` and `notebooks pull NOTEBOOK DIR` keep a notebook as a folder of `.sql`, `.md`, `.chart.yaml` and
   `.cube.json` files (plus `notebook.yaml`), matched to cells by a per-notebook key, so notebooks can live in git.
 - Not offered on purpose: creating connections (their secrets would pass through an agent), dropping cubes, and
@@ -212,10 +235,28 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
   OpenAI-compatible endpoint) or any **OpenAI-compatible** server (Ollama, vLLM, LM Studio…: give the base URL up to
   `/v1`). For providers other than Anthropic, type the model id.
 - Open **Assistant** in a notebook. It sees the notebook's cells and can list and describe tables, sample rows and run
-  SELECTs, always **read-only** (like a viewer), whatever your role. It never changes anything
+  SELECTs, always **read-only** (like a viewer), whatever your role.
+- **It reuses what the workspace agreed on before writing SQL.** `search_workspace` searches notebooks, analyses, cubes,
+  macros, entities and table notes; `lineage` shows what a table, analysis or cube reads and what reads it, with
+  certified and deprecated analyses, broken reads, failing data checks and the notebook cells that mention it;
+  `describe_cube` gives one cube in full (titles, descriptions, units, additivity, a panel's entity and year
+  dimensions and its modifiers, joins); `entities` resolves a name or alias to its registry code and lists a group's
+  members with their years. It is told to prefer a certified analysis or a cube measure over new SQL, and to say so
+  when the only source is deprecated. `query_cube` results carry the double-counting guard's notes ("added up over
+  countries only"), which the assistant passes on. It never changes anything
   itself: it suggests cells (SQL, notes, or a query with a chart of its result, its columns checked against the query),
   and you click *Add to notebook*. The conversation is kept per notebook and user; switching to another key carries a
   summary of it over.
+- **Questions over cubes in reports.** Under a report, *Ask about this data* answers in **cube-only mode**: the
+  assistant may only read the workspace's cubes and its entity registry (`list_cubes`, `describe_cube`, `entities`,
+  `query_cube`), so answers stay inside the agreed measures and joins instead of free SQL, and nothing is proposed.
+  `search_workspace` and `lineage` are left out: they point at tables and SQL this mode can't use. The server
+  enforces it: only those tools are offered to the model, and any other call it makes anyway is refused without running. Each answer shows
+  the cube queries it came from (measures, dimensions, filters, date ranges) with their results as a table or chart,
+  so it can be checked. **Viewers always get cube-only mode**, in the report and in the notebook's assistant panel;
+  editors get it in the report and keep the full assistant in the notebook. Each mode keeps its own conversation per
+  report and user. A workspace with no cubes says so instead of offering the box. The asker's own provider key pays:
+  a viewer adds one in their account settings like anyone else (there are no shared workspace keys).
 - Keys are encrypted with AES-256-GCM under the server's secret key (`secret_key`, or a file generated at
   `<data_dir>/secret.key`), as are connection passwords and S3 secret keys. **Back it up**: without it stored keys and
   connections can't be decrypted and must be entered again. Keys are
@@ -230,6 +271,9 @@ WORKBENCH_MODE=multi WORKBENCH_MULTI_BOOTSTRAP_ADMIN=admin WORKBENCH_MULTI_BOOTS
   use a client that checks every address, redirects included (at most 5); S3 requests from DuckDB go through a
   loopback proxy in the server that does the same; database connections are made to the exact address that was
   checked (`hostaddr=` for PostgreSQL), so a DNS answer can't change in between.
+- A workspace's check-alert webhook follows that rule too (`imports.allow_private_hosts`): checked when an owner sets
+  it and again as each delivery is dialed, with no redirects. Its signing secret is encrypted like connection secrets
+  and never returned.
 - Assistant replies never render images (a prompt-injected reply could leak data through an image URL), and HTML pages
   carry `Content-Security-Policy: img-src 'self' data: blob:`.
 
@@ -253,6 +297,20 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   `CAST($name AS Type)` and its value is bound, so nothing is spliced into SQL. Only a DuckDB type name makes a
   placeholder: braces with anything else (`{k: 1}`, `{'k': date}`) are struct literals and stay as written. Viewers can
   try values without saving them.
+- **Cells that build on each other** (`internal/notebook/chain.go`): a SQL cell reads a SQL cell above it as a table, by
+  the cell's name or key when that is a plain identifier (any case). Run, export, estimate and chart checks send the
+  cell's id, and the server puts the cells it reads, and those they read, first in its `WITH` as CTEs, in position
+  order: still one read-only SELECT, nothing stored in between, kept results keyed by the compiled text (so editing an
+  upstream cell makes them stale). Only cells above count: a name only a cell below has is an error naming both cells,
+  as is a name two cells above share. A table (or view) wins over a cell of the same name: the name reads the table,
+  exactly as before cells could be read, so no existing notebook changes its results; the cells below that read it
+  get a warning naming the cell (rename the cell to read it), shown as a chip and, while editing, as a warning
+  underline from `CheckQuery`. `workbench cells conflicts [NOTEBOOK]` lists the cells named like a table, and which
+  cells below read the name. Names are found in DuckDB's parse tree, not by pattern.
+  `NotebookService.GetCellDependencies` (and `workbench cells reads`) lists what reads what, with those warnings; the
+  notebook shows it as chips on each cell. An analysis can't read cells: creating or updating one
+  from a cell (`cell_id`) is refused, naming the cells, when the SQL reads any there; without a cell the server
+  can't tell, and an unknown name fails as a missing table.
 - **Parameterized analyses**: a *view* analysis with placeholders becomes a DuckDB table macro, the way to reuse a
   parameterized query across notebooks. Arguments go by position, in order of first use in its SQL:
   `region_daily('North')` or, from a notebook, `region_daily({region:VARCHAR})`. A *table* analysis can't have
@@ -264,6 +322,13 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   brings a deleted cell back at its old position. The last 500 states per notebook are kept.
 - **Report** (`/w/{ws}/r/{notebook}`): the notebook's notes and charts without the SQL. Opening it runs the SQL cells
   the charts plot with the notebook's parameter values; anyone in the workspace can try other values there.
+- **Checking as you type** (`QueryService.CheckQuery`, `workbench query check`): half a second after typing stops,
+  the SQL editor sends its text to be prepared, which parses and binds it (tables, columns, functions and macros
+  resolved) with the person's role in a read-only session; nothing runs. A problem is underlined where DuckDB points,
+  with its message and "Did you mean" hints on hover. Placeholders need no values; a notebook cell's check compiles in
+  the cells it reads, so their names aren't errors. Completion offers tables, analyses, cells above, their columns
+  (after `table.` or an alias, or unqualified for the tables the statement names, with types and notes) and the
+  workspace's macros. Cube members are picked in the cube query builder: cubes aren't queryable from SQL.
 - **Cost guard** (`QueryService.EstimateQuery`): running a query also asks DuckDB's `EXPLAIN` for the estimated rows of
   each table scan; past `query.warn_rows` a warning offers to stop it. A warning, never a refusal, and an estimate,
   not a bound.
@@ -302,6 +367,23 @@ Design proposals for work not built yet live in `docs/design/` (for now: [the pa
   its dimensions, additive measures (`avg` is kept as sum and count; `count_distinct` only at the rollup's own grain),
   a granularity derivable from the rollup's (a week rollup serves only weeks), and date ranges on its grain;
   otherwise the cube's own tables answer. Renaming or dropping a table a cube reads is refused, as for analyses.
+  A **panel** (`panel:` block, `panel.go`) derives `entity`, an integer `year` and one `sum(value) FILTER (WHERE
+  measure = …)` measure per measure value (`max` and never combined over entities when `additive: false`); values
+  not listed resolve by slug in SQL. Measure **modifiers** (`modifier.go`, `kpi.revenue:yoy`) wrap the ordinary query
+  as stage 1 (still served by pre-aggregations) in a CTE: per-row windows partitioned by every dimension but the
+  year, with NULL across a missing year, then year filters, order and limit; or a per-entity GROUP BY. With
+  `entities: registry` (`registry.go`) the cube's rows are a subquery joining the **entity registry**
+  (`internal/registry`, SQLite tables from `0010_entity_registry.sql`) through its copies in the workspace database
+  (`registry_entities`, `registry_aliases`, `registry_group_members`, reserved names, rebuilt when the registry's
+  trigger-kept revision changes or the copy goes missing; each carries a marker comment, and a table of the user's
+  under one of those names is never replaced: registry changes and panels are refused until it's renamed): `entity` becomes the code, unknown names keep their raw
+  text, `group` fans out by year-bounded membership (a group filter alone is a semi-join), and a sum over several
+  entities keeps `kind = 'country'` rows with a note in the compiled query. Design:
+  [docs/design/panel-model.md](docs/design/panel-model.md).
+- **Search** (`internal/search`, `CatalogService.SearchWorkspace`): an SQLite FTS5 index with the trigram tokenizer
+  over notebook titles, cells, analyses, cubes and macro notes, kept current by triggers, so a quoted phrase is a
+  case-insensitive substring match (a sheet name inside a string literal, part of an identifier). Table and column
+  names and notes are matched against the live DuckDB catalog at query time, so a dropped table never shows up.
 - **Scheduled refresh**: snapshot imports and table analyses can refresh every 5 minutes to 7 days. A sweep each minute
   starts what's due (at most 4 at once, one per workspace). Each run acts as whoever set the schedule and first
   re-checks they're still an active editor; if not, the schedule is cleared.

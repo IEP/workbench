@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  AlertCircleIcon, ArrowRightIcon, CodeIcon, StickyNoteIcon, FilterIcon, GitForkIcon, PencilIcon, RefreshCwIcon, TerminalSquareIcon, Trash2Icon, XIcon, BarChartHorizontalIcon } from 'lucide-react'
+  AlertCircleIcon, ArrowRightIcon, CodeIcon, StickyNoteIcon, FilterIcon, GitForkIcon, PencilIcon, RefreshCwIcon, TerminalSquareIcon, Trash2Icon, XIcon, BarChartHorizontalIcon, Grid3x3Icon, LockIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type TableDetail } from '@/lib/api'
 import { invalidateCatalog, tableQuery } from '@/lib/queries'
@@ -26,6 +26,8 @@ import { openInConsole } from '@/lib/console-store'
 import { EditAnalysisDialog } from '@/components/edit-analysis-dialog'
 import { TableNotesDialog } from '@/components/table-notes-dialog'
 import { AnalysisStatusBadge, AnalysisStatusMenu } from '@/components/analysis-status'
+import { ReferenceEditor } from '@/components/reference-editor'
+import { TableChecks } from '@/components/table-checks'
 
 export const Route = createFileRoute('/w/$ws/t/$table')({ component: TablePage })
 
@@ -43,6 +45,11 @@ const OPS: { op: FilterOp; label: string; needsValue: boolean }[] = [
 ]
 
 function TablePage() {
+  const navigate = useNavigate()
+  const openTable = (wsId: number, name: string) => {
+    openInConsole(wsId, `SELECT * EXCLUDE (_row_id) FROM ${tableFrom(name, [])}`)
+    void navigate({ to: '/w/$ws/sql', params: { ws: String(wsId) } })
+  }
   const { workspace } = Route.useRouteContext()
   const { table } = Route.useParams()
   const wsId = workspace.id
@@ -58,8 +65,18 @@ function TablePage() {
         </Alert>
       </div>
     )
+  const canEdit = workspace.role !== 'viewer'
+  if (detail.editable)
+    return (
+      <div key={table} className="flex h-full min-h-0 flex-col">
+        <Header wsId={wsId} detail={detail} canEdit={canEdit} isOwner={workspace.role === 'owner'} onOpenSql={() => openTable(wsId, detail.name)} />
+        <div className="min-h-0 flex-1 px-6 py-4">
+          <ReferenceEditor wsId={wsId} table={detail.name} canEdit={canEdit} />
+        </div>
+      </div>
+    )
   // Remount per table so filters, sort and paging don't leak between tables.
-  return <TableView key={table} wsId={wsId} detail={detail} canEdit={workspace.role !== 'viewer'} isOwner={workspace.role === 'owner'} />
+  return <TableView key={table} wsId={wsId} detail={detail} canEdit={canEdit} isOwner={workspace.role === 'owner'} />
 }
 
 function TableView({ wsId, detail, canEdit, isOwner }: { wsId: number; detail: TableDetail; canEdit: boolean; isOwner: boolean }) {
@@ -183,6 +200,7 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
   const [deleting, setDeleting] = useState(false)
   const [editing, setEditing] = useState(false)
   const [noting, setNoting] = useState(false)
+  const [unmarking, setUnmarking] = useState(false)
   const src = detail.source
   const an = detail.analysis
   // A cube's pre-aggregation changes only through the cube's YAML.
@@ -203,13 +221,30 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
       invalidateCatalog(qc, wsId)
     },
   })
-  const canRefresh = canEdit && ((an && an.materialization === 'table') || src?.refreshable)
+  const setEditable = useMutation({
+    mutationFn: (editable: boolean) => api.setTableEditable(wsId, detail.name, editable),
+    onSuccess: (t) => {
+      toast.success(t.editable ? `${detail.name} is editable` : `${detail.name} is a plain table again`)
+      setUnmarking(false)
+      invalidateCatalog(qc, wsId)
+    },
+    onError: (e) => toast.error((e as Error).message, { duration: 10_000 }),
+  })
+  // A reference table isn't rebuilt from its source: that would drop its edits.
+  const canRefresh = canEdit && !detail.editable && ((an && an.materialization === 'table') || src?.refreshable)
+  const canMakeEditable = canEdit && !detail.editable && !an && !cube && !detail.system && detail.engine === 'Table'
   return (
     <div className="border-b px-6 pt-5 pb-3">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="font-mono text-xl font-semibold tracking-tight">{detail.name}</h1>
         <Badge variant="outline">{detail.kind}{an ? ` · ${an.materialization}` : ''}</Badge>
         {an && <AnalysisStatusBadge status={an.status} note={an.statusNote} />}
+        {detail.editable && <Badge variant="secondary" title="Edited cell by cell; rows keyed by _row_id">reference · editable</Badge>}
+        {detail.system && (
+          <Badge variant="secondary" asChild title="The entity registry's copy, rebuilt by the server whenever the registry changes">
+            <Link to="/w/$ws/entities" params={{ ws: String(wsId) }}>system · entity registry</Link>
+          </Badge>
+        )}
         {cube && (
           <Badge variant="run" asChild>
             <Link to="/w/$ws/cubes/$cube" params={{ ws: String(wsId), cube }}>pre-aggregation of {cube}</Link>
@@ -224,6 +259,14 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
           {an && canEdit && !cube && <Button size="sm" variant="outline" onClick={() => setEditing(true)}><PencilIcon /> Edit</Button>}
           {an && isOwner && !cube && <AnalysisStatusMenu wsId={wsId} id={an.id} name={detail.name} status={an.status} note={an.statusNote} />}
           {canEdit && <Button size="sm" variant="outline" onClick={() => setNoting(true)}><StickyNoteIcon /> Notes</Button>}
+          {canMakeEditable && (
+            <Button size="sm" variant="outline" onClick={() => setEditable.mutate(true)} disabled={setEditable.isPending} title="Edit this table cell by cell, with a history (up to 10,000 rows)">
+              {setEditable.isPending ? <Spinner /> : <Grid3x3Icon />} Make editable
+            </Button>
+          )}
+          {canEdit && detail.editable && (
+            <Button size="sm" variant="ghost" onClick={() => setUnmarking(true)}><LockIcon /> Stop editing</Button>
+          )}
           <Button size="sm" variant="outline" onClick={onOpenSql}><TerminalSquareIcon /> Open in SQL</Button>
           {canRefresh && (
             <Button size="sm" variant="ghost" onClick={() => refresh.mutate()} disabled={refresh.isPending}>
@@ -234,7 +277,7 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
           <Button size="sm" variant="ghost" asChild>
             <Link to="/w/$ws/lineage" params={{ ws: String(wsId) }} search={{ focus: detail.name }}><GitForkIcon /> Lineage</Link>
           </Button>
-          {canEdit && !cube && <Button size="icon-sm" variant="ghost" onClick={() => setDeleting(true)} aria-label="Delete table"><Trash2Icon /></Button>}
+          {canEdit && !cube && !detail.system && <Button size="icon-sm" variant="ghost" onClick={() => setDeleting(true)} aria-label="Delete table"><Trash2Icon /></Button>}
         </div>
       </div>
       {detail.description && (
@@ -252,6 +295,7 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
         {detail.dependsOn.length > 0 && <span className="flex items-center gap-1">Reads <TableLinks wsId={wsId} names={detail.dependsOn} /></span>}
         {detail.usedBy.length > 0 && <span className="flex items-center gap-1"><ArrowRightIcon className="size-3" /> Used by <TableLinks wsId={wsId} names={detail.usedBy} /></span>}
       </div>
+      <TableChecks wsId={wsId} detail={detail} canEdit={canEdit} />
       {an && (
         <details className="mt-2">
           <summary className="cursor-pointer text-xs text-muted-foreground">Analysis SQL</summary>
@@ -268,6 +312,23 @@ function Header({ wsId, detail, canEdit, isOwner, onOpenSql }: {
         />
       )}
       {noting && <TableNotesDialog wsId={wsId} detail={detail} open={noting} onOpenChange={setNoting} />}
+      <Dialog open={unmarking} onOpenChange={setUnmarking}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Stop editing {detail.name}?</DialogTitle>
+            <DialogDescription>
+              It becomes a plain table again, keeping its rows. Its edit history and the _row_id column are removed,
+              and it can be refreshed or replaced by an import again.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild><Button variant="ghost">Cancel</Button></DialogClose>
+            <Button variant="destructive" onClick={() => setEditable.mutate(false)} disabled={setEditable.isPending}>
+              {setEditable.isPending && <Spinner />} Stop editing
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <DeleteDialog
         wsId={wsId}
         name={detail.name}

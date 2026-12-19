@@ -2,11 +2,11 @@
 // @generated from file workbench/v1/catalog.proto (package workbench.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
-import type { AnalysisStatus, Column, Materialization, Source, TableKind } from "./common_pb";
+import type { AnalysisStatus, CellKind, Column, Materialization, Source, TableKind } from "./common_pb";
 import { file_workbench_v1_common } from "./common_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/catalog.proto.
  */
 export const file_workbench_v1_catalog: GenFile = /*@__PURE__*/
-  fileDesc("Chp3b3JrYmVuY2gvdjEvY2F0YWxvZy5wcm90bxIMd29ya2JlbmNoLnYxIioKEkxpc3RTb3VyY2VzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiPAoTTGlzdFNvdXJjZXNSZXNwb25zZRIlCgdzb3VyY2VzGAEgAygLMhQud29ya2JlbmNoLnYxLlNvdXJjZSI/ChRSZWZyZXNoU291cmNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEQoJc291cmNlX2lkGAIgASgDIj0KFVJlZnJlc2hTb3VyY2VSZXNwb25zZRIkCgZzb3VyY2UYASABKAsyFC53b3JrYmVuY2gudjEuU291cmNlIpwBCg9SZWZyZXNoU2NoZWR1bGUSGgoNZXZlcnlfbWludXRlcxgBIAEoBUgAiAEBEjMKD2xhc3RfYXR0ZW1wdF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoKbGFzdF9lcnJvchgDIAEoCUgBiAEBQhAKDl9ldmVyeV9taW51dGVzQg0KC19sYXN0X2Vycm9yIs4CCgtBbmFseXNpc1JlZhIKCgJpZBgBIAEoAxI2Cg9tYXRlcmlhbGl6YXRpb24YAiABKA4yHS53b3JrYmVuY2gudjEuTWF0ZXJpYWxpemF0aW9uEgsKA3NxbBgDIAEoCRIwCgxyZWZyZXNoZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKBnBhcmFtcxgFIAMoCzIlLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZi5QYXJhbXNFbnRyeRIsCgZzdGF0dXMYBiABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXMSGAoLc3RhdHVzX25vdGUYByABKAlIAIgBARotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg4KDF9zdGF0dXNfbm90ZSKNAwoLVGFibGVEZXRhaWwSDAoEbmFtZRgBIAEoCRIlCgRraW5kGAIgASgOMhcud29ya2JlbmNoLnYxLlRhYmxlS2luZBIOCgZlbmdpbmUYAyABKAkSEQoEcm93cxgEIAEoA0gAiAEBEhIKBWJ5dGVzGAUgASgDSAGIAQESJQoHY29sdW1ucxgGIAMoCzIULndvcmtiZW5jaC52MS5Db2x1bW4SJAoGc291cmNlGAcgASgLMhQud29ya2JlbmNoLnYxLlNvdXJjZRIrCghhbmFseXNpcxgIIAEoCzIZLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZhISCgpkZXBlbmRzX29uGAkgAygJEg8KB3VzZWRfYnkYCiADKAkSLwoIc2NoZWR1bGUYCyABKAsyHS53b3JrYmVuY2gudjEuUmVmcmVzaFNjaGVkdWxlEhEKBGN1YmUYDCABKAlIAogBARITCgtkZXNjcmlwdGlvbhgNIAEoCUIHCgVfcm93c0IICgZfYnl0ZXNCBwoFX2N1YmUiNQoPR2V0VGFibGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIjwKEEdldFRhYmxlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwiKgoKVmFsdWVDb3VudBINCgV2YWx1ZRgBIAEoCRINCgVjb3VudBgCIAEoAyLiAQoNQ29sdW1uUHJvZmlsZRIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDQoFbnVsbHMYAyABKAMSEAoIZGlzdGluY3QYBCABKAMSEAoDbWluGAUgASgJSACIAQESEAoDbWF4GAYgASgJSAGIAQESEQoJcXVhcnRpbGVzGAcgAygBEhUKDWhhc19xdWFydGlsZXMYCCABKAgSJQoDdG9wGAkgAygLMhgud29ya2JlbmNoLnYxLlZhbHVlQ291bnQSDwoHaGFzX3RvcBgKIAEoCEIGCgRfbWluQgYKBF9tYXgiOQoTUHJvZmlsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCSJjChRQcm9maWxlVGFibGVSZXNwb25zZRIMCgRyb3dzGAEgASgDEg8KB3NhbXBsZWQYAiABKAgSLAoHY29sdW1ucxgDIAMoCzIbLndvcmtiZW5jaC52MS5Db2x1bW5Qcm9maWxlIjkKE1JlZnJlc2hUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkiJwoUUmVmcmVzaFRhYmxlUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCSJoChRTY2hlZHVsZVRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIaCg1ldmVyeV9taW51dGVzGAMgASgFSACIAQFCEAoOX2V2ZXJ5X21pbnV0ZXMiSAoVU2NoZWR1bGVUYWJsZVJlc3BvbnNlEi8KCHNjaGVkdWxlGAEgASgLMh0ud29ya2JlbmNoLnYxLlJlZnJlc2hTY2hlZHVsZSJJChJEZWxldGVUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDwoHY2FzY2FkZRgDIAEoCCImChNEZWxldGVUYWJsZVJlc3BvbnNlEg8KB2Ryb3BwZWQYASADKAkivAEKC0xpbmVhZ2VOb2RlEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSDQoFbGFiZWwYAyABKAkSEwoGZGV0YWlsGAQgASgJSACIAQESDgoGYnJva2VuGAYgASgIEhEKBHJvd3MYByABKANIAYgBARIsCgZzdGF0dXMYCCABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXNCCQoHX2RldGFpbEIHCgVfcm93c0oECAUQBlIEbGl2ZSInCgtMaW5lYWdlRWRnZRIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIikKEUdldExpbmVhZ2VSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAyJoChJHZXRMaW5lYWdlUmVzcG9uc2USKAoFbm9kZXMYASADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZU5vZGUSKAoFZWRnZXMYAiADKAsyGS53b3JrYmVuY2gudjEuTGluZWFnZUVkZ2UiNAoOTWFjcm9TaWduYXR1cmUSDgoGcGFyYW1zGAEgAygJEhIKCmRlZmluaXRpb24YAiABKAkigAEKBU1hY3JvEgwKBG5hbWUYASABKAkSMAoKc2lnbmF0dXJlcxgCIAMoCzIcLndvcmtiZW5jaC52MS5NYWNyb1NpZ25hdHVyZRITCgtkZXNjcmlwdGlvbhgDIAEoCRIPCgd1c2VkX2J5GAQgAygJEhEKCW5vdGVib29rcxgFIAMoCSIpChFMaXN0TWFjcm9zUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiOQoSTGlzdE1hY3Jvc1Jlc3BvbnNlEiMKBm1hY3JvcxgBIAMoCzITLndvcmtiZW5jaC52MS5NYWNybyJOChNTZXRNYWNyb05vdGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIjoKFFNldE1hY3JvTm90ZVJlc3BvbnNlEiIKBW1hY3JvGAEgASgLMhMud29ya2JlbmNoLnYxLk1hY3JvIm8KE1NldFRhYmxlTm90ZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEg0KBXRhYmxlGAIgASgJEhMKBmNvbHVtbhgDIAEoCUgAiAEBEhMKC2Rlc2NyaXB0aW9uGAQgASgJQgkKB19jb2x1bW4iQAoUU2V0VGFibGVOb3RlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwyzgcKDkNhdGFsb2dTZXJ2aWNlElcKC0xpc3RTb3VyY2VzEiAud29ya2JlbmNoLnYxLkxpc3RTb3VyY2VzUmVxdWVzdBohLndvcmtiZW5jaC52MS5MaXN0U291cmNlc1Jlc3BvbnNlIgOQAgESWAoNUmVmcmVzaFNvdXJjZRIiLndvcmtiZW5jaC52MS5SZWZyZXNoU291cmNlUmVxdWVzdBojLndvcmtiZW5jaC52MS5SZWZyZXNoU291cmNlUmVzcG9uc2USTgoIR2V0VGFibGUSHS53b3JrYmVuY2gudjEuR2V0VGFibGVSZXF1ZXN0Gh4ud29ya2JlbmNoLnYxLkdldFRhYmxlUmVzcG9uc2UiA5ACARJaCgxQcm9maWxlVGFibGUSIS53b3JrYmVuY2gudjEuUHJvZmlsZVRhYmxlUmVxdWVzdBoiLndvcmtiZW5jaC52MS5Qcm9maWxlVGFibGVSZXNwb25zZSIDkAIBElUKDFJlZnJlc2hUYWJsZRIhLndvcmtiZW5jaC52MS5SZWZyZXNoVGFibGVSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlJlZnJlc2hUYWJsZVJlc3BvbnNlElgKDVNjaGVkdWxlVGFibGUSIi53b3JrYmVuY2gudjEuU2NoZWR1bGVUYWJsZVJlcXVlc3QaIy53b3JrYmVuY2gudjEuU2NoZWR1bGVUYWJsZVJlc3BvbnNlElIKC0RlbGV0ZVRhYmxlEiAud29ya2JlbmNoLnYxLkRlbGV0ZVRhYmxlUmVxdWVzdBohLndvcmtiZW5jaC52MS5EZWxldGVUYWJsZVJlc3BvbnNlElUKDFNldFRhYmxlTm90ZRIhLndvcmtiZW5jaC52MS5TZXRUYWJsZU5vdGVSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlNldFRhYmxlTm90ZVJlc3BvbnNlElQKCkxpc3RNYWNyb3MSHy53b3JrYmVuY2gudjEuTGlzdE1hY3Jvc1JlcXVlc3QaIC53b3JrYmVuY2gudjEuTGlzdE1hY3Jvc1Jlc3BvbnNlIgOQAgESVQoMU2V0TWFjcm9Ob3RlEiEud29ya2JlbmNoLnYxLlNldE1hY3JvTm90ZVJlcXVlc3QaIi53b3JrYmVuY2gudjEuU2V0TWFjcm9Ob3RlUmVzcG9uc2USVAoKR2V0TGluZWFnZRIfLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVxdWVzdBogLndvcmtiZW5jaC52MS5HZXRMaW5lYWdlUmVzcG9uc2UiA5ACAUI3WjVnaXRodWIuY29tL0lFUC93b3JrYmVuY2gvZ2VuL3dvcmtiZW5jaC92MTt3b3JrYmVuY2h2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_workbench_v1_common]);
+  fileDesc("Chp3b3JrYmVuY2gvdjEvY2F0YWxvZy5wcm90bxIMd29ya2JlbmNoLnYxIioKEkxpc3RTb3VyY2VzUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiPAoTTGlzdFNvdXJjZXNSZXNwb25zZRIlCgdzb3VyY2VzGAEgAygLMhQud29ya2JlbmNoLnYxLlNvdXJjZSI/ChRSZWZyZXNoU291cmNlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSEQoJc291cmNlX2lkGAIgASgDIj0KFVJlZnJlc2hTb3VyY2VSZXNwb25zZRIkCgZzb3VyY2UYASABKAsyFC53b3JrYmVuY2gudjEuU291cmNlIpwBCg9SZWZyZXNoU2NoZWR1bGUSGgoNZXZlcnlfbWludXRlcxgBIAEoBUgAiAEBEjMKD2xhc3RfYXR0ZW1wdF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoKbGFzdF9lcnJvchgDIAEoCUgBiAEBQhAKDl9ldmVyeV9taW51dGVzQg0KC19sYXN0X2Vycm9yIs4CCgtBbmFseXNpc1JlZhIKCgJpZBgBIAEoAxI2Cg9tYXRlcmlhbGl6YXRpb24YAiABKA4yHS53b3JrYmVuY2gudjEuTWF0ZXJpYWxpemF0aW9uEgsKA3NxbBgDIAEoCRIwCgxyZWZyZXNoZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKBnBhcmFtcxgFIAMoCzIlLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZi5QYXJhbXNFbnRyeRIsCgZzdGF0dXMYBiABKA4yHC53b3JrYmVuY2gudjEuQW5hbHlzaXNTdGF0dXMSGAoLc3RhdHVzX25vdGUYByABKAlIAIgBARotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQg4KDF9zdGF0dXNfbm90ZSKvAwoLVGFibGVEZXRhaWwSDAoEbmFtZRgBIAEoCRIlCgRraW5kGAIgASgOMhcud29ya2JlbmNoLnYxLlRhYmxlS2luZBIOCgZlbmdpbmUYAyABKAkSEQoEcm93cxgEIAEoA0gAiAEBEhIKBWJ5dGVzGAUgASgDSAGIAQESJQoHY29sdW1ucxgGIAMoCzIULndvcmtiZW5jaC52MS5Db2x1bW4SJAoGc291cmNlGAcgASgLMhQud29ya2JlbmNoLnYxLlNvdXJjZRIrCghhbmFseXNpcxgIIAEoCzIZLndvcmtiZW5jaC52MS5BbmFseXNpc1JlZhISCgpkZXBlbmRzX29uGAkgAygJEg8KB3VzZWRfYnkYCiADKAkSLwoIc2NoZWR1bGUYCyABKAsyHS53b3JrYmVuY2gudjEuUmVmcmVzaFNjaGVkdWxlEhEKBGN1YmUYDCABKAlIAogBARITCgtkZXNjcmlwdGlvbhgNIAEoCRIQCghlZGl0YWJsZRgOIAEoCBIOCgZzeXN0ZW0YDyABKAhCBwoFX3Jvd3NCCAoGX2J5dGVzQgcKBV9jdWJlIjUKD0dldFRhYmxlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCSI8ChBHZXRUYWJsZVJlc3BvbnNlEigKBXRhYmxlGAEgASgLMhkud29ya2JlbmNoLnYxLlRhYmxlRGV0YWlsIioKClZhbHVlQ291bnQSDQoFdmFsdWUYASABKAkSDQoFY291bnQYAiABKAMi4gEKDUNvbHVtblByb2ZpbGUSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEg0KBW51bGxzGAMgASgDEhAKCGRpc3RpbmN0GAQgASgDEhAKA21pbhgFIAEoCUgAiAEBEhAKA21heBgGIAEoCUgBiAEBEhEKCXF1YXJ0aWxlcxgHIAMoARIVCg1oYXNfcXVhcnRpbGVzGAggASgIEiUKA3RvcBgJIAMoCzIYLndvcmtiZW5jaC52MS5WYWx1ZUNvdW50Eg8KB2hhc190b3AYCiABKAhCBgoEX21pbkIGCgRfbWF4IjkKE1Byb2ZpbGVUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkiYwoUUHJvZmlsZVRhYmxlUmVzcG9uc2USDAoEcm93cxgBIAEoAxIPCgdzYW1wbGVkGAIgASgIEiwKB2NvbHVtbnMYAyADKAsyGy53b3JrYmVuY2gudjEuQ29sdW1uUHJvZmlsZSI5ChNSZWZyZXNoVGFibGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJIicKFFJlZnJlc2hUYWJsZVJlc3BvbnNlEg8KB21lc3NhZ2UYASABKAkiaAoUU2NoZWR1bGVUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSGgoNZXZlcnlfbWludXRlcxgDIAEoBUgAiAEBQhAKDl9ldmVyeV9taW51dGVzIkgKFVNjaGVkdWxlVGFibGVSZXNwb25zZRIvCghzY2hlZHVsZRgBIAEoCzIdLndvcmtiZW5jaC52MS5SZWZyZXNoU2NoZWR1bGUiSQoSRGVsZXRlVGFibGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEg8KB2Nhc2NhZGUYAyABKAgiJgoTRGVsZXRlVGFibGVSZXNwb25zZRIPCgdkcm9wcGVkGAEgAygJIrwBCgtMaW5lYWdlTm9kZRIKCgJpZBgBIAEoCRIMCgRraW5kGAIgASgJEg0KBWxhYmVsGAMgASgJEhMKBmRldGFpbBgEIAEoCUgAiAEBEg4KBmJyb2tlbhgGIAEoCBIRCgRyb3dzGAcgASgDSAGIAQESLAoGc3RhdHVzGAggASgOMhwud29ya2JlbmNoLnYxLkFuYWx5c2lzU3RhdHVzQgkKB19kZXRhaWxCBwoFX3Jvd3NKBAgFEAZSBGxpdmUiJwoLTGluZWFnZUVkZ2USDAoEZnJvbRgBIAEoCRIKCgJ0bxgCIAEoCSIpChFHZXRMaW5lYWdlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMiaAoSR2V0TGluZWFnZVJlc3BvbnNlEigKBW5vZGVzGAEgAygLMhkud29ya2JlbmNoLnYxLkxpbmVhZ2VOb2RlEigKBWVkZ2VzGAIgAygLMhkud29ya2JlbmNoLnYxLkxpbmVhZ2VFZGdlIjQKDk1hY3JvU2lnbmF0dXJlEg4KBnBhcmFtcxgBIAMoCRISCgpkZWZpbml0aW9uGAIgASgJIoABCgVNYWNybxIMCgRuYW1lGAEgASgJEjAKCnNpZ25hdHVyZXMYAiADKAsyHC53b3JrYmVuY2gudjEuTWFjcm9TaWduYXR1cmUSEwoLZGVzY3JpcHRpb24YAyABKAkSDwoHdXNlZF9ieRgEIAMoCRIRCglub3RlYm9va3MYBSADKAkiKQoRTGlzdE1hY3Jvc1JlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDIjkKEkxpc3RNYWNyb3NSZXNwb25zZRIjCgZtYWNyb3MYASADKAsyEy53b3JrYmVuY2gudjEuTWFjcm8iTgoTU2V0TWFjcm9Ob3RlUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSI6ChRTZXRNYWNyb05vdGVSZXNwb25zZRIiCgVtYWNybxgBIAEoCzITLndvcmtiZW5jaC52MS5NYWNybyJvChNTZXRUYWJsZU5vdGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxINCgV0YWJsZRgCIAEoCRITCgZjb2x1bW4YAyABKAlIAIgBARITCgtkZXNjcmlwdGlvbhgEIAEoCUIJCgdfY29sdW1uIkAKFFNldFRhYmxlTm90ZVJlc3BvbnNlEigKBXRhYmxlGAEgASgLMhkud29ya2JlbmNoLnYxLlRhYmxlRGV0YWlsIkwKFlNlYXJjaFdvcmtzcGFjZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEg0KBXF1ZXJ5GAIgASgJEg0KBWxpbWl0GAMgASgFIkAKF1NlYXJjaFdvcmtzcGFjZVJlc3BvbnNlEiUKBGhpdHMYASADKAsyFy53b3JrYmVuY2gudjEuU2VhcmNoSGl0Iv4BCglTZWFyY2hIaXQSKQoEa2luZBgBIAEoDjIbLndvcmtiZW5jaC52MS5TZWFyY2hIaXRLaW5kEgoKAmlkGAIgASgDEg0KBXRpdGxlGAMgASgJEg8KB3NuaXBwZXQYBCABKAkSDAoEbGluZRgFIAEoBRITCgtub3RlYm9va19pZBgGIAEoAxIWCg5ub3RlYm9va190aXRsZRgHIAEoCRIVCg1jZWxsX3Bvc2l0aW9uGAggASgFEikKCWNlbGxfa2luZBgJIAEoDjIWLndvcmtiZW5jaC52MS5DZWxsS2luZBINCgV0YWJsZRgKIAEoCRIOCgZjb2x1bW4YCyABKAkiTwoXU2V0VGFibGVFZGl0YWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSEAoIZWRpdGFibGUYAyABKAgiRAoYU2V0VGFibGVFZGl0YWJsZVJlc3BvbnNlEigKBXRhYmxlGAEgASgLMhkud29ya2JlbmNoLnYxLlRhYmxlRGV0YWlsIi0KD1JlZmVyZW5jZUNvbHVtbhIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkicQobQ3JlYXRlUmVmZXJlbmNlVGFibGVSZXF1ZXN0EhQKDHdvcmtzcGFjZV9pZBgBIAEoAxIMCgRuYW1lGAIgASgJEi4KB2NvbHVtbnMYAyADKAsyHS53b3JrYmVuY2gudjEuUmVmZXJlbmNlQ29sdW1uIkgKHENyZWF0ZVJlZmVyZW5jZVRhYmxlUmVzcG9uc2USKAoFdGFibGUYASABKAsyGS53b3JrYmVuY2gudjEuVGFibGVEZXRhaWwiLgoOUmVmZXJlbmNlVmFsdWUSEgoFdmFsdWUYASABKAlIAIgBAUIICgZfdmFsdWUiSQoMUmVmZXJlbmNlUm93EgsKA2tleRgBIAEoAxIsCgZ2YWx1ZXMYAiADKAsyHC53b3JrYmVuY2gudjEuUmVmZXJlbmNlVmFsdWUiPQoXR2V0UmVmZXJlbmNlUm93c1JlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkinAEKGEdldFJlZmVyZW5jZVJvd3NSZXNwb25zZRIuCgdjb2x1bW5zGAEgAygLMh0ud29ya2JlbmNoLnYxLlJlZmVyZW5jZUNvbHVtbhIoCgRyb3dzGAIgAygLMhoud29ya2JlbmNoLnYxLlJlZmVyZW5jZVJvdxIQCghtYXhfcm93cxgDIAEoBRIUCgxjb2x1bW5fdHlwZXMYBCADKAkidwoMUmVmZXJlbmNlU2V0EgsKA2tleRgBIAEoAxIOCgZjb2x1bW4YAiABKAkSFgoJb2xkX3ZhbHVlGAMgASgJSACIAQESFgoJbmV3X3ZhbHVlGAQgASgJSAGIAQFCDAoKX29sZF92YWx1ZUIMCgpfbmV3X3ZhbHVlIpkBCg9SZWZlcmVuY2VJbnNlcnQSOQoGdmFsdWVzGAEgAygLMikud29ya2JlbmNoLnYxLlJlZmVyZW5jZUluc2VydC5WYWx1ZXNFbnRyeRpLCgtWYWx1ZXNFbnRyeRILCgNrZXkYASABKAkSKwoFdmFsdWUYAiABKAsyHC53b3JrYmVuY2gudjEuUmVmZXJlbmNlVmFsdWU6AjgBIh4KD1JlZmVyZW5jZURlbGV0ZRILCgNrZXkYASABKAMioAEKC1JlZmVyZW5jZU9wEikKA3NldBgBIAEoCzIaLndvcmtiZW5jaC52MS5SZWZlcmVuY2VTZXRIABIvCgZpbnNlcnQYAiABKAsyHS53b3JrYmVuY2gudjEuUmVmZXJlbmNlSW5zZXJ0SAASLwoGZGVsZXRlGAMgASgLMh0ud29ya2JlbmNoLnYxLlJlZmVyZW5jZURlbGV0ZUgAQgQKAm9wIlEKEFJlZmVyZW5jZU9wRXJyb3ISCgoCb3AYASABKAUSDgoGY29sdW1uGAIgASgJEg8KB21lc3NhZ2UYAyABKAkSEAoIY29uZmxpY3QYBCABKAgihAMKDVJlZmVyZW5jZUVkaXQSCgoCaWQYASABKAMSDAoEa2luZBgCIAEoCRIPCgdyb3dfa2V5GAMgASgDEg4KBmNvbHVtbhgEIAEoCRIWCglvbGRfdmFsdWUYBSABKAlIAIgBARIWCgluZXdfdmFsdWUYBiABKAlIAYgBARIxCgNyb3cYByADKAsyJC53b3JrYmVuY2gudjEuUmVmZXJlbmNlRWRpdC5Sb3dFbnRyeRIUCgdyZXZlcnRzGAggASgDSAKIAQESEwoGYXV0aG9yGAkgASgJSAOIAQESLQoJZWRpdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBpICghSb3dFbnRyeRILCgNrZXkYASABKAkSKwoFdmFsdWUYAiABKAsyHC53b3JrYmVuY2gudjEuUmVmZXJlbmNlVmFsdWU6AjgBQgwKCl9vbGRfdmFsdWVCDAoKX25ld192YWx1ZUIKCghfcmV2ZXJ0c0IJCgdfYXV0aG9yImcKGUVkaXRSZWZlcmVuY2VUYWJsZVJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSJgoDb3BzGAMgAygLMhkud29ya2JlbmNoLnYxLlJlZmVyZW5jZU9wIo8BChpFZGl0UmVmZXJlbmNlVGFibGVSZXNwb25zZRIuCgZlcnJvcnMYASADKAsyHi53b3JrYmVuY2gudjEuUmVmZXJlbmNlT3BFcnJvchIVCg1pbnNlcnRlZF9rZXlzGAIgAygDEioKBWVkaXRzGAMgAygLMhsud29ya2JlbmNoLnYxLlJlZmVyZW5jZUVkaXQibgoZQWRkUmVmZXJlbmNlQ29sdW1uUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCRItCgZjb2x1bW4YAyABKAsyHS53b3JrYmVuY2gudjEuUmVmZXJlbmNlQ29sdW1uIkYKGkFkZFJlZmVyZW5jZUNvbHVtblJlc3BvbnNlEigKBXRhYmxlGAEgASgLMhkud29ya2JlbmNoLnYxLlRhYmxlRGV0YWlsIk4KGUxpc3RSZWZlcmVuY2VFZGl0c1JlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEgwKBG5hbWUYAiABKAkSDQoFbGltaXQYAyABKAUiSAoaTGlzdFJlZmVyZW5jZUVkaXRzUmVzcG9uc2USKgoFZWRpdHMYASADKAsyGy53b3JrYmVuY2gudjEuUmVmZXJlbmNlRWRpdCJRChpSZXZlcnRSZWZlcmVuY2VFZGl0UmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDAoEbmFtZRgCIAEoCRIPCgdlZGl0X2lkGAMgASgDInkKG1JldmVydFJlZmVyZW5jZUVkaXRSZXNwb25zZRIuCgZlcnJvcnMYASADKAsyHi53b3JrYmVuY2gudjEuUmVmZXJlbmNlT3BFcnJvchIqCgVlZGl0cxgCIAMoCzIbLndvcmtiZW5jaC52MS5SZWZlcmVuY2VFZGl0Ko4CCg1TZWFyY2hIaXRLaW5kEh8KG1NFQVJDSF9ISVRfS0lORF9VTlNQRUNJRklFRBAAEhwKGFNFQVJDSF9ISVRfS0lORF9OT1RFQk9PSxABEhgKFFNFQVJDSF9ISVRfS0lORF9DRUxMEAISHAoYU0VBUkNIX0hJVF9LSU5EX0FOQUxZU0lTEAMSGAoUU0VBUkNIX0hJVF9LSU5EX0NVQkUQBBIZChVTRUFSQ0hfSElUX0tJTkRfTUFDUk8QBRIZChVTRUFSQ0hfSElUX0tJTkRfVEFCTEUQBhIaChZTRUFSQ0hfSElUX0tJTkRfQ09MVU1OEAcSGgoWU0VBUkNIX0hJVF9LSU5EX0VOVElUWRAIMpkOCg5DYXRhbG9nU2VydmljZRJXCgtMaXN0U291cmNlcxIgLndvcmtiZW5jaC52MS5MaXN0U291cmNlc1JlcXVlc3QaIS53b3JrYmVuY2gudjEuTGlzdFNvdXJjZXNSZXNwb25zZSIDkAIBElgKDVJlZnJlc2hTb3VyY2USIi53b3JrYmVuY2gudjEuUmVmcmVzaFNvdXJjZVJlcXVlc3QaIy53b3JrYmVuY2gudjEuUmVmcmVzaFNvdXJjZVJlc3BvbnNlEk4KCEdldFRhYmxlEh0ud29ya2JlbmNoLnYxLkdldFRhYmxlUmVxdWVzdBoeLndvcmtiZW5jaC52MS5HZXRUYWJsZVJlc3BvbnNlIgOQAgESWgoMUHJvZmlsZVRhYmxlEiEud29ya2JlbmNoLnYxLlByb2ZpbGVUYWJsZVJlcXVlc3QaIi53b3JrYmVuY2gudjEuUHJvZmlsZVRhYmxlUmVzcG9uc2UiA5ACARJVCgxSZWZyZXNoVGFibGUSIS53b3JrYmVuY2gudjEuUmVmcmVzaFRhYmxlUmVxdWVzdBoiLndvcmtiZW5jaC52MS5SZWZyZXNoVGFibGVSZXNwb25zZRJYCg1TY2hlZHVsZVRhYmxlEiIud29ya2JlbmNoLnYxLlNjaGVkdWxlVGFibGVSZXF1ZXN0GiMud29ya2JlbmNoLnYxLlNjaGVkdWxlVGFibGVSZXNwb25zZRJSCgtEZWxldGVUYWJsZRIgLndvcmtiZW5jaC52MS5EZWxldGVUYWJsZVJlcXVlc3QaIS53b3JrYmVuY2gudjEuRGVsZXRlVGFibGVSZXNwb25zZRJVCgxTZXRUYWJsZU5vdGUSIS53b3JrYmVuY2gudjEuU2V0VGFibGVOb3RlUmVxdWVzdBoiLndvcmtiZW5jaC52MS5TZXRUYWJsZU5vdGVSZXNwb25zZRJUCgpMaXN0TWFjcm9zEh8ud29ya2JlbmNoLnYxLkxpc3RNYWNyb3NSZXF1ZXN0GiAud29ya2JlbmNoLnYxLkxpc3RNYWNyb3NSZXNwb25zZSIDkAIBElUKDFNldE1hY3JvTm90ZRIhLndvcmtiZW5jaC52MS5TZXRNYWNyb05vdGVSZXF1ZXN0GiIud29ya2JlbmNoLnYxLlNldE1hY3JvTm90ZVJlc3BvbnNlEmMKD1NlYXJjaFdvcmtzcGFjZRIkLndvcmtiZW5jaC52MS5TZWFyY2hXb3Jrc3BhY2VSZXF1ZXN0GiUud29ya2JlbmNoLnYxLlNlYXJjaFdvcmtzcGFjZVJlc3BvbnNlIgOQAgESYQoQU2V0VGFibGVFZGl0YWJsZRIlLndvcmtiZW5jaC52MS5TZXRUYWJsZUVkaXRhYmxlUmVxdWVzdBomLndvcmtiZW5jaC52MS5TZXRUYWJsZUVkaXRhYmxlUmVzcG9uc2USbQoUQ3JlYXRlUmVmZXJlbmNlVGFibGUSKS53b3JrYmVuY2gudjEuQ3JlYXRlUmVmZXJlbmNlVGFibGVSZXF1ZXN0Gioud29ya2JlbmNoLnYxLkNyZWF0ZVJlZmVyZW5jZVRhYmxlUmVzcG9uc2USZgoQR2V0UmVmZXJlbmNlUm93cxIlLndvcmtiZW5jaC52MS5HZXRSZWZlcmVuY2VSb3dzUmVxdWVzdBomLndvcmtiZW5jaC52MS5HZXRSZWZlcmVuY2VSb3dzUmVzcG9uc2UiA5ACAhJnChJFZGl0UmVmZXJlbmNlVGFibGUSJy53b3JrYmVuY2gudjEuRWRpdFJlZmVyZW5jZVRhYmxlUmVxdWVzdBooLndvcmtiZW5jaC52MS5FZGl0UmVmZXJlbmNlVGFibGVSZXNwb25zZRJnChJBZGRSZWZlcmVuY2VDb2x1bW4SJy53b3JrYmVuY2gudjEuQWRkUmVmZXJlbmNlQ29sdW1uUmVxdWVzdBooLndvcmtiZW5jaC52MS5BZGRSZWZlcmVuY2VDb2x1bW5SZXNwb25zZRJsChJMaXN0UmVmZXJlbmNlRWRpdHMSJy53b3JrYmVuY2gudjEuTGlzdFJlZmVyZW5jZUVkaXRzUmVxdWVzdBooLndvcmtiZW5jaC52MS5MaXN0UmVmZXJlbmNlRWRpdHNSZXNwb25zZSIDkAIBEmoKE1JldmVydFJlZmVyZW5jZUVkaXQSKC53b3JrYmVuY2gudjEuUmV2ZXJ0UmVmZXJlbmNlRWRpdFJlcXVlc3QaKS53b3JrYmVuY2gudjEuUmV2ZXJ0UmVmZXJlbmNlRWRpdFJlc3BvbnNlElQKCkdldExpbmVhZ2USHy53b3JrYmVuY2gudjEuR2V0TGluZWFnZVJlcXVlc3QaIC53b3JrYmVuY2gudjEuR2V0TGluZWFnZVJlc3BvbnNlIgOQAgFCN1o1Z2l0aHViLmNvbS9JRVAvd29ya2JlbmNoL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_workbench_v1_common]);
 
 /**
  * @generated from message workbench.v1.ListSourcesRequest
@@ -244,6 +244,20 @@ export type TableDetail = Message<"workbench.v1.TableDetail"> & {
    * @generated from field: string description = 13;
    */
   description: string;
+
+  /**
+   * A reference table: edited cell by cell (GetReferenceRows, EditReferenceTable).
+   *
+   * @generated from field: bool editable = 14;
+   */
+  editable: boolean;
+
+  /**
+   * A system table: the entity registry's copy, rebuilt by the server (change the registry instead).
+   *
+   * @generated from field: bool system = 15;
+   */
+  system: boolean;
 };
 
 /**
@@ -873,6 +887,831 @@ export const SetTableNoteResponseSchema: GenMessage<SetTableNoteResponse> = /*@_
   messageDesc(file_workbench_v1_catalog, 30);
 
 /**
+ * @generated from message workbench.v1.SearchWorkspaceRequest
+ */
+export type SearchWorkspaceRequest = Message<"workbench.v1.SearchWorkspaceRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * At least one word (or quoted phrase) of three characters or more.
+   *
+   * @generated from field: string query = 2;
+   */
+  query: string;
+
+  /**
+   * Most hits returned: 0 means 50; at most 200.
+   *
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message workbench.v1.SearchWorkspaceRequest.
+ * Use `create(SearchWorkspaceRequestSchema)` to create a new message.
+ */
+export const SearchWorkspaceRequestSchema: GenMessage<SearchWorkspaceRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 31);
+
+/**
+ * @generated from message workbench.v1.SearchWorkspaceResponse
+ */
+export type SearchWorkspaceResponse = Message<"workbench.v1.SearchWorkspaceResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.SearchHit hits = 1;
+   */
+  hits: SearchHit[];
+};
+
+/**
+ * Describes the message workbench.v1.SearchWorkspaceResponse.
+ * Use `create(SearchWorkspaceResponseSchema)` to create a new message.
+ */
+export const SearchWorkspaceResponseSchema: GenMessage<SearchWorkspaceResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 32);
+
+/**
+ * @generated from message workbench.v1.SearchHit
+ */
+export type SearchHit = Message<"workbench.v1.SearchHit"> & {
+  /**
+   * @generated from field: workbench.v1.SearchHitKind kind = 1;
+   */
+  kind: SearchHitKind;
+
+  /**
+   * The notebook, cell, analysis or cube id; 0 for macros, tables and columns (named by title, table
+   * and column).
+   *
+   * @generated from field: int64 id = 2;
+   */
+  id: bigint;
+
+  /**
+   * Notebook title, cell name (often empty), analysis, cube, macro or table name, or table.column.
+   *
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * The matching line of the hit's text (SQL, markdown, YAML or note), cut around the match; empty when
+   * only the name matched.
+   *
+   * @generated from field: string snippet = 4;
+   */
+  snippet: string;
+
+  /**
+   * 1-based line of the snippet in that text; 0 without one.
+   *
+   * @generated from field: int32 line = 5;
+   */
+  line: number;
+
+  /**
+   * Cells: their notebook, position (0-based) and kind.
+   *
+   * @generated from field: int64 notebook_id = 6;
+   */
+  notebookId: bigint;
+
+  /**
+   * @generated from field: string notebook_title = 7;
+   */
+  notebookTitle: string;
+
+  /**
+   * @generated from field: int32 cell_position = 8;
+   */
+  cellPosition: number;
+
+  /**
+   * @generated from field: workbench.v1.CellKind cell_kind = 9;
+   */
+  cellKind: CellKind;
+
+  /**
+   * Tables and columns.
+   *
+   * @generated from field: string table = 10;
+   */
+  table: string;
+
+  /**
+   * @generated from field: string column = 11;
+   */
+  column: string;
+};
+
+/**
+ * Describes the message workbench.v1.SearchHit.
+ * Use `create(SearchHitSchema)` to create a new message.
+ */
+export const SearchHitSchema: GenMessage<SearchHit> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 33);
+
+/**
+ * @generated from message workbench.v1.SetTableEditableRequest
+ */
+export type SetTableEditableRequest = Message<"workbench.v1.SetTableEditableRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bool editable = 3;
+   */
+  editable: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.SetTableEditableRequest.
+ * Use `create(SetTableEditableRequestSchema)` to create a new message.
+ */
+export const SetTableEditableRequestSchema: GenMessage<SetTableEditableRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 34);
+
+/**
+ * @generated from message workbench.v1.SetTableEditableResponse
+ */
+export type SetTableEditableResponse = Message<"workbench.v1.SetTableEditableResponse"> & {
+  /**
+   * @generated from field: workbench.v1.TableDetail table = 1;
+   */
+  table?: TableDetail | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.SetTableEditableResponse.
+ * Use `create(SetTableEditableResponseSchema)` to create a new message.
+ */
+export const SetTableEditableResponseSchema: GenMessage<SetTableEditableResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 35);
+
+/**
+ * @generated from message workbench.v1.ReferenceColumn
+ */
+export type ReferenceColumn = Message<"workbench.v1.ReferenceColumn"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * A DuckDB type. Creating a table or adding a column: VARCHAR, BIGINT, DOUBLE, DECIMAL(38,10),
+   * BOOLEAN, DATE or TIMESTAMP; empty is VARCHAR.
+   *
+   * @generated from field: string type = 2;
+   */
+  type: string;
+};
+
+/**
+ * Describes the message workbench.v1.ReferenceColumn.
+ * Use `create(ReferenceColumnSchema)` to create a new message.
+ */
+export const ReferenceColumnSchema: GenMessage<ReferenceColumn> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 36);
+
+/**
+ * @generated from message workbench.v1.CreateReferenceTableRequest
+ */
+export type CreateReferenceTableRequest = Message<"workbench.v1.CreateReferenceTableRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: repeated workbench.v1.ReferenceColumn columns = 3;
+   */
+  columns: ReferenceColumn[];
+};
+
+/**
+ * Describes the message workbench.v1.CreateReferenceTableRequest.
+ * Use `create(CreateReferenceTableRequestSchema)` to create a new message.
+ */
+export const CreateReferenceTableRequestSchema: GenMessage<CreateReferenceTableRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 37);
+
+/**
+ * @generated from message workbench.v1.CreateReferenceTableResponse
+ */
+export type CreateReferenceTableResponse = Message<"workbench.v1.CreateReferenceTableResponse"> & {
+  /**
+   * @generated from field: workbench.v1.TableDetail table = 1;
+   */
+  table?: TableDetail | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.CreateReferenceTableResponse.
+ * Use `create(CreateReferenceTableResponseSchema)` to create a new message.
+ */
+export const CreateReferenceTableResponseSchema: GenMessage<CreateReferenceTableResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 38);
+
+/**
+ * A cell's value as text; unset is NULL.
+ *
+ * @generated from message workbench.v1.ReferenceValue
+ */
+export type ReferenceValue = Message<"workbench.v1.ReferenceValue"> & {
+  /**
+   * @generated from field: optional string value = 1;
+   */
+  value?: string | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ReferenceValue.
+ * Use `create(ReferenceValueSchema)` to create a new message.
+ */
+export const ReferenceValueSchema: GenMessage<ReferenceValue> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 39);
+
+/**
+ * @generated from message workbench.v1.ReferenceRow
+ */
+export type ReferenceRow = Message<"workbench.v1.ReferenceRow"> & {
+  /**
+   * 0 when the row has no key yet (a viewer's read of rows added with raw SQL).
+   *
+   * @generated from field: int64 key = 1;
+   */
+  key: bigint;
+
+  /**
+   * In column order.
+   *
+   * @generated from field: repeated workbench.v1.ReferenceValue values = 2;
+   */
+  values: ReferenceValue[];
+};
+
+/**
+ * Describes the message workbench.v1.ReferenceRow.
+ * Use `create(ReferenceRowSchema)` to create a new message.
+ */
+export const ReferenceRowSchema: GenMessage<ReferenceRow> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 40);
+
+/**
+ * @generated from message workbench.v1.GetReferenceRowsRequest
+ */
+export type GetReferenceRowsRequest = Message<"workbench.v1.GetReferenceRowsRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message workbench.v1.GetReferenceRowsRequest.
+ * Use `create(GetReferenceRowsRequestSchema)` to create a new message.
+ */
+export const GetReferenceRowsRequestSchema: GenMessage<GetReferenceRowsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 41);
+
+/**
+ * @generated from message workbench.v1.GetReferenceRowsResponse
+ */
+export type GetReferenceRowsResponse = Message<"workbench.v1.GetReferenceRowsResponse"> & {
+  /**
+   * The editable columns, without the key column.
+   *
+   * @generated from field: repeated workbench.v1.ReferenceColumn columns = 1;
+   */
+  columns: ReferenceColumn[];
+
+  /**
+   * @generated from field: repeated workbench.v1.ReferenceRow rows = 2;
+   */
+  rows: ReferenceRow[];
+
+  /**
+   * The most rows a reference table holds.
+   *
+   * @generated from field: int32 max_rows = 3;
+   */
+  maxRows: number;
+
+  /**
+   * The types a new column may have.
+   *
+   * @generated from field: repeated string column_types = 4;
+   */
+  columnTypes: string[];
+};
+
+/**
+ * Describes the message workbench.v1.GetReferenceRowsResponse.
+ * Use `create(GetReferenceRowsResponseSchema)` to create a new message.
+ */
+export const GetReferenceRowsResponseSchema: GenMessage<GetReferenceRowsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 42);
+
+/**
+ * @generated from message workbench.v1.ReferenceSet
+ */
+export type ReferenceSet = Message<"workbench.v1.ReferenceSet"> & {
+  /**
+   * @generated from field: int64 key = 1;
+   */
+  key: bigint;
+
+  /**
+   * @generated from field: string column = 2;
+   */
+  column: string;
+
+  /**
+   * The value the editor saw; unset is NULL.
+   *
+   * @generated from field: optional string old_value = 3;
+   */
+  oldValue?: string | undefined;
+
+  /**
+   * Unset is NULL; empty is NULL too, except in text columns.
+   *
+   * @generated from field: optional string new_value = 4;
+   */
+  newValue?: string | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ReferenceSet.
+ * Use `create(ReferenceSetSchema)` to create a new message.
+ */
+export const ReferenceSetSchema: GenMessage<ReferenceSet> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 43);
+
+/**
+ * @generated from message workbench.v1.ReferenceInsert
+ */
+export type ReferenceInsert = Message<"workbench.v1.ReferenceInsert"> & {
+  /**
+   * Column → value; columns left out are NULL.
+   *
+   * @generated from field: map<string, workbench.v1.ReferenceValue> values = 1;
+   */
+  values: { [key: string]: ReferenceValue };
+};
+
+/**
+ * Describes the message workbench.v1.ReferenceInsert.
+ * Use `create(ReferenceInsertSchema)` to create a new message.
+ */
+export const ReferenceInsertSchema: GenMessage<ReferenceInsert> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 44);
+
+/**
+ * @generated from message workbench.v1.ReferenceDelete
+ */
+export type ReferenceDelete = Message<"workbench.v1.ReferenceDelete"> & {
+  /**
+   * @generated from field: int64 key = 1;
+   */
+  key: bigint;
+};
+
+/**
+ * Describes the message workbench.v1.ReferenceDelete.
+ * Use `create(ReferenceDeleteSchema)` to create a new message.
+ */
+export const ReferenceDeleteSchema: GenMessage<ReferenceDelete> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 45);
+
+/**
+ * @generated from message workbench.v1.ReferenceOp
+ */
+export type ReferenceOp = Message<"workbench.v1.ReferenceOp"> & {
+  /**
+   * @generated from oneof workbench.v1.ReferenceOp.op
+   */
+  op: {
+    /**
+     * @generated from field: workbench.v1.ReferenceSet set = 1;
+     */
+    value: ReferenceSet;
+    case: "set";
+  } | {
+    /**
+     * @generated from field: workbench.v1.ReferenceInsert insert = 2;
+     */
+    value: ReferenceInsert;
+    case: "insert";
+  } | {
+    /**
+     * @generated from field: workbench.v1.ReferenceDelete delete = 3;
+     */
+    value: ReferenceDelete;
+    case: "delete";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message workbench.v1.ReferenceOp.
+ * Use `create(ReferenceOpSchema)` to create a new message.
+ */
+export const ReferenceOpSchema: GenMessage<ReferenceOp> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 46);
+
+/**
+ * @generated from message workbench.v1.ReferenceOpError
+ */
+export type ReferenceOpError = Message<"workbench.v1.ReferenceOpError"> & {
+  /**
+   * Index of the op in the request.
+   *
+   * @generated from field: int32 op = 1;
+   */
+  op: number;
+
+  /**
+   * Empty for a whole row.
+   *
+   * @generated from field: string column = 2;
+   */
+  column: string;
+
+  /**
+   * @generated from field: string message = 3;
+   */
+  message: string;
+
+  /**
+   * The cell or row changed since it was read.
+   *
+   * @generated from field: bool conflict = 4;
+   */
+  conflict: boolean;
+};
+
+/**
+ * Describes the message workbench.v1.ReferenceOpError.
+ * Use `create(ReferenceOpErrorSchema)` to create a new message.
+ */
+export const ReferenceOpErrorSchema: GenMessage<ReferenceOpError> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 47);
+
+/**
+ * @generated from message workbench.v1.ReferenceEdit
+ */
+export type ReferenceEdit = Message<"workbench.v1.ReferenceEdit"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * set | insert | delete | add_column
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * set, insert and delete.
+   *
+   * @generated from field: int64 row_key = 3;
+   */
+  rowKey: bigint;
+
+  /**
+   * set and add_column.
+   *
+   * @generated from field: string column = 4;
+   */
+  column: string;
+
+  /**
+   * @generated from field: optional string old_value = 5;
+   */
+  oldValue?: string | undefined;
+
+  /**
+   * add_column: the column's type.
+   *
+   * @generated from field: optional string new_value = 6;
+   */
+  newValue?: string | undefined;
+
+  /**
+   * insert and delete: the whole row.
+   *
+   * @generated from field: map<string, workbench.v1.ReferenceValue> row = 7;
+   */
+  row: { [key: string]: ReferenceValue };
+
+  /**
+   * The edit this one reverted.
+   *
+   * @generated from field: optional int64 reverts = 8;
+   */
+  reverts?: bigint | undefined;
+
+  /**
+   * @generated from field: optional string author = 9;
+   */
+  author?: string | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp edited_at = 10;
+   */
+  editedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.ReferenceEdit.
+ * Use `create(ReferenceEditSchema)` to create a new message.
+ */
+export const ReferenceEditSchema: GenMessage<ReferenceEdit> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 48);
+
+/**
+ * @generated from message workbench.v1.EditReferenceTableRequest
+ */
+export type EditReferenceTableRequest = Message<"workbench.v1.EditReferenceTableRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * At most 20,000.
+   *
+   * @generated from field: repeated workbench.v1.ReferenceOp ops = 3;
+   */
+  ops: ReferenceOp[];
+};
+
+/**
+ * Describes the message workbench.v1.EditReferenceTableRequest.
+ * Use `create(EditReferenceTableRequestSchema)` to create a new message.
+ */
+export const EditReferenceTableRequestSchema: GenMessage<EditReferenceTableRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 49);
+
+/**
+ * @generated from message workbench.v1.EditReferenceTableResponse
+ */
+export type EditReferenceTableResponse = Message<"workbench.v1.EditReferenceTableResponse"> & {
+  /**
+   * When set, nothing was changed.
+   *
+   * @generated from field: repeated workbench.v1.ReferenceOpError errors = 1;
+   */
+  errors: ReferenceOpError[];
+
+  /**
+   * The keys of the added rows, in order.
+   *
+   * @generated from field: repeated int64 inserted_keys = 2;
+   */
+  insertedKeys: bigint[];
+
+  /**
+   * @generated from field: repeated workbench.v1.ReferenceEdit edits = 3;
+   */
+  edits: ReferenceEdit[];
+};
+
+/**
+ * Describes the message workbench.v1.EditReferenceTableResponse.
+ * Use `create(EditReferenceTableResponseSchema)` to create a new message.
+ */
+export const EditReferenceTableResponseSchema: GenMessage<EditReferenceTableResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 50);
+
+/**
+ * @generated from message workbench.v1.AddReferenceColumnRequest
+ */
+export type AddReferenceColumnRequest = Message<"workbench.v1.AddReferenceColumnRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: workbench.v1.ReferenceColumn column = 3;
+   */
+  column?: ReferenceColumn | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.AddReferenceColumnRequest.
+ * Use `create(AddReferenceColumnRequestSchema)` to create a new message.
+ */
+export const AddReferenceColumnRequestSchema: GenMessage<AddReferenceColumnRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 51);
+
+/**
+ * @generated from message workbench.v1.AddReferenceColumnResponse
+ */
+export type AddReferenceColumnResponse = Message<"workbench.v1.AddReferenceColumnResponse"> & {
+  /**
+   * @generated from field: workbench.v1.TableDetail table = 1;
+   */
+  table?: TableDetail | undefined;
+};
+
+/**
+ * Describes the message workbench.v1.AddReferenceColumnResponse.
+ * Use `create(AddReferenceColumnResponseSchema)` to create a new message.
+ */
+export const AddReferenceColumnResponseSchema: GenMessage<AddReferenceColumnResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 52);
+
+/**
+ * @generated from message workbench.v1.ListReferenceEditsRequest
+ */
+export type ListReferenceEditsRequest = Message<"workbench.v1.ListReferenceEditsRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * 0 means 100; at most 1000.
+   *
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message workbench.v1.ListReferenceEditsRequest.
+ * Use `create(ListReferenceEditsRequestSchema)` to create a new message.
+ */
+export const ListReferenceEditsRequestSchema: GenMessage<ListReferenceEditsRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 53);
+
+/**
+ * @generated from message workbench.v1.ListReferenceEditsResponse
+ */
+export type ListReferenceEditsResponse = Message<"workbench.v1.ListReferenceEditsResponse"> & {
+  /**
+   * @generated from field: repeated workbench.v1.ReferenceEdit edits = 1;
+   */
+  edits: ReferenceEdit[];
+};
+
+/**
+ * Describes the message workbench.v1.ListReferenceEditsResponse.
+ * Use `create(ListReferenceEditsResponseSchema)` to create a new message.
+ */
+export const ListReferenceEditsResponseSchema: GenMessage<ListReferenceEditsResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 54);
+
+/**
+ * @generated from message workbench.v1.RevertReferenceEditRequest
+ */
+export type RevertReferenceEditRequest = Message<"workbench.v1.RevertReferenceEditRequest"> & {
+  /**
+   * @generated from field: int64 workspace_id = 1;
+   */
+  workspaceId: bigint;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: int64 edit_id = 3;
+   */
+  editId: bigint;
+};
+
+/**
+ * Describes the message workbench.v1.RevertReferenceEditRequest.
+ * Use `create(RevertReferenceEditRequestSchema)` to create a new message.
+ */
+export const RevertReferenceEditRequestSchema: GenMessage<RevertReferenceEditRequest> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 55);
+
+/**
+ * @generated from message workbench.v1.RevertReferenceEditResponse
+ */
+export type RevertReferenceEditResponse = Message<"workbench.v1.RevertReferenceEditResponse"> & {
+  /**
+   * When set, nothing was changed.
+   *
+   * @generated from field: repeated workbench.v1.ReferenceOpError errors = 1;
+   */
+  errors: ReferenceOpError[];
+
+  /**
+   * @generated from field: repeated workbench.v1.ReferenceEdit edits = 2;
+   */
+  edits: ReferenceEdit[];
+};
+
+/**
+ * Describes the message workbench.v1.RevertReferenceEditResponse.
+ * Use `create(RevertReferenceEditResponseSchema)` to create a new message.
+ */
+export const RevertReferenceEditResponseSchema: GenMessage<RevertReferenceEditResponse> = /*@__PURE__*/
+  messageDesc(file_workbench_v1_catalog, 56);
+
+/**
+ * @generated from enum workbench.v1.SearchHitKind
+ */
+export enum SearchHitKind {
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_NOTEBOOK = 1;
+   */
+  NOTEBOOK = 1,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_CELL = 2;
+   */
+  CELL = 2,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_ANALYSIS = 3;
+   */
+  ANALYSIS = 3,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_CUBE = 4;
+   */
+  CUBE = 4,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_MACRO = 5;
+   */
+  MACRO = 5,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_TABLE = 6;
+   */
+  TABLE = 6,
+
+  /**
+   * @generated from enum value: SEARCH_HIT_KIND_COLUMN = 7;
+   */
+  COLUMN = 7,
+
+  /**
+   * An entity registry entry (id: 0; title: its name; snippet: the matching code, alias or group).
+   *
+   * @generated from enum value: SEARCH_HIT_KIND_ENTITY = 8;
+   */
+  ENTITY = 8,
+}
+
+/**
+ * Describes the enum workbench.v1.SearchHitKind.
+ */
+export const SearchHitKindSchema: GenEnum<SearchHitKind> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_catalog, 0);
+
+/**
  * The workspace's tables: imports, analyses and anything else in its database, how they depend on each
  * other, and their refresh schedules.
  *
@@ -982,6 +1821,93 @@ export const CatalogService: GenService<{
     methodKind: "unary";
     input: typeof SetMacroNoteRequestSchema;
     output: typeof SetMacroNoteResponseSchema;
+  },
+  /**
+   * Finds where text appears in the workspace: notebook titles, cells (SQL, markdown, prompts), analyses,
+   * cubes, macro notes, and table and column names and notes. Case-insensitive substring matches; every
+   * word must appear, and quoted text ('CO2 from Energy') is one phrase. Name matches come first.
+   *
+   * @generated from rpc workbench.v1.CatalogService.SearchWorkspace
+   */
+  searchWorkspace: {
+    methodKind: "unary";
+    input: typeof SearchWorkspaceRequestSchema;
+    output: typeof SearchWorkspaceResponseSchema;
+  },
+  /**
+   * Makes a plain table of at most 10,000 rows editable cell by cell (a reference table), or a plain
+   * table again (editors). Its rows get a key in the _row_id column, dropped again with editing; while
+   * editable, a refresh, refresh schedule or replacing import is refused, since it would drop the edits.
+   *
+   * @generated from rpc workbench.v1.CatalogService.SetTableEditable
+   */
+  setTableEditable: {
+    methodKind: "unary";
+    input: typeof SetTableEditableRequestSchema;
+    output: typeof SetTableEditableResponseSchema;
+  },
+  /**
+   * Creates an empty reference table with the given columns (editors).
+   *
+   * @generated from rpc workbench.v1.CatalogService.CreateReferenceTable
+   */
+  createReferenceTable: {
+    methodKind: "unary";
+    input: typeof CreateReferenceTableRequestSchema;
+    output: typeof CreateReferenceTableResponseSchema;
+  },
+  /**
+   * A reference table's rows with their keys, values as text. An editor's read first gives keys to rows
+   * added with raw SQL.
+   *
+   * @generated from rpc workbench.v1.CatalogService.GetReferenceRows
+   */
+  getReferenceRows: {
+    methodKind: "unary";
+    input: typeof GetReferenceRowsRequestSchema;
+    output: typeof GetReferenceRowsResponseSchema;
+  },
+  /**
+   * Sets cells, adds and deletes rows of a reference table, all or none (editors). A set names the
+   * value the editor saw: if the cell changed since, it is a conflict. Values that don't fit their
+   * column come back as errors, per cell, and nothing is changed.
+   *
+   * @generated from rpc workbench.v1.CatalogService.EditReferenceTable
+   */
+  editReferenceTable: {
+    methodKind: "unary";
+    input: typeof EditReferenceTableRequestSchema;
+    output: typeof EditReferenceTableResponseSchema;
+  },
+  /**
+   * Adds a column to a reference table (editors).
+   *
+   * @generated from rpc workbench.v1.CatalogService.AddReferenceColumn
+   */
+  addReferenceColumn: {
+    methodKind: "unary";
+    input: typeof AddReferenceColumnRequestSchema;
+    output: typeof AddReferenceColumnResponseSchema;
+  },
+  /**
+   * A reference table's edits, latest first: who changed what, when.
+   *
+   * @generated from rpc workbench.v1.CatalogService.ListReferenceEdits
+   */
+  listReferenceEdits: {
+    methodKind: "unary";
+    input: typeof ListReferenceEditsRequestSchema;
+    output: typeof ListReferenceEditsResponseSchema;
+  },
+  /**
+   * Undoes one edit with the opposite edit, checked like any other (editors).
+   *
+   * @generated from rpc workbench.v1.CatalogService.RevertReferenceEdit
+   */
+  revertReferenceEdit: {
+    methodKind: "unary";
+    input: typeof RevertReferenceEditRequestSchema;
+    output: typeof RevertReferenceEditResponseSchema;
   },
   /**
    * Imports, their remote origins, analyses and other tables, with their dependencies.

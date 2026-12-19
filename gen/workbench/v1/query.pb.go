@@ -30,7 +30,8 @@ type RunQueryRequest struct {
 	Limit *int64 `protobuf:"varint,3,opt,name=limit,proto3,oneof" json:"limit,omitempty"`
 	// Client-chosen id ([A-Za-z0-9-], up to 64) to cancel with.
 	QueryId *string `protobuf:"bytes,4,opt,name=query_id,json=queryId,proto3,oneof" json:"query_id,omitempty"`
-	// The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs.
+	// The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs. A SQL cell's
+	// SQL may read SQL cells above it by name (FROM revenue_by_region): those run as CTEs of the statement.
 	CellId *int64 `protobuf:"varint,5,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
 	// Values for {name:Type} placeholders (Type a DuckDB type: {region:VARCHAR}, {since:DATE}), by name.
 	// Each is cast to its type.
@@ -416,9 +417,11 @@ type ExportQueryRequest struct {
 	// csv, tsv, jsonl or parquet
 	Format string `protobuf:"bytes,3,opt,name=format,proto3" json:"format,omitempty"`
 	// Download name without extension (default "result").
-	Filename      *string           `protobuf:"bytes,4,opt,name=filename,proto3,oneof" json:"filename,omitempty"`
-	QueryId       *string           `protobuf:"bytes,5,opt,name=query_id,json=queryId,proto3,oneof" json:"query_id,omitempty"`
-	Params        map[string]string `protobuf:"bytes,6,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Filename *string           `protobuf:"bytes,4,opt,name=filename,proto3,oneof" json:"filename,omitempty"`
+	QueryId  *string           `protobuf:"bytes,5,opt,name=query_id,json=queryId,proto3,oneof" json:"query_id,omitempty"`
+	Params   map[string]string `protobuf:"bytes,6,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+	CellId        *int64 `protobuf:"varint,7,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -493,6 +496,13 @@ func (x *ExportQueryRequest) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *ExportQueryRequest) GetCellId() int64 {
+	if x != nil && x.CellId != nil {
+		return *x.CellId
+	}
+	return 0
 }
 
 type ExportQueryResponse struct {
@@ -641,10 +651,12 @@ func (x *ExportHeader) GetQueryId() string {
 }
 
 type EstimateQueryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	Sql           string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
-	Params        map[string]string      `protobuf:"bytes,3,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	Sql         string                 `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	Params      map[string]string      `protobuf:"bytes,3,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+	CellId        *int64 `protobuf:"varint,4,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -698,6 +710,13 @@ func (x *EstimateQueryRequest) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *EstimateQueryRequest) GetCellId() int64 {
+	if x != nil && x.CellId != nil {
+		return *x.CellId
+	}
+	return 0
 }
 
 type TableEstimate struct {
@@ -830,6 +849,195 @@ func (x *EstimateQueryResponse) GetNote() string {
 	return ""
 }
 
+type CheckQueryRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	WorkspaceId int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
+	// {name:Type} placeholders need no values.
+	Sql string `protobuf:"bytes,2,opt,name=sql,proto3" json:"sql,omitempty"`
+	// The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+	CellId        *int64 `protobuf:"varint,3,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckQueryRequest) Reset() {
+	*x = CheckQueryRequest{}
+	mi := &file_workbench_v1_query_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckQueryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckQueryRequest) ProtoMessage() {}
+
+func (x *CheckQueryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_query_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckQueryRequest.ProtoReflect.Descriptor instead.
+func (*CheckQueryRequest) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_query_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CheckQueryRequest) GetWorkspaceId() int64 {
+	if x != nil {
+		return x.WorkspaceId
+	}
+	return 0
+}
+
+func (x *CheckQueryRequest) GetSql() string {
+	if x != nil {
+		return x.Sql
+	}
+	return ""
+}
+
+func (x *CheckQueryRequest) GetCellId() int64 {
+	if x != nil && x.CellId != nil {
+		return *x.CellId
+	}
+	return 0
+}
+
+type CheckQueryResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most one error today (DuckDB stops at the first), and any warnings.
+	Problems      []*QueryProblem `protobuf:"bytes,1,rep,name=problems,proto3" json:"problems,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckQueryResponse) Reset() {
+	*x = CheckQueryResponse{}
+	mi := &file_workbench_v1_query_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckQueryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckQueryResponse) ProtoMessage() {}
+
+func (x *CheckQueryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_query_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckQueryResponse.ProtoReflect.Descriptor instead.
+func (*CheckQueryResponse) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_query_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CheckQueryResponse) GetProblems() []*QueryProblem {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
+type QueryProblem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// DuckDB's kind of error (Parser, Binder, Catalog…), Invalid / Forbidden for the workbench's own
+	// refusals (one statement at a time, viewers run SELECT only, a cell read wrongly), or Warning for
+	// what runs but likely not as meant (a cell above named like a table the SQL reads: the table wins).
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// DuckDB's message with its hints ("Candidate bindings: …"), without the LINE marker.
+	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	// Where it is in the SQL sent: 1-based line and column, and its length, in characters (Unicode code
+	// points). Unset when unknown, or when it is in a cell the SQL reads.
+	Line          *int32 `protobuf:"varint,3,opt,name=line,proto3,oneof" json:"line,omitempty"`
+	Column        *int32 `protobuf:"varint,4,opt,name=column,proto3,oneof" json:"column,omitempty"`
+	Length        int32  `protobuf:"varint,5,opt,name=length,proto3" json:"length,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryProblem) Reset() {
+	*x = QueryProblem{}
+	mi := &file_workbench_v1_query_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryProblem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryProblem) ProtoMessage() {}
+
+func (x *QueryProblem) ProtoReflect() protoreflect.Message {
+	mi := &file_workbench_v1_query_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryProblem.ProtoReflect.Descriptor instead.
+func (*QueryProblem) Descriptor() ([]byte, []int) {
+	return file_workbench_v1_query_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *QueryProblem) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *QueryProblem) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *QueryProblem) GetLine() int32 {
+	if x != nil && x.Line != nil {
+		return *x.Line
+	}
+	return 0
+}
+
+func (x *QueryProblem) GetColumn() int32 {
+	if x != nil && x.Column != nil {
+		return *x.Column
+	}
+	return 0
+}
+
+func (x *QueryProblem) GetLength() int32 {
+	if x != nil {
+		return x.Length
+	}
+	return 0
+}
+
 type CancelQueryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	WorkspaceId   int64                  `protobuf:"varint,1,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
@@ -840,7 +1048,7 @@ type CancelQueryRequest struct {
 
 func (x *CancelQueryRequest) Reset() {
 	*x = CancelQueryRequest{}
-	mi := &file_workbench_v1_query_proto_msgTypes[11]
+	mi := &file_workbench_v1_query_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +1060,7 @@ func (x *CancelQueryRequest) String() string {
 func (*CancelQueryRequest) ProtoMessage() {}
 
 func (x *CancelQueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_query_proto_msgTypes[11]
+	mi := &file_workbench_v1_query_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +1073,7 @@ func (x *CancelQueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelQueryRequest.ProtoReflect.Descriptor instead.
 func (*CancelQueryRequest) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_query_proto_rawDescGZIP(), []int{11}
+	return file_workbench_v1_query_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CancelQueryRequest) GetWorkspaceId() int64 {
@@ -890,7 +1098,7 @@ type CancelQueryResponse struct {
 
 func (x *CancelQueryResponse) Reset() {
 	*x = CancelQueryResponse{}
-	mi := &file_workbench_v1_query_proto_msgTypes[12]
+	mi := &file_workbench_v1_query_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -902,7 +1110,7 @@ func (x *CancelQueryResponse) String() string {
 func (*CancelQueryResponse) ProtoMessage() {}
 
 func (x *CancelQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workbench_v1_query_proto_msgTypes[12]
+	mi := &file_workbench_v1_query_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -915,7 +1123,7 @@ func (x *CancelQueryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelQueryResponse.ProtoReflect.Descriptor instead.
 func (*CancelQueryResponse) Descriptor() ([]byte, []int) {
-	return file_workbench_v1_query_proto_rawDescGZIP(), []int{12}
+	return file_workbench_v1_query_proto_rawDescGZIP(), []int{15}
 }
 
 var File_workbench_v1_query_proto protoreflect.FileDescriptor
@@ -955,19 +1163,22 @@ const file_workbench_v1_query_proto_rawDesc = "" +
 	"ResultDone\x12\x12\n" +
 	"\x04rows\x18\x01 \x01(\x03R\x04rows\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x127\n" +
-	"\tcached_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bcachedAt\"\xbd\x02\n" +
+	"\tcached_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bcachedAt\"\xe7\x02\n" +
 	"\x12ExportQueryRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x16\n" +
 	"\x06format\x18\x03 \x01(\tR\x06format\x12\x1f\n" +
 	"\bfilename\x18\x04 \x01(\tH\x00R\bfilename\x88\x01\x01\x12\x1e\n" +
 	"\bquery_id\x18\x05 \x01(\tH\x01R\aqueryId\x88\x01\x01\x12D\n" +
-	"\x06params\x18\x06 \x03(\v2,.workbench.v1.ExportQueryRequest.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\x06 \x03(\v2,.workbench.v1.ExportQueryRequest.ParamsEntryR\x06params\x12\x1c\n" +
+	"\acell_id\x18\a \x01(\x03H\x02R\x06cellId\x88\x01\x01\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\v\n" +
 	"\t_filenameB\v\n" +
-	"\t_query_id\"l\n" +
+	"\t_query_idB\n" +
+	"\n" +
+	"\b_cell_id\"l\n" +
 	"\x13ExportQueryResponse\x124\n" +
 	"\x06header\x18\x01 \x01(\v2\x1a.workbench.v1.ExportHeaderH\x00R\x06header\x12\x16\n" +
 	"\x05chunk\x18\x02 \x01(\fH\x00R\x05chunkB\a\n" +
@@ -975,14 +1186,17 @@ const file_workbench_v1_query_proto_rawDesc = "" +
 	"\fExportHeader\x12\x1a\n" +
 	"\bfilename\x18\x01 \x01(\tR\bfilename\x12!\n" +
 	"\fcontent_type\x18\x02 \x01(\tR\vcontentType\x12\x19\n" +
-	"\bquery_id\x18\x03 \x01(\tR\aqueryId\"\xce\x01\n" +
+	"\bquery_id\x18\x03 \x01(\tR\aqueryId\"\xf8\x01\n" +
 	"\x14EstimateQueryRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x10\n" +
 	"\x03sql\x18\x02 \x01(\tR\x03sql\x12F\n" +
-	"\x06params\x18\x03 \x03(\v2..workbench.v1.EstimateQueryRequest.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\x03 \x03(\v2..workbench.v1.EstimateQueryRequest.ParamsEntryR\x06params\x12\x1c\n" +
+	"\acell_id\x18\x04 \x01(\x03H\x00R\x06cellId\x88\x01\x01\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"S\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\n" +
+	"\n" +
+	"\b_cell_id\"S\n" +
 	"\rTableEstimate\x12\x14\n" +
 	"\x05table\x18\x01 \x01(\tR\x05table\x12\x12\n" +
 	"\x04rows\x18\x02 \x01(\x03R\x04rowsJ\x04\b\x03\x10\x04J\x04\b\x04\x10\x05R\x05partsR\x05marks\"\xae\x01\n" +
@@ -992,15 +1206,33 @@ const file_workbench_v1_query_proto_rawDesc = "" +
 	"\x05large\x18\x03 \x01(\bR\x05large\x123\n" +
 	"\x06tables\x18\x04 \x03(\v2\x1b.workbench.v1.TableEstimateR\x06tables\x12\x17\n" +
 	"\x04note\x18\x05 \x01(\tH\x00R\x04note\x88\x01\x01B\a\n" +
-	"\x05_note\"R\n" +
+	"\x05_note\"r\n" +
+	"\x11CheckQueryRequest\x12!\n" +
+	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x10\n" +
+	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x1c\n" +
+	"\acell_id\x18\x03 \x01(\x03H\x00R\x06cellId\x88\x01\x01B\n" +
+	"\n" +
+	"\b_cell_id\"L\n" +
+	"\x12CheckQueryResponse\x126\n" +
+	"\bproblems\x18\x01 \x03(\v2\x1a.workbench.v1.QueryProblemR\bproblems\"\x9e\x01\n" +
+	"\fQueryProblem\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x17\n" +
+	"\x04line\x18\x03 \x01(\x05H\x00R\x04line\x88\x01\x01\x12\x1b\n" +
+	"\x06column\x18\x04 \x01(\x05H\x01R\x06column\x88\x01\x01\x12\x16\n" +
+	"\x06length\x18\x05 \x01(\x05R\x06lengthB\a\n" +
+	"\x05_lineB\t\n" +
+	"\a_column\"R\n" +
 	"\x12CancelQueryRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x19\n" +
 	"\bquery_id\x18\x02 \x01(\tR\aqueryId\"\x15\n" +
-	"\x13CancelQueryResponse2\xe4\x02\n" +
+	"\x13CancelQueryResponse2\xba\x03\n" +
 	"\fQueryService\x12K\n" +
 	"\bRunQuery\x12\x1d.workbench.v1.RunQueryRequest\x1a\x1e.workbench.v1.RunQueryResponse0\x01\x12T\n" +
 	"\vExportQuery\x12 .workbench.v1.ExportQueryRequest\x1a!.workbench.v1.ExportQueryResponse0\x01\x12]\n" +
-	"\rEstimateQuery\x12\".workbench.v1.EstimateQueryRequest\x1a#.workbench.v1.EstimateQueryResponse\"\x03\x90\x02\x01\x12R\n" +
+	"\rEstimateQuery\x12\".workbench.v1.EstimateQueryRequest\x1a#.workbench.v1.EstimateQueryResponse\"\x03\x90\x02\x01\x12T\n" +
+	"\n" +
+	"CheckQuery\x12\x1f.workbench.v1.CheckQueryRequest\x1a .workbench.v1.CheckQueryResponse\"\x03\x90\x02\x01\x12R\n" +
 	"\vCancelQuery\x12 .workbench.v1.CancelQueryRequest\x1a!.workbench.v1.CancelQueryResponseB7Z5github.com/IEP/workbench/gen/workbench/v1;workbenchv1b\x06proto3"
 
 var (
@@ -1015,7 +1247,7 @@ func file_workbench_v1_query_proto_rawDescGZIP() []byte {
 	return file_workbench_v1_query_proto_rawDescData
 }
 
-var file_workbench_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_workbench_v1_query_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_workbench_v1_query_proto_goTypes = []any{
 	(*RunQueryRequest)(nil),       // 0: workbench.v1.RunQueryRequest
 	(*RunQueryResponse)(nil),      // 1: workbench.v1.RunQueryResponse
@@ -1028,38 +1260,44 @@ var file_workbench_v1_query_proto_goTypes = []any{
 	(*EstimateQueryRequest)(nil),  // 8: workbench.v1.EstimateQueryRequest
 	(*TableEstimate)(nil),         // 9: workbench.v1.TableEstimate
 	(*EstimateQueryResponse)(nil), // 10: workbench.v1.EstimateQueryResponse
-	(*CancelQueryRequest)(nil),    // 11: workbench.v1.CancelQueryRequest
-	(*CancelQueryResponse)(nil),   // 12: workbench.v1.CancelQueryResponse
-	nil,                           // 13: workbench.v1.RunQueryRequest.ParamsEntry
-	nil,                           // 14: workbench.v1.ExportQueryRequest.ParamsEntry
-	nil,                           // 15: workbench.v1.EstimateQueryRequest.ParamsEntry
-	(*StreamError)(nil),           // 16: workbench.v1.StreamError
-	(*timestamppb.Timestamp)(nil), // 17: google.protobuf.Timestamp
+	(*CheckQueryRequest)(nil),     // 11: workbench.v1.CheckQueryRequest
+	(*CheckQueryResponse)(nil),    // 12: workbench.v1.CheckQueryResponse
+	(*QueryProblem)(nil),          // 13: workbench.v1.QueryProblem
+	(*CancelQueryRequest)(nil),    // 14: workbench.v1.CancelQueryRequest
+	(*CancelQueryResponse)(nil),   // 15: workbench.v1.CancelQueryResponse
+	nil,                           // 16: workbench.v1.RunQueryRequest.ParamsEntry
+	nil,                           // 17: workbench.v1.ExportQueryRequest.ParamsEntry
+	nil,                           // 18: workbench.v1.EstimateQueryRequest.ParamsEntry
+	(*StreamError)(nil),           // 19: workbench.v1.StreamError
+	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
 }
 var file_workbench_v1_query_proto_depIdxs = []int32{
-	13, // 0: workbench.v1.RunQueryRequest.params:type_name -> workbench.v1.RunQueryRequest.ParamsEntry
+	16, // 0: workbench.v1.RunQueryRequest.params:type_name -> workbench.v1.RunQueryRequest.ParamsEntry
 	2,  // 1: workbench.v1.RunQueryResponse.header:type_name -> workbench.v1.ResultHeader
 	3,  // 2: workbench.v1.RunQueryResponse.rows:type_name -> workbench.v1.RowBatch
 	4,  // 3: workbench.v1.RunQueryResponse.done:type_name -> workbench.v1.ResultDone
-	16, // 4: workbench.v1.RunQueryResponse.error:type_name -> workbench.v1.StreamError
-	17, // 5: workbench.v1.ResultDone.cached_at:type_name -> google.protobuf.Timestamp
-	14, // 6: workbench.v1.ExportQueryRequest.params:type_name -> workbench.v1.ExportQueryRequest.ParamsEntry
+	19, // 4: workbench.v1.RunQueryResponse.error:type_name -> workbench.v1.StreamError
+	20, // 5: workbench.v1.ResultDone.cached_at:type_name -> google.protobuf.Timestamp
+	17, // 6: workbench.v1.ExportQueryRequest.params:type_name -> workbench.v1.ExportQueryRequest.ParamsEntry
 	7,  // 7: workbench.v1.ExportQueryResponse.header:type_name -> workbench.v1.ExportHeader
-	15, // 8: workbench.v1.EstimateQueryRequest.params:type_name -> workbench.v1.EstimateQueryRequest.ParamsEntry
+	18, // 8: workbench.v1.EstimateQueryRequest.params:type_name -> workbench.v1.EstimateQueryRequest.ParamsEntry
 	9,  // 9: workbench.v1.EstimateQueryResponse.tables:type_name -> workbench.v1.TableEstimate
-	0,  // 10: workbench.v1.QueryService.RunQuery:input_type -> workbench.v1.RunQueryRequest
-	5,  // 11: workbench.v1.QueryService.ExportQuery:input_type -> workbench.v1.ExportQueryRequest
-	8,  // 12: workbench.v1.QueryService.EstimateQuery:input_type -> workbench.v1.EstimateQueryRequest
-	11, // 13: workbench.v1.QueryService.CancelQuery:input_type -> workbench.v1.CancelQueryRequest
-	1,  // 14: workbench.v1.QueryService.RunQuery:output_type -> workbench.v1.RunQueryResponse
-	6,  // 15: workbench.v1.QueryService.ExportQuery:output_type -> workbench.v1.ExportQueryResponse
-	10, // 16: workbench.v1.QueryService.EstimateQuery:output_type -> workbench.v1.EstimateQueryResponse
-	12, // 17: workbench.v1.QueryService.CancelQuery:output_type -> workbench.v1.CancelQueryResponse
-	14, // [14:18] is the sub-list for method output_type
-	10, // [10:14] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	13, // 10: workbench.v1.CheckQueryResponse.problems:type_name -> workbench.v1.QueryProblem
+	0,  // 11: workbench.v1.QueryService.RunQuery:input_type -> workbench.v1.RunQueryRequest
+	5,  // 12: workbench.v1.QueryService.ExportQuery:input_type -> workbench.v1.ExportQueryRequest
+	8,  // 13: workbench.v1.QueryService.EstimateQuery:input_type -> workbench.v1.EstimateQueryRequest
+	11, // 14: workbench.v1.QueryService.CheckQuery:input_type -> workbench.v1.CheckQueryRequest
+	14, // 15: workbench.v1.QueryService.CancelQuery:input_type -> workbench.v1.CancelQueryRequest
+	1,  // 16: workbench.v1.QueryService.RunQuery:output_type -> workbench.v1.RunQueryResponse
+	6,  // 17: workbench.v1.QueryService.ExportQuery:output_type -> workbench.v1.ExportQueryResponse
+	10, // 18: workbench.v1.QueryService.EstimateQuery:output_type -> workbench.v1.EstimateQueryResponse
+	12, // 19: workbench.v1.QueryService.CheckQuery:output_type -> workbench.v1.CheckQueryResponse
+	15, // 20: workbench.v1.QueryService.CancelQuery:output_type -> workbench.v1.CancelQueryResponse
+	16, // [16:21] is the sub-list for method output_type
+	11, // [11:16] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_workbench_v1_query_proto_init() }
@@ -1080,14 +1318,17 @@ func file_workbench_v1_query_proto_init() {
 		(*ExportQueryResponse_Header)(nil),
 		(*ExportQueryResponse_Chunk)(nil),
 	}
+	file_workbench_v1_query_proto_msgTypes[8].OneofWrappers = []any{}
 	file_workbench_v1_query_proto_msgTypes[10].OneofWrappers = []any{}
+	file_workbench_v1_query_proto_msgTypes[11].OneofWrappers = []any{}
+	file_workbench_v1_query_proto_msgTypes[13].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workbench_v1_query_proto_rawDesc), len(file_workbench_v1_query_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -93,9 +93,44 @@ type CubeRepo interface {
 
 // AIThreadRepo stores assistant conversations.
 type AIThreadRepo interface {
-	Find(ctx context.Context, workspaceID int64, notebookID null.Int, userID int64) (entities.AIThread, error)
+	Find(ctx context.Context, workspaceID int64, notebookID null.Int, userID int64, mode entities.AIMode) (entities.AIThread, error)
 	Get(ctx context.Context, id int64) (entities.AIThread, error)
 	Create(ctx context.Context, t entities.AIThread) (int64, error)
 	Update(ctx context.Context, t entities.AIThread) error
 	Delete(ctx context.Context, id int64) error
+}
+
+// ReferenceRepo stores which tables are edited cell by cell (by table name, case-insensitive) and the
+// history of their edits.
+type ReferenceRepo interface {
+	ByTable(ctx context.Context, workspaceID int64, table string) (entities.ReferenceTable, error)
+	List(ctx context.Context, workspaceID int64) ([]entities.ReferenceTable, error)
+	Create(ctx context.Context, r entities.ReferenceTable) (int64, error)
+	// Delete forgets the table is a reference table, with its history.
+	Delete(ctx context.Context, workspaceID int64, table string) error
+	AddEdit(ctx context.Context, e entities.ReferenceEdit) (int64, error)
+	// Edits are the latest edits first, at most limit.
+	Edits(ctx context.Context, referenceID int64, limit int) ([]entities.ReferenceEdit, error)
+	Edit(ctx context.Context, referenceID, id int64) (entities.ReferenceEdit, error)
+}
+
+// EntityRepo stores a workspace's entity registry. Codes and group names are stored as given (the
+// service normalizes them); aliases are unique per (AliasKey, source).
+type EntityRepo interface {
+	// Registry is the whole registry, each list in a stable order.
+	Registry(ctx context.Context, workspaceID int64) (entities.EntityRegistry, error)
+	// Revision changes with every change to the registry; 0 before the first.
+	Revision(ctx context.Context, workspaceID int64) (int64, error)
+	// PutEntity adds an entity or replaces its name and kind.
+	PutEntity(ctx context.Context, workspaceID int64, e entities.Entity) error
+	// DeleteEntity removes an entity with its aliases and memberships; false if there was none.
+	DeleteEntity(ctx context.Context, workspaceID int64, code string) (bool, error)
+	AddAlias(ctx context.Context, workspaceID int64, a entities.EntityAlias) error
+	DeleteAlias(ctx context.Context, workspaceID int64, alias string, source null.String) (bool, error)
+	PutGroup(ctx context.Context, workspaceID int64, g entities.EntityGroup) error
+	// DeleteGroup removes a group with its memberships; false if there was none.
+	DeleteGroup(ctx context.Context, workspaceID int64, name string) (bool, error)
+	AddMember(ctx context.Context, workspaceID int64, m entities.GroupMember) error
+	// DeleteMember removes every span of code in group; the number removed.
+	DeleteMember(ctx context.Context, workspaceID int64, group, code string) (int64, error)
 }

@@ -29,7 +29,11 @@ import { ParamsBar } from '@/components/notebook/params-bar'
 import { HistoryDialog } from '@/components/notebook/history-dialog'
 import { AssistantPanel } from '@/components/assistant/assistant-panel'
 
+/** cell: a cell to scroll to and point out (a search hit). */
+type Search = { cell?: number }
+
 export const Route = createFileRoute('/w/$ws/n/$notebook')({
+  validateSearch: (s: Record<string, unknown>): Search => (typeof s.cell === 'number' ? { cell: s.cell } : {}),
   loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(notebookQuery(Number(params.ws), Number(params.notebook))),
   component: NotebookPage,
@@ -65,6 +69,20 @@ function NotebookPage() {
     shownCached.current = notebookId
     void showCached(wsId, nb.cells, params)
   }, [nb, notebookId, wsId, params])
+  // A search hit opened this cell: bring it into view and point it out for a moment.
+  const { cell: focusCell } = Route.useSearch()
+  const loaded = !!nb
+  useEffect(() => {
+    const el = loaded && focusCell != null ? document.getElementById(`cell-${focusCell}`) : null
+    if (!el) return
+    el.scrollIntoView({ block: 'center' })
+    el.dataset.pointedOut = ''
+    const t = setTimeout(() => delete el.dataset.pointedOut, 2500)
+    return () => {
+      clearTimeout(t)
+      delete el.dataset.pointedOut
+    }
+  }, [loaded, focusCell])
   const toggleAssistant = (open: boolean) => {
     setAssistant(open)
     localStorage.setItem('wb.assistant.open', open ? '1' : '0')
@@ -179,7 +197,12 @@ function NotebookPage() {
         {canEdit && nb.cells.length > 0 && <AddCell onAdd={insert(0)} />}
         {nb.cells.map((cell, i) => (
           <Fragment key={`${cell.id}:${version}`}>
-            <CellView cell={cell} onMove={(d) => move(cell.id, d)} onDelete={() => deleteCell.mutate(cell.id)} />
+            <div
+              id={`cell-${cell.id}`}
+              className="scroll-mt-16 rounded-lg transition-shadow duration-500 data-pointed-out:ring-2 data-pointed-out:ring-primary/60 data-pointed-out:ring-offset-4 data-pointed-out:ring-offset-background"
+            >
+              <CellView cell={cell} onMove={(d) => move(cell.id, d)} onDelete={() => deleteCell.mutate(cell.id)} />
+            </div>
             {canEdit && <AddCell onAdd={insert(i + 1)} persistent={i === nb.cells.length - 1} />}
           </Fragment>
         ))}

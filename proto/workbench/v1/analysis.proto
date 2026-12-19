@@ -85,6 +85,7 @@ message CreateAnalysisRequest {
   // The SELECT; may be empty when cell_id is given (the cell's SQL is used).
   string sql = 3;
   Materialization materialization = 4;
+  // The cell it comes from, linked to it. Refused when, in its notebook, the SQL reads other cells.
   optional int64 cell_id = 5;
 }
 
@@ -97,6 +98,8 @@ message UpdateAnalysisRequest {
   int64 analysis_id = 2;
   optional string sql = 3;
   Materialization materialization = 4;
+  // The notebook cell sql comes from (its editor text): refused when, there, it reads other cells.
+  optional int64 cell_id = 5;
 }
 
 message UpdateAnalysisResponse {

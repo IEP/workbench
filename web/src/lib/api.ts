@@ -15,8 +15,10 @@ import * as analysisPb from '@/gen/workbench/v1/analysis_pb'
 import * as assistantPb from '@/gen/workbench/v1/assistant_pb'
 import * as authPb from '@/gen/workbench/v1/auth_pb'
 import * as catalogPb from '@/gen/workbench/v1/catalog_pb'
+import * as checksPb from '@/gen/workbench/v1/checks_pb'
 import * as commonPb from '@/gen/workbench/v1/common_pb'
 import * as cubePb from '@/gen/workbench/v1/cube_pb'
+import * as entityPb from '@/gen/workbench/v1/entity_pb'
 import * as importPb from '@/gen/workbench/v1/import_pb'
 import * as notebookPb from '@/gen/workbench/v1/notebook_pb'
 import * as queryPb from '@/gen/workbench/v1/query_pb'
@@ -30,6 +32,7 @@ export type Materialization = 'view' | 'table'
 /** Certified: reviewed by an owner, safe to build on. Deprecated: kept for what reads it; building on it warns. */
 export type AnalysisStatus = 'certified' | 'deprecated' | null
 export type CellKind = 'sql' | 'chart' | 'markdown' | 'ai' | 'cube'
+export type SearchHitKind = 'notebook' | 'cell' | 'analysis' | 'cube' | 'macro' | 'table' | 'column' | 'entity'
 export type WorkspaceTopic = 'all' | 'data' | 'catalog' | 'notebooks' | 'cubes' | 'connections' | 'workspace' | 'assistant' | 'results'
 
 // Full tables over every proto enum value, so a new enum member fails to compile until it is mapped.
@@ -77,6 +80,17 @@ const TOPICS: Record<workspacePb.WorkspaceTopic, WorkspaceTopic> = {
   [workspacePb.WorkspaceTopic.ASSISTANT]: 'assistant',
   [workspacePb.WorkspaceTopic.RESULTS]: 'results',
 }
+const SEARCH_HIT_KINDS: Record<catalogPb.SearchHitKind, SearchHitKind> = {
+  [catalogPb.SearchHitKind.UNSPECIFIED]: 'notebook',
+  [catalogPb.SearchHitKind.NOTEBOOK]: 'notebook',
+  [catalogPb.SearchHitKind.CELL]: 'cell',
+  [catalogPb.SearchHitKind.ANALYSIS]: 'analysis',
+  [catalogPb.SearchHitKind.CUBE]: 'cube',
+  [catalogPb.SearchHitKind.MACRO]: 'macro',
+  [catalogPb.SearchHitKind.TABLE]: 'table',
+  [catalogPb.SearchHitKind.COLUMN]: 'column',
+  [catalogPb.SearchHitKind.ENTITY]: 'entity',
+}
 const ENUMS: Record<string, Record<number, unknown>> = {
   [commonPb.RoleSchema.typeName]: ROLES,
   [commonPb.TableKindSchema.typeName]: TABLE_KINDS,
@@ -84,6 +98,7 @@ const ENUMS: Record<string, Record<number, unknown>> = {
   [commonPb.MaterializationSchema.typeName]: MATERIALIZATIONS,
   [commonPb.AnalysisStatusSchema.typeName]: ANALYSIS_STATUSES,
   [workspacePb.WorkspaceTopicSchema.typeName]: TOPICS,
+  [catalogPb.SearchHitKindSchema.typeName]: SEARCH_HIT_KINDS,
 }
 
 // The other direction, for requests.
@@ -105,6 +120,7 @@ const ANALYSIS_STATUS = { certified: commonPb.AnalysisStatus.CERTIFIED, deprecat
 const MODES = ['multi', 'single'] as const
 const CHART_TYPES = ['bar', 'line', 'area', 'scatter', 'pie', 'combo', 'histogram', 'heatmap', 'kpi'] as const
 const SOURCE_KINDS = ['file', 'url', 's3', 'postgresql', 'mysql'] as const
+const CHECK_KINDS = ['not_null', 'unique', 'accepted_values', 'row_count', 'freshness', 'sql'] as const
 const UNIONS = {
   'workbench.v1.GetSessionResponse': { mode: MODES },
   'workbench.v1.GetAuthStatusResponse': { mode: MODES },
@@ -116,6 +132,9 @@ const UNIONS = {
   'workbench.v1.ImportPreview': { kind: SOURCE_KINDS, format: ['csv', 'tsv', 'jsonl', 'parquet', 'xlsx', 'postgresql', 'mysql'] },
   'workbench.v1.CubeColumn': { kind: ['dimension', 'time', 'measure'] },
   'workbench.v1.ChartSpec': { type: CHART_TYPES },
+  'workbench.v1.CheckDefinition': { kind: CHECK_KINDS, severity: ['error', 'warn'] },
+  'workbench.v1.CheckResult': { status: ['error', 'pass', 'fail'] },
+  'workbench.v1.CheckRun': { trigger: ['manual', 'refresh', 'schedule'] },
 } as const satisfies Record<string, Record<string, readonly [string, ...string[]]>>
 
 const GRANULARITIES = ['hour', 'day', 'week', 'month', 'quarter', 'year'] as const
@@ -144,6 +163,7 @@ type EnumOf<V> =
   : V extends commonPb.Materialization ? Materialization
   : V extends commonPb.AnalysisStatus ? AnalysisStatus
   : V extends workspacePb.WorkspaceTopic ? WorkspaceTopic
+  : V extends catalogPb.SearchHitKind ? SearchHitKind
   : number
 
 type PlainValue<V> =
@@ -172,9 +192,9 @@ type Plain<T> = {
 
 const registry = createRegistry(
   analysisPb.file_workbench_v1_analysis, assistantPb.file_workbench_v1_assistant, authPb.file_workbench_v1_auth,
-  catalogPb.file_workbench_v1_catalog, commonPb.file_workbench_v1_common, cubePb.file_workbench_v1_cube,
-  importPb.file_workbench_v1_import, notebookPb.file_workbench_v1_notebook, queryPb.file_workbench_v1_query,
-  workspacePb.file_workbench_v1_workspace,
+  catalogPb.file_workbench_v1_catalog, checksPb.file_workbench_v1_checks, commonPb.file_workbench_v1_common, cubePb.file_workbench_v1_cube,
+  entityPb.file_workbench_v1_entity, importPb.file_workbench_v1_import, notebookPb.file_workbench_v1_notebook,
+  queryPb.file_workbench_v1_query, workspacePb.file_workbench_v1_workspace,
 )
 const INT64 = new Set([ScalarType.INT64, ScalarType.UINT64, ScalarType.SINT64, ScalarType.FIXED64, ScalarType.SFIXED64])
 
@@ -227,6 +247,11 @@ export type Session = Omit<Plain<authPb.GetSessionResponse>, 'user'> & { user: P
 /** description is the column's note (a caveat, a unit, how it may be summed); '' when it has none. */
 export type Column = Plain<commonPb.Column>
 export type TableInfo = Plain<commonPb.TableInfo>
+/**
+ * The tables to browse and pick from: system tables (the entity registry's copy, rebuilt by the server) are left
+ * out. SQL completion, the table page and lineage keep them: they're still queryable.
+ */
+export const userTables = <T extends { system: boolean }>(tables: T[]) => tables.filter((t) => !t.system)
 /** A workspace macro (CREATE MACRO): a shared function such as yoy(a, b). One signature per overload. */
 export type Macro = Plain<catalogPb.Macro>
 /** What a workspace takes on disk, by part, and the memory its database holds now (null: not open). */
@@ -234,11 +259,31 @@ export type WorkspaceUsage = Plain<workspacePb.GetWorkspaceUsageResponse>
 export type Analysis = Plain<analysisPb.Analysis>
 export type TableDetail = Plain<catalogPb.TableDetail>
 export type RefreshSchedule = Plain<catalogPb.RefreshSchedule>
+/** A reference table's rows by key, values as text (null is NULL), and the types a new column may have. */
+export type ReferenceGrid = {
+  columns: { name: string; type: string }[]
+  rows: { key: number; values: (string | null)[] }[]
+  maxRows: number
+  columnTypes: string[]
+}
+/** One change of a reference table. A set names the value the editor saw (`old`), checked by the server. */
+export type ReferenceOp =
+  | { kind: 'set'; key: number; column: string; old: string | null; value: string | null }
+  | { kind: 'insert'; values: Record<string, string | null> }
+  | { kind: 'delete'; key: number }
+/** Why op (an index into the request) was refused; conflict: the cell or row changed since it was read. */
+export type ReferenceOpError = Plain<catalogPb.ReferenceOpError>
+export type ReferenceEdit = Omit<Plain<catalogPb.ReferenceEdit>, 'row'> & { row: Record<string, string | null> }
+/** Errors set: nothing was changed. */
+export type ReferenceEditResult = { errors: ReferenceOpError[]; insertedKeys: number[]; edits: ReferenceEdit[] }
 export type LineageNode = Plain<catalogPb.LineageNode>
 export type Lineage = Plain<catalogPb.GetLineageResponse>
+/** Where text appears: snippet is the matching line (line is 1-based; 0 and '' when only the name matched). */
+export type SearchHit = Plain<catalogPb.SearchHit>
 export type Source = Plain<commonPb.Source>
 export type Cell = Plain<commonPb.Cell>
 export type Revision = Plain<notebookPb.Revision>
+export type CellDependencies = Plain<notebookPb.CellDependencies>
 export type ColumnProfile = Omit<Plain<catalogPb.ColumnProfile>, 'quartiles' | 'hasQuartiles' | 'top' | 'hasTop'> & {
   /** A null entry means no value. */
   quartiles: (number | null)[] | null
@@ -260,7 +305,9 @@ export type Member = Plain<workspacePb.Member>
 export type AdminUser = Plain<authPb.AdminUser>
 export type AuthStatus = Plain<authPb.GetAuthStatusResponse>
 export type QueryEstimate = Plain<queryPb.EstimateQueryResponse>
-export type ToolUse = { name: string; input: unknown; ok?: boolean; summary?: string }
+export type QueryProblem = Plain<queryPb.QueryProblem>
+/** A tool the assistant called; query_cube carries the cube query that ran (JSON, with its row limit). */
+export type ToolUse = { name: string; input: unknown; ok?: boolean; summary?: string; cubeQuery?: string }
 
 // Cubes (the semantic layer).
 /** A dimension, measure or segment; `name` is cube.member. */
@@ -271,6 +318,38 @@ export type CubeProblem = Plain<cubePb.CubeProblem>
 export type Cube = Plain<cubePb.Cube>
 export type CubeColumn = Plain<cubePb.CubeColumn>
 export type CompiledCubeQuery = Plain<cubePb.CompileCubeQueryResponse>
+export type EntityRegistry = Plain<entityPb.GetEntityRegistryResponse>
+export type RegistryEntity = Plain<entityPb.Entity>
+export type EntityGroup = Plain<entityPb.EntityGroup>
+export type GroupMember = Plain<entityPb.GroupMember>
+export type EntityCounts = Plain<entityPb.EntityCounts>
+export type EntityMatch = Plain<entityPb.MatchEntitiesResponse>
+export type EntityKind = 'country' | 'region' | 'aggregate'
+
+// Data checks.
+export type CheckKind = (typeof CHECK_KINDS)[number]
+export const CHECK_KIND_LIST: readonly CheckKind[] = CHECK_KINDS
+export type CheckDefinition = Plain<checksPb.CheckDefinition>
+export type CheckSeverity = CheckDefinition['severity']
+/** Unset (null) until the check first runs. sample: up to five failing rows, each a JSON object. */
+export type CheckResult = Plain<checksPb.CheckResult>
+export type CheckStatus = CheckResult['status']
+export type DataCheck = Plain<checksPb.DataCheck>
+export type CheckRun = Plain<checksPb.CheckRun>
+/** Where check alerts are POSTed, and the last delivery's outcome. The secret itself is never read back. */
+export type CheckWebhook = Plain<checksPb.CheckWebhook>
+/** What AddCheck and UpdateCheck take; only the kind's own fields are sent. */
+export type NewCheck = {
+  table: string
+  kind: CheckKind
+  columns?: string[]
+  values?: string[]
+  minRows?: number | null
+  maxRows?: number | null
+  maxAgeMinutes?: number | null
+  sql?: string
+  severity: CheckSeverity
+}
 
 // Imports. ImportOptions is also sent back, so every field is optional.
 export type ImportOptions = {
@@ -326,12 +405,15 @@ export type ProposedCell =
 export type AssistantEntry =
   | { role: 'user'; text: string }
   | { role: 'assistant'; text: string; tools: ToolUse[]; proposals: ProposedCell[]; notices: string[] }
-export type AssistantThread = { id: number; notebookId: number | null; messages: AssistantEntry[] }
+/** notebook: every read-only tool, cells proposed. cubes: only cube queries, nothing proposed (viewers always). */
+export type AssistantMode = 'notebook' | 'cubes'
+export type AssistantThread = { id: number; notebookId: number | null; mode: AssistantMode; messages: AssistantEntry[] }
 export type AssistantEvent =
   | { type: 'text'; text: string }
   | { type: 'tool'; name: string; input: unknown }
   | { type: 'tool_result'; name: string; ok: boolean; summary: string }
   | { type: 'proposal'; cell: ProposedCell }
+  | { type: 'cube_query'; query: string }
   | { type: 'notice'; text: string }
   | { type: 'error'; message: string }
   | { type: 'done' }
@@ -502,6 +584,8 @@ const rpc = {
   query: service(queryPb.QueryService),
   assistant: service(assistantPb.AssistantService),
   cube: service(cubePb.CubeService),
+  entity: service(entityPb.EntityService),
+  checks: service(checksPb.CheckService),
 }
 
 // ---- requests and what plain() can't map -------------------------------------
@@ -510,6 +594,43 @@ const big = (n: number) => BigInt(n)
 const optBig = (n: number | null | undefined) => (n == null ? undefined : BigInt(n))
 const und = <T>(v: T | null | undefined): T | undefined => (v == null ? undefined : v)
 const W = (wsId: number) => ({ workspaceId: big(wsId) })
+
+const refValues = (values: Record<string, string | null>) =>
+  Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { value: und(v) }]))
+
+function checkDefinition(c: NewCheck) {
+  const base = { table: c.table, kind: c.kind, severity: c.severity }
+  switch (c.kind) {
+    case 'not_null':
+    case 'unique':
+      return { ...base, columns: c.columns ?? [] }
+    case 'accepted_values':
+      return { ...base, columns: c.columns ?? [], values: c.values ?? [] }
+    case 'row_count':
+      return { ...base, minRows: optBig(c.minRows), maxRows: optBig(c.maxRows) }
+    case 'freshness':
+      return { ...base, columns: c.columns ?? [], maxAgeMinutes: optBig(c.maxAgeMinutes) }
+    case 'sql':
+      return { ...base, sql: c.sql ?? '' }
+  }
+}
+
+function referenceOp(op: ReferenceOp) {
+  switch (op.kind) {
+    case 'set':
+      return { op: { case: 'set' as const, value: { key: big(op.key), column: op.column, oldValue: und(op.old), newValue: und(op.value) } } }
+    case 'insert':
+      return { op: { case: 'insert' as const, value: { values: refValues(op.values) } } }
+    case 'delete':
+      return { op: { case: 'delete' as const, value: { key: big(op.key) } } }
+  }
+}
+
+/** plain() leaves map values as messages: a row's are ReferenceValues. */
+function referenceEdit(e: Plain<catalogPb.ReferenceEdit>): ReferenceEdit {
+  const row = e.row as unknown as Record<string, { value?: string }>
+  return { ...e, row: Object.fromEntries(Object.entries(row).map(([k, v]) => [k, v.value ?? null])) }
+}
 
 /** A plain object as a Struct: undefined members are dropped (Struct has no "undefined"). */
 const toStruct = (o: object): JsonObject => JSON.parse(JSON.stringify(o)) as JsonObject
@@ -574,7 +695,10 @@ function toProposedCell(p: Plain<assistantPb.ProposedCell>): ProposedCell {
 const toAssistantEntry = (e: Plain<assistantPb.AssistantEntry>): AssistantEntry =>
   e.role === 'user'
     ? { role: 'user', text: e.text }
-    : { role: 'assistant', text: e.text, tools: e.tools.map((t) => ({ ...t, ok: und(t.ok), summary: und(t.summary) })), proposals: e.proposals.map(toProposedCell), notices: e.notices }
+    : { role: 'assistant', text: e.text, tools: e.tools.map((t) => ({ ...t, ok: und(t.ok), summary: und(t.summary), cubeQuery: und(t.cubeQuery) })), proposals: e.proposals.map(toProposedCell), notices: e.notices }
+
+const toMode = (m?: AssistantMode) =>
+  m === 'cubes' ? assistantPb.AssistantMode.CUBES : m === 'notebook' ? assistantPb.AssistantMode.NOTEBOOK : assistantPb.AssistantMode.UNSPECIFIED
 
 function toAssistantEvent(e: assistantPb.AskResponse['event']): AssistantEvent | null {
   switch (e.case) {
@@ -582,6 +706,7 @@ function toAssistantEvent(e: assistantPb.AskResponse['event']): AssistantEvent |
     case 'tool': return { type: 'tool', name: e.value.name, input: plain(e.value).input }
     case 'toolResult': return { type: 'tool_result', name: e.value.name, ok: e.value.ok, summary: e.value.summary }
     case 'proposal': return { type: 'proposal', cell: toProposedCell(plain(e.value)) }
+    case 'cubeQuery': return { type: 'cube_query', query: e.value }
     case 'notice': return { type: 'notice', text: e.value }
     case 'error': return { type: 'error', message: e.value }
     case 'done': return { type: 'done' }
@@ -654,11 +779,11 @@ export async function* watchWorkspace(wsId: number, signal: AbortSignal): AsyncG
  * sending, and the file is only saved once the stream ends cleanly, so an error never leaves a
  * truncated download.
  */
-export async function downloadExport(wsId: number, sql: string, format: ExportFormat, filename: string, params?: Record<string, string>) {
+export async function downloadExport(wsId: number, sql: string, format: ExportFormat, filename: string, params?: Record<string, string>, cellId?: number) {
   let name = `result.${format}`
   let type = 'application/octet-stream'
   const chunks: Uint8Array<ArrayBuffer>[] = []
-  const messages = rpc.query.exportQuery({ workspaceId: big(wsId), sql, format, filename, params: params ?? {} })
+  const messages = rpc.query.exportQuery({ workspaceId: big(wsId), sql, format, filename, params: params ?? {}, cellId: optBig(cellId) })
   for await (const m of stream(messages)) {
     if (m.event.case === 'header') {
       name = m.event.value.filename || name
@@ -678,12 +803,12 @@ export async function downloadExport(wsId: number, sql: string, format: ExportFo
 /** Streams the assistant's reply, one event per message. */
 export async function askAssistant(
   wsId: number,
-  body: { keyId: number; message: string; notebookId?: number },
+  body: { keyId: number; message: string; notebookId?: number; mode?: AssistantMode },
   onEvent: (e: AssistantEvent) => void,
   signal: AbortSignal,
 ) {
   const messages = rpc.assistant.ask(
-    { workspaceId: big(wsId), keyId: big(body.keyId), message: body.message, notebookId: optBig(body.notebookId) },
+    { workspaceId: big(wsId), keyId: big(body.keyId), message: body.message, notebookId: optBig(body.notebookId), mode: toMode(body.mode) },
     { signal },
   )
   for await (const m of stream(messages)) {
@@ -722,14 +847,17 @@ export const api = {
   addLlmKey: async (k: { provider: Provider; label?: string; model?: string; baseUrl?: string; apiKey: string }) =>
     must((await rpc.account.addProviderKey(k)).key, 'key'),
   deleteLlmKey: async (id: number) => void (await rpc.account.deleteProviderKey({ id: big(id) })),
-  assistantThread: async (wsId: number, notebookId?: number): Promise<AssistantThread> => {
-    const { thread } = await rpc.assistant.getThread({ ...W(wsId), notebookId: optBig(notebookId) })
+  assistantThread: async (wsId: number, notebookId?: number, mode?: AssistantMode): Promise<AssistantThread> => {
+    const { thread } = await rpc.assistant.getThread({ ...W(wsId), notebookId: optBig(notebookId), mode: toMode(mode) })
     return thread
-      ? { id: thread.id, notebookId: thread.notebookId, messages: thread.messages.map(toAssistantEntry) }
-      : { id: 0, notebookId: notebookId ?? null, messages: [] }
+      ? {
+          id: thread.id, notebookId: thread.notebookId, messages: thread.messages.map(toAssistantEntry),
+          mode: thread.mode === assistantPb.AssistantMode.CUBES ? 'cubes' : 'notebook',
+        }
+      : { id: 0, notebookId: notebookId ?? null, mode: mode ?? 'notebook', messages: [] }
   },
-  resetAssistant: async (wsId: number, notebookId?: number) =>
-    void (await rpc.assistant.resetThread({ ...W(wsId), notebookId: optBig(notebookId) })),
+  resetAssistant: async (wsId: number, notebookId?: number, mode?: AssistantMode) =>
+    void (await rpc.assistant.resetThread({ ...W(wsId), notebookId: optBig(notebookId), mode: toMode(mode) })),
 
   adminUsers: async () => (await rpc.admin.listUsers({})).users,
   createUser: async (u: { username: string; displayName?: string; password: string; admin: boolean }) =>
@@ -777,9 +905,10 @@ export const api = {
     const r = await rpc.analysis.createAnalysis({ ...W(wsId), name: a.name, sql: a.sql, materialization: MATERIALIZATION[a.materialization], cellId: optBig(a.cellId) })
     return must(r.analysis, 'analysis')
   },
-  updateAnalysis: async (wsId: number, id: number, a: { sql?: string; materialization?: Materialization }) => {
+  /** cellId: the notebook cell sql comes from; the server refuses SQL that reads other cells there. */
+  updateAnalysis: async (wsId: number, id: number, a: { sql?: string; materialization?: Materialization; cellId?: number }) => {
     const materialization = a.materialization ? MATERIALIZATION[a.materialization] : commonPb.Materialization.UNSPECIFIED
-    return must((await rpc.analysis.updateAnalysis({ ...W(wsId), analysisId: big(id), sql: a.sql, materialization })).analysis, 'analysis')
+    return must((await rpc.analysis.updateAnalysis({ ...W(wsId), analysisId: big(id), sql: a.sql, materialization, cellId: optBig(a.cellId) })).analysis, 'analysis')
   },
   refreshAnalysis: async (wsId: number, id: number) =>
     must((await rpc.analysis.refreshAnalysis({ ...W(wsId), analysisId: big(id) })).analysis, 'analysis'),
@@ -810,11 +939,62 @@ export const api = {
     must((await rpc.catalog.setTableNote({ ...W(wsId), table, column: und(column), description })).table, 'table'),
   deleteTable: async (wsId: number, name: string, cascade = false) =>
     ({ dropped: (await rpc.catalog.deleteTable({ ...W(wsId), name, cascade })).dropped }),
+  setTableEditable: async (wsId: number, name: string, editable: boolean) =>
+    must((await rpc.catalog.setTableEditable({ ...W(wsId), name, editable })).table, 'table'),
+  createReferenceTable: async (wsId: number, name: string, columns: { name: string; type: string }[]) =>
+    must((await rpc.catalog.createReferenceTable({ ...W(wsId), name, columns })).table, 'table'),
+  referenceRows: async (wsId: number, name: string): Promise<ReferenceGrid> => {
+    const r = await rpc.catalog.getReferenceRows({ ...W(wsId), name })
+    return {
+      columns: r.columns,
+      rows: r.rows.map((row) => ({ key: row.key, values: row.values.map((v) => v.value) })),
+      maxRows: r.maxRows,
+      columnTypes: r.columnTypes,
+    }
+  },
+  editReferenceTable: async (wsId: number, name: string, ops: ReferenceOp[]): Promise<ReferenceEditResult> => {
+    const r = await rpc.catalog.editReferenceTable({ ...W(wsId), name, ops: ops.map(referenceOp) })
+    return { errors: r.errors, insertedKeys: r.insertedKeys, edits: r.edits.map(referenceEdit) }
+  },
+  addReferenceColumn: async (wsId: number, name: string, column: string, type: string) =>
+    must((await rpc.catalog.addReferenceColumn({ ...W(wsId), name, column: { name: column, type } })).table, 'table'),
+  referenceEdits: async (wsId: number, name: string, limit = 0) =>
+    (await rpc.catalog.listReferenceEdits({ ...W(wsId), name, limit })).edits.map(referenceEdit),
+  revertReferenceEdit: async (wsId: number, name: string, editId: number) => {
+    const r = await rpc.catalog.revertReferenceEdit({ ...W(wsId), name, editId: big(editId) })
+    return { errors: r.errors, edits: r.edits.map(referenceEdit) }
+  },
   lineage: async (wsId: number): Promise<Lineage> => rpc.catalog.getLineage(W(wsId)),
   macros: async (wsId: number) => (await rpc.catalog.listMacros(W(wsId))).macros,
+  /** Case-insensitive substrings; every word must match, quoted text is one phrase. Name matches first. */
+  search: async (wsId: number, query: string, limit = 0) => (await rpc.catalog.searchWorkspace({ ...W(wsId), query, limit })).hits,
   /** Editors; an empty description clears the note. */
   setMacroNote: async (wsId: number, name: string, description: string) =>
     must((await rpc.catalog.setMacroNote({ ...W(wsId), name, description })).macro, 'macro'),
+
+  /** table '' lists every table's checks. */
+  checks: async (wsId: number, table = ''): Promise<DataCheck[]> => (await rpc.checks.listChecks({ ...W(wsId), table })).checks,
+  /** Editors. Runs it once before answering. */
+  addCheck: async (wsId: number, c: NewCheck) => must((await rpc.checks.addCheck({ ...W(wsId), check: checkDefinition(c) })).check, 'check'),
+  /** Editors. Its table can't change; runs it again. */
+  updateCheck: async (wsId: number, id: number, c: NewCheck) =>
+    must((await rpc.checks.updateCheck({ ...W(wsId), id: big(id), check: checkDefinition(c) })).check, 'check'),
+  removeCheck: async (wsId: number, id: number) => void (await rpc.checks.removeCheck({ ...W(wsId), id: big(id) })),
+  /** Editors: one check (id), else a table's checks, else every check. */
+  runChecks: async (wsId: number, target: { id?: number; table?: string }) => {
+    const r = await rpc.checks.runChecks({ ...W(wsId), id: optBig(target.id), table: target.table ?? '' })
+    return { checks: r.checks, summary: r.summary }
+  },
+  /** Newest first; limit 0: all kept (at most 50). */
+  checkRuns: async (wsId: number, checkId: number, limit = 0): Promise<CheckRun[]> =>
+    (await rpc.checks.listCheckRuns({ ...W(wsId), checkId: big(checkId), limit })).runs,
+  /** Owners; null when there is none. */
+  checkWebhook: async (wsId: number): Promise<CheckWebhook | null> => (await rpc.checks.getCheckWebhook(W(wsId))).webhook,
+  /** Owners. url '' removes the webhook; secret undefined keeps the current one, '' removes it. */
+  setCheckWebhook: async (wsId: number, url: string, secret?: string): Promise<CheckWebhook | null> =>
+    (await rpc.checks.setCheckWebhook({ ...W(wsId), url, secret })).webhook,
+  /** Owners. Posts a test delivery now; the outcome is on the returned webhook. */
+  testCheckWebhook: async (wsId: number) => must((await rpc.checks.testCheckWebhook(W(wsId))).webhook, 'webhook'),
 
   connections: async (wsId: number) => (await rpc.connection.listConnections(W(wsId))).connections,
   createConnection: async (wsId: number, c: NewConnection) =>
@@ -837,6 +1017,9 @@ export const api = {
     must((await rpc.notebook.moveNotebook({ ...W(wsId), notebookId: big(id), folderId: optBig(folderId) })).notebook, 'notebook'),
   notebookHistory: async (wsId: number, id: number) =>
     (await rpc.notebook.getHistory({ ...W(wsId), notebookId: big(id) })).revisions,
+  /** Which SQL cells each SQL cell of the notebook reads by name, by position. */
+  cellDependencies: async (wsId: number, id: number): Promise<CellDependencies[]> =>
+    (await rpc.notebook.getCellDependencies({ ...W(wsId), notebookId: big(id) })).cells,
   restoreRevision: async (wsId: number, id: number, revision: number) =>
     must((await rpc.notebook.restoreRevision({ ...W(wsId), notebookId: big(id), revisionId: big(revision) })).cell, 'cell'),
   /** Replaces every parameter value of the notebook. */
@@ -882,8 +1065,12 @@ export const api = {
   reorderCells: async (wsId: number, nb: number, orderedIds: number[]) =>
     (await rpc.notebook.reorderCells({ ...W(wsId), notebookId: big(nb), orderedIds: orderedIds.map(big) })).cells,
 
-  estimateQuery: async (wsId: number, sql: string, params?: Record<string, string>): Promise<QueryEstimate> =>
-    rpc.query.estimateQuery({ ...W(wsId), sql, params: params ?? {} }),
+  /** `cellId`: the SQL is that notebook cell's, so the cells it reads by name are compiled in. */
+  estimateQuery: async (wsId: number, sql: string, params?: Record<string, string>, cellId?: number): Promise<QueryEstimate> =>
+    rpc.query.estimateQuery({ ...W(wsId), sql, params: params ?? {}, cellId: optBig(cellId) }),
+  /** What keeps SQL from running, without running it. `cellId` as for estimateQuery. */
+  checkQuery: async (wsId: number, sql: string, cellId?: number, signal?: AbortSignal): Promise<QueryProblem[]> =>
+    (await rpc.query.checkQuery({ ...W(wsId), sql, cellId: optBig(cellId) }, { signal })).problems,
   cancelQuery: async (wsId: number, queryId: string) => void (await rpc.query.cancelQuery({ ...W(wsId), queryId })),
 
   cubes: async (wsId: number) => (await rpc.cube.listCubes(W(wsId))).cubes,
@@ -915,4 +1102,31 @@ export const api = {
       query: typeof query === 'string' ? { case: 'json', value: query } : { case: 'cubeQuery', value: fromCubeQuery(query) },
       draftYaml,
     }),
+
+  entityRegistry: async (wsId: number): Promise<EntityRegistry> => rpc.entity.getEntityRegistry(W(wsId)),
+  /** Editors: the built-in ISO countries, aliases, EU and ASEAN, where missing. */
+  seedEntities: async (wsId: number) => must((await rpc.entity.seedEntities(W(wsId))).added, 'added'),
+  putEntity: async (wsId: number, code: string, name: string, kind: EntityKind) =>
+    must((await rpc.entity.putEntity({ ...W(wsId), code, name, kind })).entity, 'entity'),
+  deleteEntity: async (wsId: number, code: string) => void (await rpc.entity.deleteEntity({ ...W(wsId), code })),
+  /** source: the cube or table the alias holds for; null for any source. */
+  addEntityAlias: async (wsId: number, code: string, alias: string, source: string | null = null) =>
+    void (await rpc.entity.addEntityAlias({ ...W(wsId), code, alias, source: und(source) })),
+  deleteEntityAlias: async (wsId: number, alias: string, source: string | null = null) =>
+    void (await rpc.entity.deleteEntityAlias({ ...W(wsId), alias, source: und(source) })),
+  putEntityGroup: async (wsId: number, name: string, title: string) =>
+    must((await rpc.entity.putEntityGroup({ ...W(wsId), name, title })).group, 'group'),
+  deleteEntityGroup: async (wsId: number, name: string) => void (await rpc.entity.deleteEntityGroup({ ...W(wsId), name })),
+  /** Years are inclusive; null is open-ended. */
+  addGroupMember: async (wsId: number, group: string, code: string, fromYear: number | null, toYear: number | null) =>
+    void (await rpc.entity.addGroupMember({ ...W(wsId), group, code, fromYear: und(fromYear), toYear: und(toYear) })),
+  removeGroupMember: async (wsId: number, group: string, code: string) =>
+    void (await rpc.entity.removeGroupMember({ ...W(wsId), group, code })),
+  importEntities: async (wsId: number, csv: string) => {
+    const r = await rpc.entity.importEntities({ ...W(wsId), csv })
+    return { shape: r.shape, added: must(r.added, 'added') }
+  },
+  /** The names in table.column the registry doesn't resolve, with suggestions; add (editors) accepts single suggestions. */
+  matchEntities: async (wsId: number, table: string, column: string, add = false): Promise<EntityMatch> =>
+    rpc.entity.matchEntities({ ...W(wsId), table, column, add }),
 }

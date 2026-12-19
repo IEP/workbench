@@ -7,7 +7,8 @@ import "google/protobuf/struct.proto";
 option go_package = "github.com/IEP/workbench/gen/workbench/v1;workbenchv1";
 
 // The AI assistant, with the caller's own provider key. Its SQL runs read-only (SELECT only, rolled
-// back) and it never changes anything itself: it proposes cells for the user to add.
+// back) and it never changes anything itself: it proposes cells for the user to add. In cube-only mode
+// (always, for viewers) it may only read cubes and the entity registry, and proposes nothing.
 service AssistantService {
   // The conversation for a notebook (or the free-standing one) of the caller.
   rpc GetThread(GetThreadRequest) returns (GetThreadResponse) {
@@ -17,6 +18,17 @@ service AssistantService {
   rpc ResetThread(ResetThreadRequest) returns (ResetThreadResponse);
   // Sends a message and streams the reply. Ends with done or error.
   rpc Ask(AskRequest) returns (stream AskResponse);
+}
+
+// What the assistant may do in a conversation; each mode keeps its own thread.
+enum AssistantMode {
+  // The notebook mode, unless the caller is a viewer.
+  ASSISTANT_MODE_UNSPECIFIED = 0;
+  // Every read-only tool (tables, SQL, cubes) and cells proposed for the notebook.
+  ASSISTANT_MODE_NOTEBOOK = 1;
+  // Only the cube and registry tools (list_cubes, describe_cube, entities, query_cube), enforced by the
+  // server; nothing proposed. Viewers always get it.
+  ASSISTANT_MODE_CUBES = 2;
 }
 
 message ChartSpec {
@@ -44,6 +56,8 @@ message ToolUse {
   google.protobuf.Value input = 2;
   optional bool ok = 3;
   optional string summary = 4;
+  // query_cube: the cube query that ran, as JSON with its row limit, for showing and re-running.
+  optional string cube_query = 5;
 }
 
 message AssistantEntry {
@@ -59,11 +73,14 @@ message Thread {
   int64 id = 1;
   optional int64 notebook_id = 2;
   repeated AssistantEntry messages = 3;
+  // The mode the server used (cubes for a viewer, whatever was asked).
+  AssistantMode mode = 4;
 }
 
 message GetThreadRequest {
   int64 workspace_id = 1;
   optional int64 notebook_id = 2;
+  AssistantMode mode = 3;
 }
 
 message GetThreadResponse {
@@ -73,6 +90,7 @@ message GetThreadResponse {
 message ResetThreadRequest {
   int64 workspace_id = 1;
   optional int64 notebook_id = 2;
+  AssistantMode mode = 3;
 }
 
 message ResetThreadResponse {}
@@ -83,6 +101,7 @@ message AskRequest {
   int64 key_id = 2;
   string message = 3;
   optional int64 notebook_id = 4;
+  AssistantMode mode = 5;
 }
 
 message ToolCall {
@@ -108,5 +127,7 @@ message AskResponse {
     string error = 6;
     // The reply is complete.
     bool done = 7;
+    // The cube query the last tool call ran, as JSON with its row limit.
+    string cube_query = 8;
   }
 }

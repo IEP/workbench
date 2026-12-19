@@ -2,6 +2,7 @@ package cube
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +20,8 @@ type Column struct {
 	Format string
 	// dimension, time or measure.
 	Kind string
+	// A panel measure's unit, if known.
+	Unit string
 }
 
 // The column kinds.
@@ -50,6 +53,8 @@ type Compiled struct {
 	// The pre-aggregation serving it (cube.name), if any, and when its table was last built.
 	PreAggregation string
 	RefreshedAt    time.Time
+	// What the reader should know about how the result was computed (the double-counting guard).
+	Notes []string
 }
 
 // maxQueryParams stays within the query service's limit on parameters.
@@ -68,6 +73,7 @@ type selected struct {
 	gran  string
 	title string
 	fmt   string
+	unit  string
 }
 
 // plan is a query resolved against the schema.
@@ -76,11 +82,17 @@ type plan struct {
 	root     string
 	dims     []selected // dimensions and time dimensions with a granularity, in query order
 	measures []selected
+	// Measures with modifiers (stage 2 or 3), and every output measure (plain or modified) in query order.
+	mods     []modifier
+	outputs  []string
 	filters  []resolvedFilter
 	ranges   []resolvedRange
 	segments []selected
 	order    []Order
 	limit    int64
+	// Registry panels whose rows are kept to countries (guard), and the notes saying so.
+	guarded map[string]bool
+	notes   []string
 }
 
 type resolvedFilter struct {
@@ -101,16 +113,29 @@ func Compile(schema Schema, q Query, opts Options) (Compiled, error) {
 	if err != nil {
 		return Compiled{}, err
 	}
+	if len(p.mods) > 0 {
+		return p.compileModifiers(opts)
+	}
+	if err := p.checkEntities(); err != nil {
+		return Compiled{}, err
+	}
+	return p.stage(opts, &sqlBuilder{})
+}
+
+// stage is the plan as one SELECT, served from a pre-aggregation when one in opts covers it.
+func (p *plan) stage(opts Options, b *sqlBuilder) (Compiled, error) {
 	if rollup, state, ok := p.findRollup(opts); ok {
 		// A rollup that turns out not to fit (a number measure using a dimension, say) falls back to the
 		// cube's own tables: slower, never wrong.
-		if c, err := p.fromRollup(rollup); err == nil {
+		n, params := b.n, maps.Clone(b.params)
+		if c, err := p.fromRollup(rollup, b); err == nil {
 			c.PreAggregation = p.root + "." + rollup.Name
 			c.RefreshedAt = state.RefreshedAt
 			return c, nil
 		}
+		b.n, b.params = n, params
 	}
-	return p.raw()
+	return p.raw(b)
 }
 
 // member resolves "cube.member".
@@ -126,11 +151,11 @@ func (s Schema) member(full string) (selected, error) {
 	if d, ok := m.dimension(name); ok {
 		return selected{key: full, cube: cube, name: name, kind: KindDimension, typ: d.Type, title: TitleOr(d.Title, d.Name), fmt: d.Format}, nil
 	}
-	if x, ok := m.measure(name); ok {
-		return selected{key: full, cube: cube, name: name, kind: KindMeasure, typ: TypeNumber, title: TitleOr(x.Title, x.Name), fmt: x.Format}, nil
-	}
 	if sg, ok := m.segment(name); ok {
 		return selected{key: full, cube: cube, name: name, kind: "segment", title: TitleOr(sg.Title, sg.Name)}, nil
+	}
+	if x, ok := m.lookupMeasure(name); ok {
+		return selected{key: full, cube: cube, name: name, kind: KindMeasure, typ: TypeNumber, title: TitleOr(x.Title, x.Name), fmt: x.Format, unit: x.Unit}, nil
 	}
 	return selected{}, fmt.Errorf("'%s': cube '%s' has no member '%s'", full, cube, name)
 }
@@ -190,6 +215,18 @@ func resolve(schema Schema, q Query) (*plan, error) {
 		}
 	}
 	for _, name := range q.Measures {
+		if HasModifier(name) {
+			md, err := schema.resolveModifier(name)
+			if err != nil {
+				return nil, err
+			}
+			if !keys[md.key] {
+				keys[md.key] = true
+				p.mods = append(p.mods, md)
+				p.outputs = append(p.outputs, md.key)
+			}
+			continue
+		}
 		s, err := schema.member(name)
 		if err != nil {
 			return nil, err
@@ -200,9 +237,21 @@ func resolve(schema Schema, q Query) (*plan, error) {
 		if !keys[s.key] {
 			keys[s.key] = true
 			p.measures = append(p.measures, s)
+			p.outputs = append(p.outputs, s.key)
+		}
+	}
+	// The measures modifiers read are computed in stage 1 too.
+	for _, md := range p.mods {
+		for _, m := range []selected{md.base, md.other} {
+			if m.key != "" && !slices.ContainsFunc(p.measures, func(x selected) bool { return x.key == m.key }) {
+				p.measures = append(p.measures, m)
+			}
 		}
 	}
 	for _, f := range q.Filters {
+		if HasModifier(f.Member) {
+			return nil, fmt.Errorf("can't filter on '%s': filter its measure, or order by it", f.Member)
+		}
 		s, err := schema.member(f.Member)
 		if err != nil {
 			return nil, err
@@ -226,11 +275,12 @@ func resolve(schema Schema, q Query) (*plan, error) {
 		p.segments = append(p.segments, s)
 	}
 	for _, o := range q.Order {
+		o.Member = schema.canonicalMember(o.Member)
 		if !keys[o.Member] {
 			return nil, fmt.Errorf("can't order by '%s': only by a selected member (time dimensions: cube.member.granularity)", o.Member)
 		}
+		p.order = append(p.order, o)
 	}
-	p.order = q.Order
 	if len(p.order) == 0 {
 		p.order = defaultOrder(p)
 	}
@@ -242,15 +292,26 @@ func resolve(schema Schema, q Query) (*plan, error) {
 	return p, nil
 }
 
-// defaultOrder: by the first time dimension, oldest first; else by the first measure, largest first.
+// defaultOrder: by the first time dimension, oldest first; with a panel's year, by the other dimensions
+// then the year (a series per entity); else by the first measure, largest first.
 func defaultOrder(p *plan) []Order {
 	for _, d := range p.dims {
 		if d.kind == KindTime {
 			return []Order{{Member: d.key}}
 		}
 	}
-	if len(p.measures) > 0 {
-		return []Order{{Member: p.measures[0].key, Desc: true}}
+	perEntity := len(p.mods) > 0 && p.mods[0].info.perEntity
+	if i := slices.IndexFunc(p.dims, p.schema.isPanelYear); i >= 0 && !perEntity {
+		var out []Order
+		for _, d := range p.dims {
+			if d.key != p.dims[i].key {
+				out = append(out, Order{Member: d.key})
+			}
+		}
+		return append(out, Order{Member: p.dims[i].key})
+	}
+	if len(p.outputs) > 0 {
+		return []Order{{Member: p.outputs[0], Desc: true}}
 	}
 	return nil
 }
@@ -610,7 +671,7 @@ func (p *plan) columns() []Column {
 		out = append(out, Column{Key: d.key, Title: d.title, Type: d.typ, Format: d.fmt, Kind: d.kind})
 	}
 	for _, m := range p.measures {
-		out = append(out, Column{Key: m.key, Title: m.title, Type: TypeNumber, Format: m.fmt, Kind: KindMeasure})
+		out = append(out, Column{Key: m.key, Title: m.title, Type: TypeNumber, Format: m.fmt, Kind: KindMeasure, Unit: m.unit})
 	}
 	return out
 }
@@ -636,7 +697,11 @@ func (p *plan) from(e *expander, used []string) (string, error) {
 	}
 	joined := map[string]bool{p.root: true}
 	var sb strings.Builder
-	sb.WriteString(source(p.schema[p.root]) + " AS " + Alias(p.root))
+	root, err := p.source(p.root)
+	if err != nil {
+		return "", err
+	}
+	sb.WriteString(root + " AS " + Alias(p.root))
 	for _, ed := range edges {
 		before := len(e.used)
 		on, err := e.render(ed.from, ed.join.SQL, rowLevel)
@@ -649,16 +714,19 @@ func (p *plan) from(e *expander, used []string) (string, error) {
 				return "", fmt.Errorf("the join from '%s' to '%s' uses cube '%s', which isn't joined yet", ed.from, ed.to, c)
 			}
 		}
-		sb.WriteString("\nLEFT JOIN " + source(p.schema[ed.to]) + " AS " + Alias(ed.to) + " ON " + on)
+		src, err := p.source(ed.to)
+		if err != nil {
+			return "", err
+		}
+		sb.WriteString("\nLEFT JOIN " + src + " AS " + Alias(ed.to) + " ON " + on)
 	}
 	return sb.String(), nil
 }
 
 // raw is the query over the cubes' own tables.
-func (p *plan) raw() (Compiled, error) {
+func (p *plan) raw(b *sqlBuilder) (Compiled, error) {
 	e := newExpander(p.schema)
 	e.use(p.root)
-	var b sqlBuilder
 	st := statement{limit: p.limit, order: p.orderBy()}
 	for _, d := range p.dims {
 		expr, err := e.Dimension(d.cube, d.name)
@@ -686,6 +754,14 @@ func (p *plan) raw() (Compiled, error) {
 			st.having = append(st.having, b.condition(expr, f))
 			continue
 		}
+		if p.isGroupFilter(f) {
+			cond, err := p.groupCondition(e, b, f)
+			if err != nil {
+				return Compiled{}, err
+			}
+			st.where = append(st.where, cond)
+			continue
+		}
 		expr, err := e.Dimension(f.member.cube, f.member.name)
 		if err != nil {
 			return Compiled{}, err
@@ -711,9 +787,10 @@ func (p *plan) raw() (Compiled, error) {
 		return Compiled{}, err
 	}
 	st.from = from
+	st.where = append(st.where, p.guardConditions()...)
 	st.group = len(p.dims) > 0
 	if len(b.params) > maxQueryParams {
 		return Compiled{}, fmt.Errorf("too many filter values (%d; at most %d)", len(b.params), maxQueryParams)
 	}
-	return Compiled{SQL: st.String(), Params: b.params, Columns: p.columns()}, nil
+	return Compiled{SQL: st.String(), Params: b.params, Columns: p.columns(), Notes: p.notes}, nil
 }

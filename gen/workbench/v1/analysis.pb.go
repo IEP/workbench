@@ -419,9 +419,10 @@ type CreateAnalysisRequest struct {
 	// The SELECT; may be empty when cell_id is given (the cell's SQL is used).
 	Sql             string          `protobuf:"bytes,3,opt,name=sql,proto3" json:"sql,omitempty"`
 	Materialization Materialization `protobuf:"varint,4,opt,name=materialization,proto3,enum=workbench.v1.Materialization" json:"materialization,omitempty"`
-	CellId          *int64          `protobuf:"varint,5,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The cell it comes from, linked to it. Refused when, in its notebook, the SQL reads other cells.
+	CellId        *int64 `protobuf:"varint,5,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateAnalysisRequest) Reset() {
@@ -539,8 +540,10 @@ type UpdateAnalysisRequest struct {
 	AnalysisId      int64                  `protobuf:"varint,2,opt,name=analysis_id,json=analysisId,proto3" json:"analysis_id,omitempty"`
 	Sql             *string                `protobuf:"bytes,3,opt,name=sql,proto3,oneof" json:"sql,omitempty"`
 	Materialization Materialization        `protobuf:"varint,4,opt,name=materialization,proto3,enum=workbench.v1.Materialization" json:"materialization,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The notebook cell sql comes from (its editor text): refused when, there, it reads other cells.
+	CellId        *int64 `protobuf:"varint,5,opt,name=cell_id,json=cellId,proto3,oneof" json:"cell_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateAnalysisRequest) Reset() {
@@ -599,6 +602,13 @@ func (x *UpdateAnalysisRequest) GetMaterialization() Materialization {
 		return x.Materialization
 	}
 	return Materialization_MATERIALIZATION_UNSPECIFIED
+}
+
+func (x *UpdateAnalysisRequest) GetCellId() int64 {
+	if x != nil && x.CellId != nil {
+		return *x.CellId
+	}
+	return 0
 }
 
 type UpdateAnalysisResponse struct {
@@ -1020,14 +1030,17 @@ const file_workbench_v1_analysis_proto_rawDesc = "" +
 	"\n" +
 	"\b_cell_id\"L\n" +
 	"\x16CreateAnalysisResponse\x122\n" +
-	"\banalysis\x18\x01 \x01(\v2\x16.workbench.v1.AnalysisR\banalysis\"\xc3\x01\n" +
+	"\banalysis\x18\x01 \x01(\v2\x16.workbench.v1.AnalysisR\banalysis\"\xed\x01\n" +
 	"\x15UpdateAnalysisRequest\x12!\n" +
 	"\fworkspace_id\x18\x01 \x01(\x03R\vworkspaceId\x12\x1f\n" +
 	"\vanalysis_id\x18\x02 \x01(\x03R\n" +
 	"analysisId\x12\x15\n" +
 	"\x03sql\x18\x03 \x01(\tH\x00R\x03sql\x88\x01\x01\x12G\n" +
-	"\x0fmaterialization\x18\x04 \x01(\x0e2\x1d.workbench.v1.MaterializationR\x0fmaterializationB\x06\n" +
-	"\x04_sql\"L\n" +
+	"\x0fmaterialization\x18\x04 \x01(\x0e2\x1d.workbench.v1.MaterializationR\x0fmaterialization\x12\x1c\n" +
+	"\acell_id\x18\x05 \x01(\x03H\x01R\x06cellId\x88\x01\x01B\x06\n" +
+	"\x04_sqlB\n" +
+	"\n" +
+	"\b_cell_id\"L\n" +
 	"\x16UpdateAnalysisResponse\x122\n" +
 	"\banalysis\x18\x01 \x01(\v2\x16.workbench.v1.AnalysisR\banalysis\"\xa8\x01\n" +
 	"\x18SetAnalysisStatusRequest\x12!\n" +

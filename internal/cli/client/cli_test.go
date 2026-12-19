@@ -101,6 +101,20 @@ func (s fakeQuery) RunQuery(ctx context.Context, req *connect.Request[v1.RunQuer
 	return nil
 }
 
+func (s fakeQuery) CheckQuery(_ context.Context, req *connect.Request[v1.CheckQueryRequest]) (*connect.Response[v1.CheckQueryResponse], error) {
+	s.f.record("CheckQuery", req.Header(), req.Msg)
+	out := &v1.CheckQueryResponse{}
+	if strings.Contains(req.Msg.Sql, "regoin") {
+		line, col := int32(2), int32(8)
+		out.Problems = []*v1.QueryProblem{{Kind: "Binder", Message: `Referenced column "regoin" not found`, Line: &line, Column: &col, Length: 6}}
+	}
+	if strings.Contains(req.Msg.Sql, "orders") {
+		line, col := int32(1), int32(15)
+		out.Problems = append(out.Problems, &v1.QueryProblem{Kind: "Warning", Message: "'orders' is a table: cell 41 (orders) above has the same name and isn't read (rename the cell to read it)", Line: &line, Column: &col, Length: 6})
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (s fakeQuery) ExportQuery(_ context.Context, req *connect.Request[v1.ExportQueryRequest], stream *connect.ServerStream[v1.ExportQueryResponse]) error {
 	s.f.record("ExportQuery", req.Header(), req.Msg)
 	if err := stream.Send(&v1.ExportQueryResponse{Event: &v1.ExportQueryResponse_Header{Header: &v1.ExportHeader{Filename: "result." + req.Msg.Format}}}); err != nil {
@@ -185,6 +199,21 @@ func (s fakeNotebooks) MoveNotebook(_ context.Context, req *connect.Request[v1.M
 	return connect.NewResponse(&v1.MoveNotebookResponse{Notebook: &v1.Notebook{Id: 12}}), nil
 }
 
+func (s fakeNotebooks) GetCellDependencies(_ context.Context, req *connect.Request[v1.GetCellDependenciesRequest]) (*connect.Response[v1.GetCellDependenciesResponse], error) {
+	s.f.record("GetCellDependencies", req.Header(), req.Msg)
+	if req.Msg.NotebookId != 12 {
+		return connect.NewResponse(&v1.GetCellDependenciesResponse{Cells: []*v1.CellDependencies{{CellId: 50}}}), nil
+	}
+	bad := "Cell 42 reads 'later', which is cell 43 (later) below it"
+	return connect.NewResponse(&v1.GetCellDependenciesResponse{Cells: []*v1.CellDependencies{
+		{CellId: 41, Conflicts: []*v1.CellNameConflict{{Name: "orders", Kind: "table", ReadBy: []int64{42}}}},
+		{
+			CellId: 42, Reads: []*v1.CellRead{{CellId: 41, Name: "by_country"}}, Error: &bad,
+			Warnings: []string{"'orders' is a table: cell 41 (orders) above has the same name and isn't read (rename the cell to read it)"},
+		},
+	}}), nil
+}
+
 type fakeImports struct {
 	workbenchv1connect.UnimplementedImportServiceHandler
 	f *fakeServer
@@ -249,6 +278,17 @@ func (s fakeCatalog) SetTableNote(_ context.Context, req *connect.Request[v1.Set
 	return connect.NewResponse(&v1.SetTableNoteResponse{Table: &v1.TableDetail{Name: req.Msg.Table}}), nil
 }
 
+func (s fakeCatalog) SearchWorkspace(_ context.Context, req *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error) {
+	s.f.record("SearchWorkspace", req.Header(), req.Msg)
+	return connect.NewResponse(&v1.SearchWorkspaceResponse{Hits: []*v1.SearchHit{
+		{Kind: v1.SearchHitKind_SEARCH_HIT_KIND_COLUMN, Title: "ei_series.sheet", Table: "ei_series", Column: "sheet"},
+		{
+			Kind: v1.SearchHitKind_SEARCH_HIT_KIND_CELL, Id: 12, Snippet: "FROM read_xlsx('ei.xlsx', sheet = 'CO2 from Energy')",
+			Line: 2, NotebookId: 3, NotebookTitle: "Emissions", CellPosition: 1, CellKind: v1.CellKind_CELL_KIND_SQL,
+		},
+	}}), nil
+}
+
 func (s fakeCatalog) GetTable(_ context.Context, req *connect.Request[v1.GetTableRequest]) (*connect.Response[v1.GetTableResponse], error) {
 	s.f.record("GetTable", req.Header(), req.Msg)
 	return connect.NewResponse(&v1.GetTableResponse{Table: &v1.TableDetail{
@@ -270,6 +310,7 @@ func newFakeServer(t *testing.T) (*fakeServer, *httptest.Server) {
 	mux.Handle(workbenchv1connect.NewImportServiceHandler(fakeImports{f: f}))
 	mux.Handle(workbenchv1connect.NewAnalysisServiceHandler(fakeAnalyses{f: f}))
 	mux.Handle(workbenchv1connect.NewCatalogServiceHandler(fakeCatalog{f: f}))
+	mux.Handle(workbenchv1connect.NewEntityServiceHandler(fakeEntities{f: f}))
 	mux.HandleFunc("POST /api/workspaces/{id}/uploads", func(w http.ResponseWriter, r *http.Request) {
 		_, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		part, err := multipart.NewReader(r.Body, params["boundary"]).NextPart()
@@ -383,6 +424,31 @@ func TestQueryRun(t *testing.T) {
 	}
 }
 
+func TestQueryCheck(t *testing.T) {
+	f, srv := newFakeServer(t)
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "query", "check", "--cell", "42", "SELECT region FROM paid")
+	if err != nil || out != "ok\n" {
+		t.Fatalf("valid: %q %v", out, err)
+	}
+	if got := f.request("CheckQuery").(*v1.CheckQueryRequest); got.GetCellId() != 42 || got.Sql != "SELECT region FROM paid" {
+		t.Errorf("request: %v", got)
+	}
+	_, _, err = runCLI(t, srv, "SELECT 1,\nSELECT regoin FROM t", "-w", "sales", "query", "check", "-")
+	if ExitCode(err) != ExitFailure || err.Error() != `2:8: Binder: Referenced column "regoin" not found` {
+		t.Errorf("problem: %v (exit %d)", err, ExitCode(err))
+	}
+	// A warning is said, on stderr, but the SQL runs: ok, exit 0.
+	out, errOut, err := runCLI(t, srv, "", "-w", "sales", "query", "check", "--cell", "42", "SELECT * FROM orders")
+	if err != nil || out != "ok\n" || !strings.Contains(errOut, "warning: 1:15: Warning: 'orders' is a table") {
+		t.Errorf("warning: %q %q %v", out, errOut, err)
+	}
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "--json", "query", "check", "SELECT regoin")
+	// protojson varies its spacing from build to build.
+	if ExitCode(err) != ExitFailure || !strings.Contains(strings.Join(strings.Fields(out), ""), `"line":2`) {
+		t.Errorf("json: %q %v", out, err)
+	}
+}
+
 func TestQueryExport(t *testing.T) {
 	f, srv := newFakeServer(t)
 	dir := t.TempDir()
@@ -479,6 +545,28 @@ func TestNotebookCommands(t *testing.T) {
 	if got := f.request("RunQuery").(*v1.RunQueryRequest); got.GetLimit() != uiCellRows {
 		t.Errorf("cell run limit %d, want %d", got.GetLimit(), uiCellRows)
 	}
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "cells", "reads", "12")
+	if err != nil || f.request("GetCellDependencies").(*v1.GetCellDependenciesRequest).NotebookId != 12 ||
+		!strings.Contains(out, "41    -") || !strings.Contains(out, "42    by_country (cell 41), error: Cell 42 reads 'later'") ||
+		!strings.Contains(out, ", warning: 'orders' is a table: cell 41 (orders) above") {
+		t.Errorf("cells reads: %v\n%s", err, out)
+	}
+
+	// Every notebook of the workspace; notebook 13 has none.
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "cells", "conflicts")
+	if err != nil || !strings.Contains(out, "NOTEBOOK") || strings.Count(out, "\n") != 2 ||
+		!strings.Contains(strings.Join(strings.Fields(out), " "), "12 Revenue 41 1 orders table cells 42") {
+		t.Errorf("cells conflicts: %v\n%s", err, out)
+	}
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "--json", "cells", "conflicts", "Scratch")
+	if err != nil || strings.TrimSpace(out) != "[]" || f.request("GetCellDependencies").(*v1.GetCellDependenciesRequest).NotebookId != 13 {
+		t.Errorf("cells conflicts Scratch: %v\n%s", err, out)
+	}
+	out, _, err = runCLI(t, srv, "", "-w", "sales", "--json", "cells", "conflicts", "12")
+	if err != nil || !strings.Contains(strings.Join(strings.Fields(out), ""), `"cellId":41,"position":1,"name":"orders","kind":"table","readBy":[42]`) {
+		t.Errorf("cells conflicts --json: %v\n%s", err, out)
+	}
+
 	f.rows = []string{`["DE"]`, `["FR"]`, `["IT"]`}
 	out, errOut, err := runCLI(t, srv, "", "-w", "sales", "cells", "run", "12", "41", "--limit", "2")
 	if err != nil {
@@ -823,5 +911,25 @@ func TestImportsFileUnreadable(t *testing.T) {
 	_, _, err := runCLI(t, srv, "", "-w", "sales", "imports", "file", t.TempDir())
 	if err == nil || ExitCode(err) == ExitUnavailable || !strings.Contains(err.Error(), "read the file") {
 		t.Fatalf("got %v (exit code %d)", err, ExitCode(err))
+	}
+}
+
+func TestSearch(t *testing.T) {
+	f, srv := newFakeServer(t)
+	out, _, err := runCLI(t, srv, "", "-w", "sales", "search", "CO2 from Energy", "sheet", "-n", "5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.request("SearchWorkspace").(*v1.SearchWorkspaceRequest); got.Query != `"CO2 from Energy" sheet` || got.Limit != 5 {
+		t.Errorf("request %v", got)
+	}
+	want := "column    ei_series.sheet\n" +
+		"cell      cell 12, #2 in notebook 3 \"Emissions\"\n" +
+		"          2: FROM read_xlsx('ei.xlsx', sheet = 'CO2 from Energy')\n"
+	if out != want {
+		t.Errorf("output %q, want %q", out, want)
+	}
+	if _, _, err := runCLI(t, srv, "", "-w", "sales", "search"); err == nil {
+		t.Errorf("no query: %v", err)
 	}
 }

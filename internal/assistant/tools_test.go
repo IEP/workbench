@@ -11,11 +11,16 @@ import (
 	"github.com/guregu/null/v6"
 
 	"github.com/IEP/workbench/internal/analysis"
+	"github.com/IEP/workbench/internal/apperr"
 	"github.com/IEP/workbench/internal/config"
+	"github.com/IEP/workbench/internal/cube"
 	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/query"
+	"github.com/IEP/workbench/internal/refresh"
+	"github.com/IEP/workbench/internal/registry"
 	"github.com/IEP/workbench/internal/store"
+	"github.com/IEP/workbench/internal/workspace"
 )
 
 func TestToolCallsCheckedBeforeAnythingRuns(t *testing.T) {
@@ -101,7 +106,7 @@ func TestToolsReadOnly(t *testing.T) {
 	}
 	queries := query.NewService(engine, cfg)
 	sources := store.NewDataSourceRepo(db)
-	tools := NewTools(queries, analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db), store.NewCubeRepo(db), store.NewTableNoteRepo(db)), nil, nil)
+	tools := NewTools(queries, analysis.NewCatalog(engine, sources, store.NewAnalysisRepo(db), store.NewCubeRepo(db), store.NewTableNoteRepo(db), store.NewReferenceRepo(db)), nil, nil, nil, nil, nil)
 	owner := entities.WorkspaceAccess{Workspace: entities.Workspace{ID: id}, Role: entities.RoleOwner}
 	if _, err := queries.RunSmall(ctx, owner, "CREATE TABLE ai_orders AS SELECT * FROM (VALUES ('North', 10), ('South', 5)) v(region, amount)", nil); err != nil {
 		t.Fatal(err)
@@ -189,5 +194,84 @@ func TestToolsReadOnly(t *testing.T) {
 		"kind": "chart", "content": "SELECT region, sum(amount) AS total FROM ai_orders GROUP BY region", "labels": map[string]any{"region": "Region"},
 	}); !out.Error || !strings.Contains(out.Content, "Can't label region") {
 		t.Errorf("label of an unplotted column: %+v", out)
+	}
+}
+
+type noImports struct{}
+
+func (noImports) RefreshSource(context.Context, entities.WorkspaceAccess, int64) (entities.DataSource, error) {
+	return entities.DataSource{}, apperr.Invalid("no imports here")
+}
+
+// TestCubeToolsReportTheQueryThatRan: query_cube hands the normalized query, with the row limit it ran
+// with, to the sink, so the person can see and re-run exactly what the answer came from.
+func TestCubeToolsReportTheQueryThatRan(t *testing.T) {
+	ctx := context.Background()
+	cfg := &config.Config{
+		DataDir: t.TempDir(),
+		DuckDB:  config.DuckDB{MemoryLimitBytes: 256 << 20, Threads: 2, IdleClose: time.Hour, MaxExecutionTimeSeconds: 60},
+		Query:   config.Query{MaxResultRows: 1000, MaxExecutionTimeSeconds: 30, MaxExportRows: 100, MaxExportBytes: 1 << 20, WarnRows: 50},
+	}
+	log := slog.New(slog.DiscardHandler)
+	engine := duck.New(cfg, log)
+	t.Cleanup(func() { _ = engine.Shutdown(context.Background()) })
+	db, err := store.Open(ctx, filepath.Join(t.TempDir(), "wb.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	users, workspaces := store.NewUserRepo(db), store.NewWorkspaceRepo(db)
+	uid, err := users.Create(ctx, entities.User{Username: "kim", CreatedAt: entities.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wss := workspace.NewService(db.Tx(), workspaces, users, engine, log)
+	ws, err := wss.CreateFor(ctx, uid, "Test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources, analyses, cubeRepo := store.NewDataSourceRepo(db), store.NewAnalysisRepo(db), store.NewCubeRepo(db)
+	catalog := analysis.NewCatalog(engine, sources, analyses, cubeRepo, store.NewTableNoteRepo(db), store.NewReferenceRepo(db))
+	deps := analysis.NewDependencies(engine)
+	an := analysis.NewService(engine, cfg, deps, catalog, db.Tx(), analyses, sources, store.NewCellRepo(db), workspace.NewTableLocks())
+	r := refresh.NewRefresher(an, analyses, sources, users, wss, noImports{}, db.Tx(), log)
+	t.Cleanup(func() { _ = r.Wait(context.Background()) })
+	reg := registry.NewService(engine, catalog, store.NewEntityRepo(db), db.Tx())
+	cubes := cube.NewService(cubeRepo, analyses, an, catalog, deps, r, db.Tx(), reg)
+	t.Cleanup(func() { _ = cubes.Stop(context.Background()) })
+	queries := query.NewService(engine, cfg)
+	tools := NewTools(queries, catalog, cubes, nil, nil, nil, nil)
+
+	owner := entities.WorkspaceAccess{Workspace: ws, UserID: uid, Role: entities.RoleOwner}
+	viewer := owner
+	viewer.Role = entities.RoleViewer
+	if has, err := tools.HasCubes(ctx, viewer); err != nil || has {
+		t.Fatalf("cubes before any: %v %v", has, err)
+	}
+	if _, err := queries.RunSmall(ctx, owner, "CREATE TABLE orders AS SELECT * FROM (VALUES ('North', 10), ('South', 5), ('North', 1)) v(region, amount)", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cubes.Create(ctx, owner, "name: orders\nsql_table: orders\ndimensions:\n  - {name: region, sql: region, type: string}\n"+
+		"measures:\n  - {name: revenue, sql: amount, type: sum}\n"); err != nil {
+		t.Fatal(err)
+	}
+	if has, err := tools.HasCubes(ctx, viewer); err != nil || !has {
+		t.Fatalf("cubes: %v %v", has, err)
+	}
+	ev := &events{}
+	out, err := tools.Run(ctx, viewer, ToolCall{Name: "query_cube", Input: map[string]any{
+		"measures": []any{"orders.revenue"}, "dimensions": []any{"orders.region"},
+		"order": []any{map[string]any{"member": "orders.region"}}, "limit": 7.0,
+	}}, ev)
+	if err != nil || out.Error || !strings.HasPrefix(out.Content, "orders.region\torders.revenue\nNorth\t11\nSouth\t5") {
+		t.Fatalf("query_cube: %+v %v", out, err)
+	}
+	if len(ev.cube) != 1 || ev.cube[0] != `{"measures":["orders.revenue"],"dimensions":["orders.region"],"order":[{"member":"orders.region"}],"limit":7}` {
+		t.Errorf("cube query: %v", ev.cube)
+	}
+	// A query that fails reports nothing.
+	ev = &events{}
+	if out, _ := tools.Run(ctx, viewer, ToolCall{Name: "query_cube", Input: map[string]any{"measures": []any{"orders.nope"}}}, ev); !out.Error || len(ev.cube) != 0 {
+		t.Errorf("bad query: %+v %v", out, ev.cube)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/IEP/workbench/internal/analysis"
 	"github.com/IEP/workbench/internal/assistant"
 	"github.com/IEP/workbench/internal/auth"
+	"github.com/IEP/workbench/internal/checks"
 	"github.com/IEP/workbench/internal/cli/client"
 	"github.com/IEP/workbench/internal/config"
 	"github.com/IEP/workbench/internal/cube"
@@ -20,7 +21,10 @@ import (
 	"github.com/IEP/workbench/internal/live"
 	"github.com/IEP/workbench/internal/notebook"
 	"github.com/IEP/workbench/internal/query"
+	"github.com/IEP/workbench/internal/reference"
 	"github.com/IEP/workbench/internal/refresh"
+	"github.com/IEP/workbench/internal/registry"
+	"github.com/IEP/workbench/internal/search"
 	"github.com/IEP/workbench/internal/server"
 	"github.com/IEP/workbench/internal/server/rpc"
 	"github.com/IEP/workbench/internal/store"
@@ -94,7 +98,11 @@ func Modules(configFile string, useHome bool) fx.Option {
 		query.Module,
 		notebook.Module,
 		analysis.Module,
+		search.Module,
+		reference.Module,
+		registry.Module,
 		refresh.Module,
+		checks.Module,
 		cube.Module,
 		ingest.Module,
 		assistant.Module,

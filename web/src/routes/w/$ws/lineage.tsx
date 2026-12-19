@@ -4,9 +4,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { Graph, layout } from '@dagrejs/dagre'
-import { AlertTriangleIcon, ArchiveIcon, BadgeCheckIcon, BoxIcon, CloudIcon, DatabaseIcon, EyeIcon, TableIcon, WorkflowIcon } from 'lucide-react'
-import type { LineageNode } from '@/lib/api'
-import { lineageQuery } from '@/lib/queries'
+import { AlertTriangleIcon, ArchiveIcon, BadgeCheckIcon, BoxIcon, CloudIcon, DatabaseIcon, EyeIcon, ShieldAlertIcon, ShieldCheckIcon, TableIcon, WorkflowIcon } from 'lucide-react'
+import type { DataCheck, LineageNode } from '@/lib/api'
+import { checksQuery, lineageQuery } from '@/lib/queries'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from '@/components/ui/empty'
 import { Spinner } from '@/components/ui/spinner'
@@ -32,7 +32,26 @@ const KIND: Record<LineageNode['kind'], { icon: typeof TableIcon; label: string;
   missing: { icon: AlertTriangleIcon, label: 'missing', className: 'border-dashed border-destructive/60' },
 }
 
-type Data = LineageNode & { focused: boolean; dimmed: boolean }
+/** A table's checks at a glance: failing if any fails or couldn't run, passing if all that ran pass. */
+type Checks = { state: 'failing' | 'passing'; title: string }
+type Data = LineageNode & { focused: boolean; dimmed: boolean; checks: Checks | null }
+
+/** By lowercased table name. Checks that haven't run yet don't count. */
+function checksByTable(checks: DataCheck[]) {
+  const by = new Map<string, { failing: string[]; passing: number }>()
+  for (const c of checks) {
+    const s = c.latest?.status
+    if (!c.definition || !s) continue
+    const key = c.definition.table.toLowerCase()
+    const t = by.get(key) ?? { failing: [], passing: 0 }
+    if (s === 'pass') t.passing++
+    else t.failing.push(`${c.description}${s === 'error' ? ' (couldn’t run)' : ''}`)
+    by.set(key, t)
+  }
+  return new Map<string, Checks>([...by].map(([k, t]) => [k, t.failing.length
+    ? { state: 'failing', title: `Failing checks:\n${t.failing.join('\n')}` }
+    : { state: 'passing', title: `${t.passing} check${t.passing === 1 ? '' : 's'} passing` }]))
+}
 
 function LineageCard({ data }: NodeProps<Node<Data>>) {
   const k = KIND[data.kind]
@@ -51,8 +70,15 @@ function LineageCard({ data }: NodeProps<Node<Data>>) {
       <div className="flex items-center gap-1.5">
         <k.icon className="size-3.5 shrink-0 text-muted-foreground" />
         <span className="truncate font-mono text-[12.5px] font-medium">{data.label}</span>
+        {data.checks && (
+          <span className="ml-auto shrink-0" title={data.checks.title}>
+            {data.checks.state === 'failing'
+              ? <ShieldAlertIcon className="size-3.5 text-destructive" aria-label="failing checks" />
+              : <ShieldCheckIcon className="size-3.5 text-muted-foreground" aria-label="checks passing" />}
+          </span>
+        )}
         {data.status && (
-          <span className="ml-auto shrink-0" title={data.status === 'certified' ? 'Certified' : 'Deprecated'}>
+          <span className={cn('shrink-0', !data.checks && 'ml-auto')} title={data.status === 'certified' ? 'Certified' : 'Deprecated'}>
             {data.status === 'certified'
               ? <BadgeCheckIcon className="size-3.5 text-run" aria-label="certified" />
               : <ArchiveIcon className="size-3.5 text-destructive" aria-label="deprecated" />}
@@ -97,9 +123,13 @@ function LineagePage() {
   const { focus } = Route.useSearch()
   const navigate = useNavigate({ from: '/w/$ws/lineage' })
   const { data, isLoading } = useQuery(lineageQuery(workspace.id))
+  const { data: checks } = useQuery(checksQuery(workspace.id))
 
   const { nodes, edges } = useMemo(() => {
     if (!data) return { nodes: [] as Node<Data>[], edges: [] as Edge[] }
+    const byTable = checksByTable(checks ?? [])
+    const checked = (n: LineageNode) =>
+      n.kind === 'cube' || n.kind === 'external' || n.kind === 'missing' ? null : (byTable.get(n.id.toLowerCase()) ?? null)
     const near = focus && data.nodes.some((n) => n.id === focus) ? connected(focus, data.edges) : null
     const g = new Graph()
     g.setGraph({ rankdir: 'LR', nodesep: 24, ranksep: 70 })
@@ -114,7 +144,7 @@ function LineagePage() {
           id: n.id,
           type: 'card',
           position: { x: p.x - W / 2, y: p.y - H / 2 },
-          data: { ...n, focused: n.id === focus, dimmed: !!near && !near.has(n.id) },
+          data: { ...n, focused: n.id === focus, dimmed: !!near && !near.has(n.id), checks: checked(n) },
           draggable: true,
         }
       }),
@@ -127,7 +157,7 @@ function LineagePage() {
         style: { opacity: near && !(near.has(e.from) && near.has(e.to)) ? 0.25 : 1 },
       })),
     }
-  }, [data, focus])
+  }, [data, focus, checks])
 
   return (
     <div className="flex h-full flex-col">

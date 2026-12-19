@@ -26,6 +26,13 @@ service QueryService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
 
+  // What keeps SQL from running, found without running it: it's parsed and bound (its tables, columns
+  // and functions resolved) as RunQuery would with the caller's role, in a read-only session. Problems
+  // are the response, not an error; none means it would start. For editors that check as people type.
+  rpc CheckQuery(CheckQueryRequest) returns (CheckQueryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // Stops a running query of this workspace.
   rpc CancelQuery(CancelQueryRequest) returns (CancelQueryResponse);
 }
@@ -37,7 +44,8 @@ message RunQueryRequest {
   optional int64 limit = 3;
   // Client-chosen id ([A-Za-z0-9-], up to 64) to cancel with.
   optional string query_id = 4;
-  // The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs.
+  // The notebook cell the SQL comes from. Its complete result is kept, for cached_only runs. A SQL cell's
+  // SQL may read SQL cells above it by name (FROM revenue_by_region): those run as CTEs of the statement.
   optional int64 cell_id = 5;
   // Values for {name:Type} placeholders (Type a DuckDB type: {region:VARCHAR}, {since:DATE}), by name.
   // Each is cast to its type.
@@ -91,6 +99,8 @@ message ExportQueryRequest {
   optional string filename = 4;
   optional string query_id = 5;
   map<string, string> params = 6;
+  // The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+  optional int64 cell_id = 7;
 }
 
 message ExportQueryResponse {
@@ -113,6 +123,8 @@ message EstimateQueryRequest {
   int64 workspace_id = 1;
   string sql = 2;
   map<string, string> params = 3;
+  // The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+  optional int64 cell_id = 4;
 }
 
 message TableEstimate {
@@ -131,6 +143,33 @@ message EstimateQueryResponse {
   bool large = 3;
   repeated TableEstimate tables = 4;
   optional string note = 5;
+}
+
+message CheckQueryRequest {
+  int64 workspace_id = 1;
+  // {name:Type} placeholders need no values.
+  string sql = 2;
+  // The notebook cell the SQL comes from: cells it reads by name are compiled in, as in RunQuery.
+  optional int64 cell_id = 3;
+}
+
+message CheckQueryResponse {
+  // At most one error today (DuckDB stops at the first), and any warnings.
+  repeated QueryProblem problems = 1;
+}
+
+message QueryProblem {
+  // DuckDB's kind of error (Parser, Binder, Catalog…), Invalid / Forbidden for the workbench's own
+  // refusals (one statement at a time, viewers run SELECT only, a cell read wrongly), or Warning for
+  // what runs but likely not as meant (a cell above named like a table the SQL reads: the table wins).
+  string kind = 1;
+  // DuckDB's message with its hints ("Candidate bindings: …"), without the LINE marker.
+  string message = 2;
+  // Where it is in the SQL sent: 1-based line and column, and its length, in characters (Unicode code
+  // points). Unset when unknown, or when it is in a cell the SQL reads.
+  optional int32 line = 3;
+  optional int32 column = 4;
+  int32 length = 5;
 }
 
 message CancelQueryRequest {

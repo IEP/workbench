@@ -32,7 +32,7 @@ func startProxy(rule AddressRule) (*proxy, error) {
 	if err != nil {
 		return nil, err
 	}
-	dialer := checkedDialer(rule)
+	dialer := CheckedDialer(rule)
 	p := &proxy{ln: ln, dial: dialer.DialContext, tunnels: map[net.Conn]struct{}{}}
 	p.forward = &http.Transport{Proxy: nil, DialContext: p.dialChecked, ResponseHeaderTimeout: 60 * time.Second}
 	p.srv = &http.Server{Handler: p, ReadHeaderTimeout: 10 * time.Second}
@@ -45,7 +45,7 @@ func (p *proxy) Addr() string { return p.ln.Addr().String() }
 
 func (p *proxy) dialChecked(ctx context.Context, network, addr string) (net.Conn, error) {
 	c, err := p.dial(ctx, network, addr)
-	if errors.Is(err, errPrivate) {
+	if errors.Is(err, ErrPrivate) {
 		p.refused.Store(true)
 	}
 	return c, err
@@ -80,7 +80,7 @@ func (p *proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *proxy) fail(w http.ResponseWriter, err error) {
-	if errors.Is(err, errPrivate) {
+	if errors.Is(err, ErrPrivate) {
 		http.Error(w, "destination refused: private address", http.StatusForbidden)
 		return
 	}

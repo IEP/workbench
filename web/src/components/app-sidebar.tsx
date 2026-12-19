@@ -3,11 +3,11 @@ import { Link, useMatchRoute, useNavigate, useParams, useRouter } from '@tanstac
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BoxIcon, ChevronRightIcon, ChevronsUpDownIcon, DatabaseIcon, EyeIcon, FilePlusIcon, FileTextIcon, FolderIcon, FolderOpenIcon,
-  FolderPlusIcon, GitForkIcon, HomeIcon, KeyRoundIcon, LogOutIcon, MoreHorizontalIcon, PlusIcon, ShieldIcon, SquareFunctionIcon, TableIcon,
+  FolderPlusIcon, GitForkIcon, HomeIcon, GlobeIcon, KeyRoundIcon, LogOutIcon, MoreHorizontalIcon, PlusIcon, SearchIcon, ShieldIcon, SquareFunctionIcon, TableIcon,
   TerminalSquareIcon, TriangleAlertIcon, UploadIcon, UsersIcon, WorkflowIcon,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type NotebookSummary, type Session, type TableInfo, type Workspace } from '@/lib/api'
+import { api, type NotebookSummary, type Session, type TableInfo, type Workspace, userTables } from '@/lib/api'
 import { cubesQuery, tablesQuery } from '@/lib/queries'
 import type { FolderNode } from '@/lib/folders'
 import { FolderMenuContent, NotebookMenuContent } from '@/components/notebook/folders'
@@ -25,9 +25,16 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { cn, formatCount } from '@/lib/utils'
+import { modKey } from '@/lib/keys'
 
-export function AppSidebar({ workspace, session, onResize }: { workspace: Workspace; session: Session; onResize: (px: number) => void }) {
+export function AppSidebar({ workspace, session, onResize, onSearch }: {
+  workspace: Workspace
+  session: Session
+  onResize: (px: number) => void
+  onSearch: () => void
+}) {
   const { setOpenMobile } = useSidebar()
   const router = useRouter()
   // On a phone the sidebar is a sheet over the page: get it out of the way once something is opened.
@@ -38,7 +45,7 @@ export function AppSidebar({ workspace, session, onResize }: { workspace: Worksp
         <WorkspaceSwitcher current={workspace} workspaces={session.workspaces} />
       </SidebarHeader>
       <SidebarContent>
-        <Destinations wsId={workspace.id} />
+        <Destinations wsId={workspace.id} onSearch={onSearch} />
         <Notebooks />
         <SemanticModels wsId={workspace.id} canEdit={workspace.role !== 'viewer'} />
         <Tables wsId={workspace.id} />
@@ -58,15 +65,23 @@ const DESTINATIONS = [
   { to: '/w/$ws/explore', label: 'Explore', icon: BoxIcon },
   { to: '/w/$ws/lineage', label: 'Lineage', icon: GitForkIcon },
   { to: '/w/$ws/macros', label: 'Macros', icon: SquareFunctionIcon },
+  { to: '/w/$ws/entities', label: 'Entities', icon: GlobeIcon },
   { to: '/w/$ws/settings', label: 'Members & settings', icon: UsersIcon },
 ] as const
 
-function Destinations({ wsId }: { wsId: number }) {
+function Destinations({ wsId, onSearch }: { wsId: number; onSearch: () => void }) {
   const matchRoute = useMatchRoute()
   const params = { ws: String(wsId) }
   return (
     <SidebarGroup>
       <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton tooltip={`Search (${modKey} K)`} onClick={onSearch}>
+            <SearchIcon />
+            <span>Search</span>
+            <KbdGroup className="ml-auto group-data-[collapsible=icon]:hidden"><Kbd>{modKey}</Kbd><Kbd>K</Kbd></KbdGroup>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
         {DESTINATIONS.map((d) => (
           <SidebarMenuItem key={d.to}>
             <SidebarMenuButton asChild tooltip={d.label} isActive={!!matchRoute({ to: d.to, params, fuzzy: !('exact' in d) })}>
@@ -222,7 +237,8 @@ function SemanticModels({ wsId, canEdit }: { wsId: number; canEdit: boolean }) {
 const TABLE_ICON = { source: DatabaseIcon, analysis: WorkflowIcon, view: EyeIcon, table: TableIcon } as const
 
 function Tables({ wsId }: { wsId: number }) {
-  const { data = [], isSuccess } = useQuery(tablesQuery(wsId))
+  const { data: all = [], isSuccess } = useQuery(tablesQuery(wsId))
+  const data = userTables(all)
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel>Tables</SidebarGroupLabel>

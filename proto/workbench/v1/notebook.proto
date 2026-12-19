@@ -53,6 +53,13 @@ service NotebookService {
   // Changes a chart cell; unset fields stay as they are. Columns are checked as in CreateChart.
   rpc UpdateChart(UpdateChartRequest) returns (UpdateChartResponse);
 
+  // Which SQL cells each SQL cell reads by name (FROM revenue_by_region), from their parse trees: a cell
+  // reads SQL cells above it by name or key (a plain identifier, any case), except a name a table (or
+  // view) has too: the table wins, and the cell gets a warning.
+  rpc GetCellDependencies(GetCellDependenciesRequest) returns (GetCellDependenciesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+
   // Saved cell states, newest first: before each edit (a person's autosave bursts count once) and delete.
   rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -342,4 +349,42 @@ message RestoreRevisionRequest {
 
 message RestoreRevisionResponse {
   Cell cell = 1;
+}
+
+message GetCellDependenciesRequest {
+  int64 workspace_id = 1;
+  int64 notebook_id = 2;
+}
+
+message GetCellDependenciesResponse {
+  // One per SQL cell, by position.
+  repeated CellDependencies cells = 1;
+}
+
+message CellDependencies {
+  int64 cell_id = 1;
+  // The cells it reads directly, in the order its SQL names them.
+  repeated CellRead reads = 2;
+  // Why its names don't resolve: one is ambiguous or names a cell below it.
+  optional string error = 3;
+  // Names it reads that a cell above has but a table (or view) has too: it reads the table, not the
+  // cell. One sentence each, saying to rename the cell to read it.
+  repeated string warnings = 4;
+  // Its own names (name or key) that a table or view has too: the cells below read the table by them.
+  repeated CellNameConflict conflicts = 5;
+}
+
+message CellNameConflict {
+  // The name, lowercased.
+  string name = 1;
+  // What has it too: table or view.
+  string kind = 2;
+  // The SQL cells below that read the name, and so read the table.
+  repeated int64 read_by = 3;
+}
+
+message CellRead {
+  int64 cell_id = 1;
+  // The name it reads the cell by, lowercased.
+  string name = 2;
 }

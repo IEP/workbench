@@ -13,7 +13,7 @@ import { openInConsole } from '@/lib/console-store'
 import { useEffectiveChart } from '@/lib/use-effective-chart'
 import { MemberPicker, QueryControls } from '@/components/cube/query-builder'
 import { BuilderModeToggle, MemberPalette, QueryShelves } from '@/components/cube/query-shelves'
-import { PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
+import { CubeNotes, PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
 import { ResultGrid } from '@/components/result-grid'
 import { QueryStatus } from '@/components/query-status'
 import { ExportMenu } from '@/components/export-menu'
@@ -159,6 +159,7 @@ function Explorer({ wsId, canEdit, cubes }: { wsId: number; canEdit: boolean; cu
             <QueryStatus result={result} />
             {changed && !running && <span className="text-xs text-muted-foreground">The query changed: run it to update</span>}
             {result.status !== 'idle' && <PreAggregationBadge compiled={lastRun} />}
+            {result.status !== 'idle' && <CubeNotes compiled={lastRun} />}
             <div className="ml-auto flex items-center gap-1">
               <Toggle size="sm" className="h-8 gap-1 px-2 text-xs" pressed={showSql} onPressedChange={setShowSql} disabled={empty}>
                 <CodeIcon className="size-3.5" /> Show SQL

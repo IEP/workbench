@@ -160,12 +160,23 @@ type CubeCell struct {
 	Content string
 }
 
-// AIThread is an assistant conversation, one per notebook and user (or free-standing).
+// AIMode is what the assistant may do in a thread.
+type AIMode string
+
+const (
+	// AIModeNotebook offers every read-only tool, and cells proposed for the notebook.
+	AIModeNotebook AIMode = "notebook"
+	// AIModeCubes answers only by querying cubes and proposes nothing (viewers always get it).
+	AIModeCubes AIMode = "cubes"
+)
+
+// AIThread is an assistant conversation, one per notebook (or free-standing), user and mode.
 type AIThread struct {
 	ID          int64
 	WorkspaceID int64
 	NotebookID  null.Int
 	UserID      int64
+	Mode        AIMode
 	// What the UI shows, as JSON.
 	Transcript []byte
 	// The provider's own message list, replayed while NativeFor (provider/model) continues the thread.

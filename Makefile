@@ -43,7 +43,6 @@ install: ui extensions
 ## ui: the web UI into web/dist (embedded by the next Go build)
 ui:
 	cd web && bun install --frozen-lockfile && bun run build
-	@touch web/dist/.gitkeep
 
 ## extensions: the DuckDB extensions remote imports load (httpfs, postgres_scanner, mysql_scanner), gzipped,
 ## into internal/duck/extensions/<platform> for the next Go build to embed. Downloaded once; `make clean`

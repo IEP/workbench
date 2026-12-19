@@ -16,6 +16,7 @@ import (
 type Thread struct {
 	ID         int64
 	NotebookID null.Int
+	Mode       entities.AIMode
 	Messages   []Entry
 }
 
@@ -35,6 +36,8 @@ type ToolUse struct {
 	Input   map[string]any `json:"input"`
 	OK      null.Bool      `json:"ok,omitzero"`
 	Summary null.String    `json:"summary,omitzero"`
+	// The cube query a query_cube call ran, as JSON with its row limit.
+	CubeQuery null.String `json:"cubeQuery,omitzero"`
 }
 
 // Proposal is a cell the assistant suggests. Kind chart is a query plus a chart of its result; kind
@@ -59,7 +62,7 @@ type Chart struct {
 
 func threadOf(t entities.AIThread) (Thread, error) {
 	msgs, err := parseTranscript(t.Transcript)
-	return Thread{ID: t.ID, NotebookID: t.NotebookID, Messages: msgs}, err
+	return Thread{ID: t.ID, NotebookID: t.NotebookID, Mode: t.Mode, Messages: msgs}, err
 }
 
 func parseTranscript(b []byte) ([]Entry, error) {
@@ -107,6 +110,13 @@ func (r *recorder) Proposal(p Proposal) {
 func (r *recorder) Notice(text string) {
 	r.entry.Notices = append(r.entry.Notices, text)
 	r.out.Notice(text)
+}
+
+func (r *recorder) CubeQuery(query string) {
+	if n := len(r.entry.Tools); n > 0 {
+		r.entry.Tools[n-1].CubeQuery = null.StringFrom(query)
+	}
+	r.out.CubeQuery(query)
 }
 
 func sortedKeys(m map[string]string) []string { return slices.Sorted(maps.Keys(m)) }

@@ -19,8 +19,11 @@ import (
 
 	"github.com/IEP/workbench/internal/auth"
 	"github.com/IEP/workbench/internal/config"
+	"github.com/IEP/workbench/internal/cube"
 	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/notebook"
+	"github.com/IEP/workbench/internal/registry"
+	"github.com/IEP/workbench/internal/search"
 	"github.com/IEP/workbench/internal/store"
 )
 
@@ -120,9 +123,20 @@ type fakeTools struct {
 	mu     sync.Mutex
 	calls  []ToolCall
 	answer func(call ToolCall, sink Sink) ToolOutput
+	// The workspace has cubes: the cube tools are offered too.
+	cubes bool
 }
 
-func (f *fakeTools) Specs() []ToolSpec { return (&Tools{}).Specs() }
+func (f *fakeTools) Specs() []ToolSpec {
+	if f.cubes {
+		return (&Tools{cubes: &cube.Service{}, search: &search.Service{}, registry: &registry.Service{}}).Specs()
+	}
+	return (&Tools{search: &search.Service{}}).Specs()
+}
+
+func (f *fakeTools) HasCubes(context.Context, entities.WorkspaceAccess) (bool, error) {
+	return f.cubes, nil
+}
 
 func (f *fakeTools) Run(_ context.Context, _ entities.WorkspaceAccess, call ToolCall, sink Sink) (ToolOutput, error) {
 	f.mu.Lock()
@@ -208,6 +222,7 @@ type events struct {
 	ok   []bool
 	prop []Proposal
 	note []string
+	cube []string
 }
 
 func (s *events) add(e string) { s.list = append(s.list, e) }
@@ -246,11 +261,18 @@ func (s *events) Notice(n string) {
 	s.note = append(s.note, n)
 }
 
+func (s *events) CubeQuery(q string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.add("cube_query")
+	s.cube = append(s.cube, q)
+}
+
 // ask runs one reply in the free-standing thread.
 func (e *env) ask(t *testing.T, keyID int64, text string) (*events, error) {
 	t.Helper()
 	ctx := context.Background()
-	p, err := e.svc.Prepare(ctx, e.ws, null.Int{}, keyID, text)
+	p, err := e.svc.Prepare(ctx, e.ws, null.Int{}, "", keyID, text)
 	if err != nil {
 		return nil, err
 	}

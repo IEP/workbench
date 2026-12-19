@@ -7,9 +7,9 @@ import { cancelQuery, getResult } from '@/lib/query-runner'
  * that's past the server's warn-rows while the query still runs, offers to stop it. A warning,
  * never a refusal; failures to estimate are ignored.
  */
-export async function warnIfLarge(wsId: number, key: string, sql: string, params?: Record<string, string>) {
+export async function warnIfLarge(wsId: number, key: string, sql: string, params?: Record<string, string>, cellId?: number) {
   try {
-    const e = await api.estimateQuery(wsId, sql, params)
+    const e = await api.estimateQuery(wsId, sql, params, cellId)
     if (!e.large || getResult(key).status !== 'running') return
     const where = e.tables.map((t) => t.table).join(', ')
     toast.warning(`This query reads about ${e.rows.toLocaleString()} rows`, {

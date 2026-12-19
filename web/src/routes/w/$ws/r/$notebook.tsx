@@ -14,10 +14,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription, EmptyHeader } from '@/components/ui/empty'
 import { ResultChart } from '@/components/chart-builder'
 import { ParamsBar } from '@/components/notebook/params-bar'
+import { ReportQuestions } from '@/components/assistant/report-questions'
 import { cn } from '@/lib/utils'
 
 /**
- * A notebook as a report: its notes and charts, without the SQL. Opening it shows the results kept from the
+ * A notebook as a report: its notes and charts, without the SQL, and questions about its data answered from cubes. Opening it shows the results kept from the
  * last runs of the SQL (and cube) cells the charts plot, and runs those with none, with the notebook's
  * parameter values; anyone in the workspace can try other values
  * here without changing the notebook.
@@ -122,6 +123,7 @@ function ReportPage() {
           </Fragment>
         ))}
       </div>
+      <ReportQuestions wsId={wsId} notebookId={notebookId} />
     </div>
   )
 }

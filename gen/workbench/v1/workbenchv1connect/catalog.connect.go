@@ -62,6 +62,30 @@ const (
 	// CatalogServiceSetMacroNoteProcedure is the fully-qualified name of the CatalogService's
 	// SetMacroNote RPC.
 	CatalogServiceSetMacroNoteProcedure = "/workbench.v1.CatalogService/SetMacroNote"
+	// CatalogServiceSearchWorkspaceProcedure is the fully-qualified name of the CatalogService's
+	// SearchWorkspace RPC.
+	CatalogServiceSearchWorkspaceProcedure = "/workbench.v1.CatalogService/SearchWorkspace"
+	// CatalogServiceSetTableEditableProcedure is the fully-qualified name of the CatalogService's
+	// SetTableEditable RPC.
+	CatalogServiceSetTableEditableProcedure = "/workbench.v1.CatalogService/SetTableEditable"
+	// CatalogServiceCreateReferenceTableProcedure is the fully-qualified name of the CatalogService's
+	// CreateReferenceTable RPC.
+	CatalogServiceCreateReferenceTableProcedure = "/workbench.v1.CatalogService/CreateReferenceTable"
+	// CatalogServiceGetReferenceRowsProcedure is the fully-qualified name of the CatalogService's
+	// GetReferenceRows RPC.
+	CatalogServiceGetReferenceRowsProcedure = "/workbench.v1.CatalogService/GetReferenceRows"
+	// CatalogServiceEditReferenceTableProcedure is the fully-qualified name of the CatalogService's
+	// EditReferenceTable RPC.
+	CatalogServiceEditReferenceTableProcedure = "/workbench.v1.CatalogService/EditReferenceTable"
+	// CatalogServiceAddReferenceColumnProcedure is the fully-qualified name of the CatalogService's
+	// AddReferenceColumn RPC.
+	CatalogServiceAddReferenceColumnProcedure = "/workbench.v1.CatalogService/AddReferenceColumn"
+	// CatalogServiceListReferenceEditsProcedure is the fully-qualified name of the CatalogService's
+	// ListReferenceEdits RPC.
+	CatalogServiceListReferenceEditsProcedure = "/workbench.v1.CatalogService/ListReferenceEdits"
+	// CatalogServiceRevertReferenceEditProcedure is the fully-qualified name of the CatalogService's
+	// RevertReferenceEdit RPC.
+	CatalogServiceRevertReferenceEditProcedure = "/workbench.v1.CatalogService/RevertReferenceEdit"
 	// CatalogServiceGetLineageProcedure is the fully-qualified name of the CatalogService's GetLineage
 	// RPC.
 	CatalogServiceGetLineageProcedure = "/workbench.v1.CatalogService/GetLineage"
@@ -93,6 +117,29 @@ type CatalogServiceClient interface {
 	ListMacros(context.Context, *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error)
 	// Sets the note on a macro, or clears it with an empty description (editors).
 	SetMacroNote(context.Context, *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error)
+	// Finds where text appears in the workspace: notebook titles, cells (SQL, markdown, prompts), analyses,
+	// cubes, macro notes, and table and column names and notes. Case-insensitive substring matches; every
+	// word must appear, and quoted text ('CO2 from Energy') is one phrase. Name matches come first.
+	SearchWorkspace(context.Context, *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error)
+	// Makes a plain table of at most 10,000 rows editable cell by cell (a reference table), or a plain
+	// table again (editors). Its rows get a key in the _row_id column, dropped again with editing; while
+	// editable, a refresh, refresh schedule or replacing import is refused, since it would drop the edits.
+	SetTableEditable(context.Context, *connect.Request[v1.SetTableEditableRequest]) (*connect.Response[v1.SetTableEditableResponse], error)
+	// Creates an empty reference table with the given columns (editors).
+	CreateReferenceTable(context.Context, *connect.Request[v1.CreateReferenceTableRequest]) (*connect.Response[v1.CreateReferenceTableResponse], error)
+	// A reference table's rows with their keys, values as text. An editor's read first gives keys to rows
+	// added with raw SQL.
+	GetReferenceRows(context.Context, *connect.Request[v1.GetReferenceRowsRequest]) (*connect.Response[v1.GetReferenceRowsResponse], error)
+	// Sets cells, adds and deletes rows of a reference table, all or none (editors). A set names the
+	// value the editor saw: if the cell changed since, it is a conflict. Values that don't fit their
+	// column come back as errors, per cell, and nothing is changed.
+	EditReferenceTable(context.Context, *connect.Request[v1.EditReferenceTableRequest]) (*connect.Response[v1.EditReferenceTableResponse], error)
+	// Adds a column to a reference table (editors).
+	AddReferenceColumn(context.Context, *connect.Request[v1.AddReferenceColumnRequest]) (*connect.Response[v1.AddReferenceColumnResponse], error)
+	// A reference table's edits, latest first: who changed what, when.
+	ListReferenceEdits(context.Context, *connect.Request[v1.ListReferenceEditsRequest]) (*connect.Response[v1.ListReferenceEditsResponse], error)
+	// Undoes one edit with the opposite edit, checked like any other (editors).
+	RevertReferenceEdit(context.Context, *connect.Request[v1.RevertReferenceEditRequest]) (*connect.Response[v1.RevertReferenceEditResponse], error)
 	// Imports, their remote origins, analyses and other tables, with their dependencies.
 	GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error)
 }
@@ -172,6 +219,57 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("SetMacroNote")),
 			connect.WithClientOptions(opts...),
 		),
+		searchWorkspace: connect.NewClient[v1.SearchWorkspaceRequest, v1.SearchWorkspaceResponse](
+			httpClient,
+			baseURL+CatalogServiceSearchWorkspaceProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("SearchWorkspace")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		setTableEditable: connect.NewClient[v1.SetTableEditableRequest, v1.SetTableEditableResponse](
+			httpClient,
+			baseURL+CatalogServiceSetTableEditableProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("SetTableEditable")),
+			connect.WithClientOptions(opts...),
+		),
+		createReferenceTable: connect.NewClient[v1.CreateReferenceTableRequest, v1.CreateReferenceTableResponse](
+			httpClient,
+			baseURL+CatalogServiceCreateReferenceTableProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("CreateReferenceTable")),
+			connect.WithClientOptions(opts...),
+		),
+		getReferenceRows: connect.NewClient[v1.GetReferenceRowsRequest, v1.GetReferenceRowsResponse](
+			httpClient,
+			baseURL+CatalogServiceGetReferenceRowsProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("GetReferenceRows")),
+			connect.WithIdempotency(connect.IdempotencyIdempotent),
+			connect.WithClientOptions(opts...),
+		),
+		editReferenceTable: connect.NewClient[v1.EditReferenceTableRequest, v1.EditReferenceTableResponse](
+			httpClient,
+			baseURL+CatalogServiceEditReferenceTableProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("EditReferenceTable")),
+			connect.WithClientOptions(opts...),
+		),
+		addReferenceColumn: connect.NewClient[v1.AddReferenceColumnRequest, v1.AddReferenceColumnResponse](
+			httpClient,
+			baseURL+CatalogServiceAddReferenceColumnProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("AddReferenceColumn")),
+			connect.WithClientOptions(opts...),
+		),
+		listReferenceEdits: connect.NewClient[v1.ListReferenceEditsRequest, v1.ListReferenceEditsResponse](
+			httpClient,
+			baseURL+CatalogServiceListReferenceEditsProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ListReferenceEdits")),
+			connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+			connect.WithClientOptions(opts...),
+		),
+		revertReferenceEdit: connect.NewClient[v1.RevertReferenceEditRequest, v1.RevertReferenceEditResponse](
+			httpClient,
+			baseURL+CatalogServiceRevertReferenceEditProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("RevertReferenceEdit")),
+			connect.WithClientOptions(opts...),
+		),
 		getLineage: connect.NewClient[v1.GetLineageRequest, v1.GetLineageResponse](
 			httpClient,
 			baseURL+CatalogServiceGetLineageProcedure,
@@ -184,17 +282,25 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // catalogServiceClient implements CatalogServiceClient.
 type catalogServiceClient struct {
-	listSources   *connect.Client[v1.ListSourcesRequest, v1.ListSourcesResponse]
-	refreshSource *connect.Client[v1.RefreshSourceRequest, v1.RefreshSourceResponse]
-	getTable      *connect.Client[v1.GetTableRequest, v1.GetTableResponse]
-	profileTable  *connect.Client[v1.ProfileTableRequest, v1.ProfileTableResponse]
-	refreshTable  *connect.Client[v1.RefreshTableRequest, v1.RefreshTableResponse]
-	scheduleTable *connect.Client[v1.ScheduleTableRequest, v1.ScheduleTableResponse]
-	deleteTable   *connect.Client[v1.DeleteTableRequest, v1.DeleteTableResponse]
-	setTableNote  *connect.Client[v1.SetTableNoteRequest, v1.SetTableNoteResponse]
-	listMacros    *connect.Client[v1.ListMacrosRequest, v1.ListMacrosResponse]
-	setMacroNote  *connect.Client[v1.SetMacroNoteRequest, v1.SetMacroNoteResponse]
-	getLineage    *connect.Client[v1.GetLineageRequest, v1.GetLineageResponse]
+	listSources          *connect.Client[v1.ListSourcesRequest, v1.ListSourcesResponse]
+	refreshSource        *connect.Client[v1.RefreshSourceRequest, v1.RefreshSourceResponse]
+	getTable             *connect.Client[v1.GetTableRequest, v1.GetTableResponse]
+	profileTable         *connect.Client[v1.ProfileTableRequest, v1.ProfileTableResponse]
+	refreshTable         *connect.Client[v1.RefreshTableRequest, v1.RefreshTableResponse]
+	scheduleTable        *connect.Client[v1.ScheduleTableRequest, v1.ScheduleTableResponse]
+	deleteTable          *connect.Client[v1.DeleteTableRequest, v1.DeleteTableResponse]
+	setTableNote         *connect.Client[v1.SetTableNoteRequest, v1.SetTableNoteResponse]
+	listMacros           *connect.Client[v1.ListMacrosRequest, v1.ListMacrosResponse]
+	setMacroNote         *connect.Client[v1.SetMacroNoteRequest, v1.SetMacroNoteResponse]
+	searchWorkspace      *connect.Client[v1.SearchWorkspaceRequest, v1.SearchWorkspaceResponse]
+	setTableEditable     *connect.Client[v1.SetTableEditableRequest, v1.SetTableEditableResponse]
+	createReferenceTable *connect.Client[v1.CreateReferenceTableRequest, v1.CreateReferenceTableResponse]
+	getReferenceRows     *connect.Client[v1.GetReferenceRowsRequest, v1.GetReferenceRowsResponse]
+	editReferenceTable   *connect.Client[v1.EditReferenceTableRequest, v1.EditReferenceTableResponse]
+	addReferenceColumn   *connect.Client[v1.AddReferenceColumnRequest, v1.AddReferenceColumnResponse]
+	listReferenceEdits   *connect.Client[v1.ListReferenceEditsRequest, v1.ListReferenceEditsResponse]
+	revertReferenceEdit  *connect.Client[v1.RevertReferenceEditRequest, v1.RevertReferenceEditResponse]
+	getLineage           *connect.Client[v1.GetLineageRequest, v1.GetLineageResponse]
 }
 
 // ListSources calls workbench.v1.CatalogService.ListSources.
@@ -247,6 +353,46 @@ func (c *catalogServiceClient) SetMacroNote(ctx context.Context, req *connect.Re
 	return c.setMacroNote.CallUnary(ctx, req)
 }
 
+// SearchWorkspace calls workbench.v1.CatalogService.SearchWorkspace.
+func (c *catalogServiceClient) SearchWorkspace(ctx context.Context, req *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error) {
+	return c.searchWorkspace.CallUnary(ctx, req)
+}
+
+// SetTableEditable calls workbench.v1.CatalogService.SetTableEditable.
+func (c *catalogServiceClient) SetTableEditable(ctx context.Context, req *connect.Request[v1.SetTableEditableRequest]) (*connect.Response[v1.SetTableEditableResponse], error) {
+	return c.setTableEditable.CallUnary(ctx, req)
+}
+
+// CreateReferenceTable calls workbench.v1.CatalogService.CreateReferenceTable.
+func (c *catalogServiceClient) CreateReferenceTable(ctx context.Context, req *connect.Request[v1.CreateReferenceTableRequest]) (*connect.Response[v1.CreateReferenceTableResponse], error) {
+	return c.createReferenceTable.CallUnary(ctx, req)
+}
+
+// GetReferenceRows calls workbench.v1.CatalogService.GetReferenceRows.
+func (c *catalogServiceClient) GetReferenceRows(ctx context.Context, req *connect.Request[v1.GetReferenceRowsRequest]) (*connect.Response[v1.GetReferenceRowsResponse], error) {
+	return c.getReferenceRows.CallUnary(ctx, req)
+}
+
+// EditReferenceTable calls workbench.v1.CatalogService.EditReferenceTable.
+func (c *catalogServiceClient) EditReferenceTable(ctx context.Context, req *connect.Request[v1.EditReferenceTableRequest]) (*connect.Response[v1.EditReferenceTableResponse], error) {
+	return c.editReferenceTable.CallUnary(ctx, req)
+}
+
+// AddReferenceColumn calls workbench.v1.CatalogService.AddReferenceColumn.
+func (c *catalogServiceClient) AddReferenceColumn(ctx context.Context, req *connect.Request[v1.AddReferenceColumnRequest]) (*connect.Response[v1.AddReferenceColumnResponse], error) {
+	return c.addReferenceColumn.CallUnary(ctx, req)
+}
+
+// ListReferenceEdits calls workbench.v1.CatalogService.ListReferenceEdits.
+func (c *catalogServiceClient) ListReferenceEdits(ctx context.Context, req *connect.Request[v1.ListReferenceEditsRequest]) (*connect.Response[v1.ListReferenceEditsResponse], error) {
+	return c.listReferenceEdits.CallUnary(ctx, req)
+}
+
+// RevertReferenceEdit calls workbench.v1.CatalogService.RevertReferenceEdit.
+func (c *catalogServiceClient) RevertReferenceEdit(ctx context.Context, req *connect.Request[v1.RevertReferenceEditRequest]) (*connect.Response[v1.RevertReferenceEditResponse], error) {
+	return c.revertReferenceEdit.CallUnary(ctx, req)
+}
+
 // GetLineage calls workbench.v1.CatalogService.GetLineage.
 func (c *catalogServiceClient) GetLineage(ctx context.Context, req *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error) {
 	return c.getLineage.CallUnary(ctx, req)
@@ -278,6 +424,29 @@ type CatalogServiceHandler interface {
 	ListMacros(context.Context, *connect.Request[v1.ListMacrosRequest]) (*connect.Response[v1.ListMacrosResponse], error)
 	// Sets the note on a macro, or clears it with an empty description (editors).
 	SetMacroNote(context.Context, *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error)
+	// Finds where text appears in the workspace: notebook titles, cells (SQL, markdown, prompts), analyses,
+	// cubes, macro notes, and table and column names and notes. Case-insensitive substring matches; every
+	// word must appear, and quoted text ('CO2 from Energy') is one phrase. Name matches come first.
+	SearchWorkspace(context.Context, *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error)
+	// Makes a plain table of at most 10,000 rows editable cell by cell (a reference table), or a plain
+	// table again (editors). Its rows get a key in the _row_id column, dropped again with editing; while
+	// editable, a refresh, refresh schedule or replacing import is refused, since it would drop the edits.
+	SetTableEditable(context.Context, *connect.Request[v1.SetTableEditableRequest]) (*connect.Response[v1.SetTableEditableResponse], error)
+	// Creates an empty reference table with the given columns (editors).
+	CreateReferenceTable(context.Context, *connect.Request[v1.CreateReferenceTableRequest]) (*connect.Response[v1.CreateReferenceTableResponse], error)
+	// A reference table's rows with their keys, values as text. An editor's read first gives keys to rows
+	// added with raw SQL.
+	GetReferenceRows(context.Context, *connect.Request[v1.GetReferenceRowsRequest]) (*connect.Response[v1.GetReferenceRowsResponse], error)
+	// Sets cells, adds and deletes rows of a reference table, all or none (editors). A set names the
+	// value the editor saw: if the cell changed since, it is a conflict. Values that don't fit their
+	// column come back as errors, per cell, and nothing is changed.
+	EditReferenceTable(context.Context, *connect.Request[v1.EditReferenceTableRequest]) (*connect.Response[v1.EditReferenceTableResponse], error)
+	// Adds a column to a reference table (editors).
+	AddReferenceColumn(context.Context, *connect.Request[v1.AddReferenceColumnRequest]) (*connect.Response[v1.AddReferenceColumnResponse], error)
+	// A reference table's edits, latest first: who changed what, when.
+	ListReferenceEdits(context.Context, *connect.Request[v1.ListReferenceEditsRequest]) (*connect.Response[v1.ListReferenceEditsResponse], error)
+	// Undoes one edit with the opposite edit, checked like any other (editors).
+	RevertReferenceEdit(context.Context, *connect.Request[v1.RevertReferenceEditRequest]) (*connect.Response[v1.RevertReferenceEditResponse], error)
 	// Imports, their remote origins, analyses and other tables, with their dependencies.
 	GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error)
 }
@@ -353,6 +522,57 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("SetMacroNote")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceSearchWorkspaceHandler := connect.NewUnaryHandler(
+		CatalogServiceSearchWorkspaceProcedure,
+		svc.SearchWorkspace,
+		connect.WithSchema(catalogServiceMethods.ByName("SearchWorkspace")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceSetTableEditableHandler := connect.NewUnaryHandler(
+		CatalogServiceSetTableEditableProcedure,
+		svc.SetTableEditable,
+		connect.WithSchema(catalogServiceMethods.ByName("SetTableEditable")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceCreateReferenceTableHandler := connect.NewUnaryHandler(
+		CatalogServiceCreateReferenceTableProcedure,
+		svc.CreateReferenceTable,
+		connect.WithSchema(catalogServiceMethods.ByName("CreateReferenceTable")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceGetReferenceRowsHandler := connect.NewUnaryHandler(
+		CatalogServiceGetReferenceRowsProcedure,
+		svc.GetReferenceRows,
+		connect.WithSchema(catalogServiceMethods.ByName("GetReferenceRows")),
+		connect.WithIdempotency(connect.IdempotencyIdempotent),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceEditReferenceTableHandler := connect.NewUnaryHandler(
+		CatalogServiceEditReferenceTableProcedure,
+		svc.EditReferenceTable,
+		connect.WithSchema(catalogServiceMethods.ByName("EditReferenceTable")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceAddReferenceColumnHandler := connect.NewUnaryHandler(
+		CatalogServiceAddReferenceColumnProcedure,
+		svc.AddReferenceColumn,
+		connect.WithSchema(catalogServiceMethods.ByName("AddReferenceColumn")),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceListReferenceEditsHandler := connect.NewUnaryHandler(
+		CatalogServiceListReferenceEditsProcedure,
+		svc.ListReferenceEdits,
+		connect.WithSchema(catalogServiceMethods.ByName("ListReferenceEdits")),
+		connect.WithIdempotency(connect.IdempotencyNoSideEffects),
+		connect.WithHandlerOptions(opts...),
+	)
+	catalogServiceRevertReferenceEditHandler := connect.NewUnaryHandler(
+		CatalogServiceRevertReferenceEditProcedure,
+		svc.RevertReferenceEdit,
+		connect.WithSchema(catalogServiceMethods.ByName("RevertReferenceEdit")),
+		connect.WithHandlerOptions(opts...),
+	)
 	catalogServiceGetLineageHandler := connect.NewUnaryHandler(
 		CatalogServiceGetLineageProcedure,
 		svc.GetLineage,
@@ -382,6 +602,22 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceListMacrosHandler.ServeHTTP(w, r)
 		case CatalogServiceSetMacroNoteProcedure:
 			catalogServiceSetMacroNoteHandler.ServeHTTP(w, r)
+		case CatalogServiceSearchWorkspaceProcedure:
+			catalogServiceSearchWorkspaceHandler.ServeHTTP(w, r)
+		case CatalogServiceSetTableEditableProcedure:
+			catalogServiceSetTableEditableHandler.ServeHTTP(w, r)
+		case CatalogServiceCreateReferenceTableProcedure:
+			catalogServiceCreateReferenceTableHandler.ServeHTTP(w, r)
+		case CatalogServiceGetReferenceRowsProcedure:
+			catalogServiceGetReferenceRowsHandler.ServeHTTP(w, r)
+		case CatalogServiceEditReferenceTableProcedure:
+			catalogServiceEditReferenceTableHandler.ServeHTTP(w, r)
+		case CatalogServiceAddReferenceColumnProcedure:
+			catalogServiceAddReferenceColumnHandler.ServeHTTP(w, r)
+		case CatalogServiceListReferenceEditsProcedure:
+			catalogServiceListReferenceEditsHandler.ServeHTTP(w, r)
+		case CatalogServiceRevertReferenceEditProcedure:
+			catalogServiceRevertReferenceEditHandler.ServeHTTP(w, r)
 		case CatalogServiceGetLineageProcedure:
 			catalogServiceGetLineageHandler.ServeHTTP(w, r)
 		default:
@@ -431,6 +667,38 @@ func (UnimplementedCatalogServiceHandler) ListMacros(context.Context, *connect.R
 
 func (UnimplementedCatalogServiceHandler) SetMacroNote(context.Context, *connect.Request[v1.SetMacroNoteRequest]) (*connect.Response[v1.SetMacroNoteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.SetMacroNote is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) SearchWorkspace(context.Context, *connect.Request[v1.SearchWorkspaceRequest]) (*connect.Response[v1.SearchWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.SearchWorkspace is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) SetTableEditable(context.Context, *connect.Request[v1.SetTableEditableRequest]) (*connect.Response[v1.SetTableEditableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.SetTableEditable is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) CreateReferenceTable(context.Context, *connect.Request[v1.CreateReferenceTableRequest]) (*connect.Response[v1.CreateReferenceTableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.CreateReferenceTable is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) GetReferenceRows(context.Context, *connect.Request[v1.GetReferenceRowsRequest]) (*connect.Response[v1.GetReferenceRowsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.GetReferenceRows is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) EditReferenceTable(context.Context, *connect.Request[v1.EditReferenceTableRequest]) (*connect.Response[v1.EditReferenceTableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.EditReferenceTable is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) AddReferenceColumn(context.Context, *connect.Request[v1.AddReferenceColumnRequest]) (*connect.Response[v1.AddReferenceColumnResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.AddReferenceColumn is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) ListReferenceEdits(context.Context, *connect.Request[v1.ListReferenceEditsRequest]) (*connect.Response[v1.ListReferenceEditsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.ListReferenceEdits is not implemented"))
+}
+
+func (UnimplementedCatalogServiceHandler) RevertReferenceEdit(context.Context, *connect.Request[v1.RevertReferenceEditRequest]) (*connect.Response[v1.RevertReferenceEditResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workbench.v1.CatalogService.RevertReferenceEdit is not implemented"))
 }
 
 func (UnimplementedCatalogServiceHandler) GetLineage(context.Context, *connect.Request[v1.GetLineageRequest]) (*connect.Response[v1.GetLineageResponse], error) {

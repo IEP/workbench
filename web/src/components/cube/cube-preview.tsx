@@ -5,7 +5,7 @@ import type { Cube, CubeQuery, Granularity } from '@/lib/api'
 import { cubeQueryJson, EMPTY_QUERY, GRANULARITIES, runCubeQuery, useCompiled } from '@/lib/cube'
 import { cancelQuery, useQueryResult } from '@/lib/query-runner'
 import { ResultGrid } from '@/components/result-grid'
-import { PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
+import { CubeNotes, PreAggregationBadge } from '@/components/cube/pre-aggregation-badge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -33,6 +33,8 @@ export function CubePreview({ wsId, cube, yaml, draft, ready }: {
 }) {
   const [open, setOpen] = useState(true)
   const measures = useMemo(() => cube.measures.map((m) => m.name), [cube])
+  // A panel's non-additive measures (intensities, shares) can't be totalled over every entity.
+  const totalled = useMemo(() => cube.measures.filter((m) => !m.nonAdditive).slice(0, MAX_TOTALS), [cube])
   const dims = cube.dimensions
   const firstBy = (dims.find((d) => d.type === 'string') ?? dims.find((d) => d.type === 'time') ?? dims[0])?.name ?? ''
   const [by, setBy] = useState(firstBy)
@@ -46,7 +48,7 @@ export function CubePreview({ wsId, cube, yaml, draft, ready }: {
   const compiledTotals = useCompiled(totalsKey)
   const compiledBy = useCompiled(byKey)
 
-  const totalsQuery = useMemo<CubeQuery>(() => ({ ...EMPTY_QUERY, measures: measures.slice(0, MAX_TOTALS) }), [measures])
+  const totalsQuery = useMemo<CubeQuery>(() => ({ ...EMPTY_QUERY, measures: totalled.map((m) => m.name) }), [totalled])
   const byQuery = useMemo<CubeQuery | null>(() => {
     if (!byDim) return null
     const q: CubeQuery = { ...EMPTY_QUERY, measures, limit: BREAKDOWN_ROWS }
@@ -61,7 +63,7 @@ export function CubePreview({ wsId, cube, yaml, draft, ready }: {
     if (!ready || !measures.length) return
     setRanFor(signature)
     const opts = { draftYaml: draft ? yaml : undefined }
-    void runCubeQuery(wsId, totalsKey, totalsQuery, opts)
+    if (totalsQuery.measures.length) void runCubeQuery(wsId, totalsKey, totalsQuery, opts)
     if (byQuery) void runCubeQuery(wsId, byKey, byQuery, { ...opts, limit: BREAKDOWN_ROWS })
   }, [ready, measures.length, signature, draft, yaml, wsId, totalsKey, totalsQuery, byQuery, byKey])
 
@@ -87,6 +89,7 @@ export function CubePreview({ wsId, cube, yaml, draft, ready }: {
         </button>
         {draft && <span className="text-[11px] text-muted-foreground">of the unsaved model</span>}
         {open && compiledTotals && <PreAggregationBadge compiled={compiledTotals} />}
+        {open && compiledTotals && <CubeNotes compiled={compiledTotals} />}
         {open && stale && !running && <span className="text-[11px] text-amber-600 dark:text-amber-400">The model changed: refresh to see it</span>}
         <div className="ml-auto flex items-center gap-1">
           {open && (running ? (
@@ -156,7 +159,7 @@ export function CubePreview({ wsId, cube, yaml, draft, ready }: {
 function Totals({ cube, result }: { cube: Cube; result: ReturnType<typeof useQueryResult> }) {
   if (result.status === 'error') return <Problem message={result.error} />
   const row = result.rows[0]
-  const shown = cube.measures.slice(0, MAX_TOTALS)
+  const shown = cube.measures.filter((m) => !m.nonAdditive).slice(0, MAX_TOTALS)
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
       {shown.map((m, i) => (

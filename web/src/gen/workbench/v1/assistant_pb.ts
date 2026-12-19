@@ -2,8 +2,8 @@
 // @generated from file workbench/v1/assistant.proto (package workbench.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Value } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_struct } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workbench/v1/assistant.proto.
  */
 export const file_workbench_v1_assistant: GenFile = /*@__PURE__*/
-  fileDesc("Chx3b3JrYmVuY2gvdjEvYXNzaXN0YW50LnByb3RvEgx3b3JrYmVuY2gudjEitQEKCUNoYXJ0U3BlYxIMCgR0eXBlGAEgASgJEgkKAXgYAiABKAkSCQoBeRgDIAMoCRIPCgd4X2xhYmVsGAQgASgJEg8KB3lfbGFiZWwYBSABKAkSMwoGbGFiZWxzGAYgAygLMiMud29ya2JlbmNoLnYxLkNoYXJ0U3BlYy5MYWJlbHNFbnRyeRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBInMKDFByb3Bvc2VkQ2VsbBIMCgRraW5kGAEgASgJEg8KB2NvbnRlbnQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBARImCgVjaGFydBgEIAEoCzIXLndvcmtiZW5jaC52MS5DaGFydFNwZWNCCAoGX3RpdGxlIngKB1Rvb2xVc2USDAoEbmFtZRgBIAEoCRIlCgVpbnB1dBgCIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZRIPCgJvaxgDIAEoCEgAiAEBEhQKB3N1bW1hcnkYBCABKAlIAYgBAUIFCgNfb2tCCgoIX3N1bW1hcnkikgEKDkFzc2lzdGFudEVudHJ5EgwKBHJvbGUYASABKAkSDAoEdGV4dBgCIAEoCRIkCgV0b29scxgDIAMoCzIVLndvcmtiZW5jaC52MS5Ub29sVXNlEi0KCXByb3Bvc2FscxgEIAMoCzIaLndvcmtiZW5jaC52MS5Qcm9wb3NlZENlbGwSDwoHbm90aWNlcxgFIAMoCSJuCgZUaHJlYWQSCgoCaWQYASABKAMSGAoLbm90ZWJvb2tfaWQYAiABKANIAIgBARIuCghtZXNzYWdlcxgDIAMoCzIcLndvcmtiZW5jaC52MS5Bc3Npc3RhbnRFbnRyeUIOCgxfbm90ZWJvb2tfaWQiUgoQR2V0VGhyZWFkUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSGAoLbm90ZWJvb2tfaWQYAiABKANIAIgBAUIOCgxfbm90ZWJvb2tfaWQiOQoRR2V0VGhyZWFkUmVzcG9uc2USJAoGdGhyZWFkGAEgASgLMhQud29ya2JlbmNoLnYxLlRocmVhZCJUChJSZXNldFRocmVhZFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEhgKC25vdGVib29rX2lkGAIgASgDSACIAQFCDgoMX25vdGVib29rX2lkIhUKE1Jlc2V0VGhyZWFkUmVzcG9uc2UibQoKQXNrUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSDgoGa2V5X2lkGAIgASgDEg8KB21lc3NhZ2UYAyABKAkSGAoLbm90ZWJvb2tfaWQYBCABKANIAIgBAUIOCgxfbm90ZWJvb2tfaWQiPwoIVG9vbENhbGwSDAoEbmFtZRgBIAEoCRIlCgVpbnB1dBgCIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZSI3CgpUb29sUmVzdWx0EgwKBG5hbWUYASABKAkSCgoCb2sYAiABKAgSDwoHc3VtbWFyeRgDIAEoCSLiAQoLQXNrUmVzcG9uc2USDgoEdGV4dBgBIAEoCUgAEiYKBHRvb2wYAiABKAsyFi53b3JrYmVuY2gudjEuVG9vbENhbGxIABIvCgt0b29sX3Jlc3VsdBgDIAEoCzIYLndvcmtiZW5jaC52MS5Ub29sUmVzdWx0SAASLgoIcHJvcG9zYWwYBCABKAsyGi53b3JrYmVuY2gudjEuUHJvcG9zZWRDZWxsSAASEAoGbm90aWNlGAUgASgJSAASDwoFZXJyb3IYBiABKAlIABIOCgRkb25lGAcgASgISABCBwoFZXZlbnQy9wEKEEFzc2lzdGFudFNlcnZpY2USUQoJR2V0VGhyZWFkEh4ud29ya2JlbmNoLnYxLkdldFRocmVhZFJlcXVlc3QaHy53b3JrYmVuY2gudjEuR2V0VGhyZWFkUmVzcG9uc2UiA5ACARJSCgtSZXNldFRocmVhZBIgLndvcmtiZW5jaC52MS5SZXNldFRocmVhZFJlcXVlc3QaIS53b3JrYmVuY2gudjEuUmVzZXRUaHJlYWRSZXNwb25zZRI8CgNBc2sSGC53b3JrYmVuY2gudjEuQXNrUmVxdWVzdBoZLndvcmtiZW5jaC52MS5Bc2tSZXNwb25zZTABQjdaNWdpdGh1Yi5jb20vSUVQL3dvcmtiZW5jaC9nZW4vd29ya2JlbmNoL3YxO3dvcmtiZW5jaHYxYgZwcm90bzM", [file_google_protobuf_struct]);
+  fileDesc("Chx3b3JrYmVuY2gvdjEvYXNzaXN0YW50LnByb3RvEgx3b3JrYmVuY2gudjEitQEKCUNoYXJ0U3BlYxIMCgR0eXBlGAEgASgJEgkKAXgYAiABKAkSCQoBeRgDIAMoCRIPCgd4X2xhYmVsGAQgASgJEg8KB3lfbGFiZWwYBSABKAkSMwoGbGFiZWxzGAYgAygLMiMud29ya2JlbmNoLnYxLkNoYXJ0U3BlYy5MYWJlbHNFbnRyeRotCgtMYWJlbHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBInMKDFByb3Bvc2VkQ2VsbBIMCgRraW5kGAEgASgJEg8KB2NvbnRlbnQYAiABKAkSEgoFdGl0bGUYAyABKAlIAIgBARImCgVjaGFydBgEIAEoCzIXLndvcmtiZW5jaC52MS5DaGFydFNwZWNCCAoGX3RpdGxlIqABCgdUb29sVXNlEgwKBG5hbWUYASABKAkSJQoFaW5wdXQYAiABKAsyFi5nb29nbGUucHJvdG9idWYuVmFsdWUSDwoCb2sYAyABKAhIAIgBARIUCgdzdW1tYXJ5GAQgASgJSAGIAQESFwoKY3ViZV9xdWVyeRgFIAEoCUgCiAEBQgUKA19va0IKCghfc3VtbWFyeUINCgtfY3ViZV9xdWVyeSKSAQoOQXNzaXN0YW50RW50cnkSDAoEcm9sZRgBIAEoCRIMCgR0ZXh0GAIgASgJEiQKBXRvb2xzGAMgAygLMhUud29ya2JlbmNoLnYxLlRvb2xVc2USLQoJcHJvcG9zYWxzGAQgAygLMhoud29ya2JlbmNoLnYxLlByb3Bvc2VkQ2VsbBIPCgdub3RpY2VzGAUgAygJIpkBCgZUaHJlYWQSCgoCaWQYASABKAMSGAoLbm90ZWJvb2tfaWQYAiABKANIAIgBARIuCghtZXNzYWdlcxgDIAMoCzIcLndvcmtiZW5jaC52MS5Bc3Npc3RhbnRFbnRyeRIpCgRtb2RlGAQgASgOMhsud29ya2JlbmNoLnYxLkFzc2lzdGFudE1vZGVCDgoMX25vdGVib29rX2lkIn0KEEdldFRocmVhZFJlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEhgKC25vdGVib29rX2lkGAIgASgDSACIAQESKQoEbW9kZRgDIAEoDjIbLndvcmtiZW5jaC52MS5Bc3Npc3RhbnRNb2RlQg4KDF9ub3RlYm9va19pZCI5ChFHZXRUaHJlYWRSZXNwb25zZRIkCgZ0aHJlYWQYASABKAsyFC53b3JrYmVuY2gudjEuVGhyZWFkIn8KElJlc2V0VGhyZWFkUmVxdWVzdBIUCgx3b3Jrc3BhY2VfaWQYASABKAMSGAoLbm90ZWJvb2tfaWQYAiABKANIAIgBARIpCgRtb2RlGAMgASgOMhsud29ya2JlbmNoLnYxLkFzc2lzdGFudE1vZGVCDgoMX25vdGVib29rX2lkIhUKE1Jlc2V0VGhyZWFkUmVzcG9uc2UimAEKCkFza1JlcXVlc3QSFAoMd29ya3NwYWNlX2lkGAEgASgDEg4KBmtleV9pZBgCIAEoAxIPCgdtZXNzYWdlGAMgASgJEhgKC25vdGVib29rX2lkGAQgASgDSACIAQESKQoEbW9kZRgFIAEoDjIbLndvcmtiZW5jaC52MS5Bc3Npc3RhbnRNb2RlQg4KDF9ub3RlYm9va19pZCI/CghUb29sQ2FsbBIMCgRuYW1lGAEgASgJEiUKBWlucHV0GAIgASgLMhYuZ29vZ2xlLnByb3RvYnVmLlZhbHVlIjcKClRvb2xSZXN1bHQSDAoEbmFtZRgBIAEoCRIKCgJvaxgCIAEoCBIPCgdzdW1tYXJ5GAMgASgJIvgBCgtBc2tSZXNwb25zZRIOCgR0ZXh0GAEgASgJSAASJgoEdG9vbBgCIAEoCzIWLndvcmtiZW5jaC52MS5Ub29sQ2FsbEgAEi8KC3Rvb2xfcmVzdWx0GAMgASgLMhgud29ya2JlbmNoLnYxLlRvb2xSZXN1bHRIABIuCghwcm9wb3NhbBgEIAEoCzIaLndvcmtiZW5jaC52MS5Qcm9wb3NlZENlbGxIABIQCgZub3RpY2UYBSABKAlIABIPCgVlcnJvchgGIAEoCUgAEg4KBGRvbmUYByABKAhIABIUCgpjdWJlX3F1ZXJ5GAggASgJSABCBwoFZXZlbnQqZgoNQXNzaXN0YW50TW9kZRIeChpBU1NJU1RBTlRfTU9ERV9VTlNQRUNJRklFRBAAEhsKF0FTU0lTVEFOVF9NT0RFX05PVEVCT09LEAESGAoUQVNTSVNUQU5UX01PREVfQ1VCRVMQAjL3AQoQQXNzaXN0YW50U2VydmljZRJRCglHZXRUaHJlYWQSHi53b3JrYmVuY2gudjEuR2V0VGhyZWFkUmVxdWVzdBofLndvcmtiZW5jaC52MS5HZXRUaHJlYWRSZXNwb25zZSIDkAIBElIKC1Jlc2V0VGhyZWFkEiAud29ya2JlbmNoLnYxLlJlc2V0VGhyZWFkUmVxdWVzdBohLndvcmtiZW5jaC52MS5SZXNldFRocmVhZFJlc3BvbnNlEjwKA0FzaxIYLndvcmtiZW5jaC52MS5Bc2tSZXF1ZXN0Ghkud29ya2JlbmNoLnYxLkFza1Jlc3BvbnNlMAFCN1o1Z2l0aHViLmNvbS9JRVAvd29ya2JlbmNoL2dlbi93b3JrYmVuY2gvdjE7d29ya2JlbmNodjFiBnByb3RvMw", [file_google_protobuf_struct]);
 
 /**
  * @generated from message workbench.v1.ChartSpec
@@ -119,6 +119,13 @@ export type ToolUse = Message<"workbench.v1.ToolUse"> & {
    * @generated from field: optional string summary = 4;
    */
   summary?: string | undefined;
+
+  /**
+   * query_cube: the cube query that ran, as JSON with its row limit, for showing and re-running.
+   *
+   * @generated from field: optional string cube_query = 5;
+   */
+  cubeQuery?: string | undefined;
 };
 
 /**
@@ -185,6 +192,13 @@ export type Thread = Message<"workbench.v1.Thread"> & {
    * @generated from field: repeated workbench.v1.AssistantEntry messages = 3;
    */
   messages: AssistantEntry[];
+
+  /**
+   * The mode the server used (cubes for a viewer, whatever was asked).
+   *
+   * @generated from field: workbench.v1.AssistantMode mode = 4;
+   */
+  mode: AssistantMode;
 };
 
 /**
@@ -207,6 +221,11 @@ export type GetThreadRequest = Message<"workbench.v1.GetThreadRequest"> & {
    * @generated from field: optional int64 notebook_id = 2;
    */
   notebookId?: bigint | undefined;
+
+  /**
+   * @generated from field: workbench.v1.AssistantMode mode = 3;
+   */
+  mode: AssistantMode;
 };
 
 /**
@@ -246,6 +265,11 @@ export type ResetThreadRequest = Message<"workbench.v1.ResetThreadRequest"> & {
    * @generated from field: optional int64 notebook_id = 2;
    */
   notebookId?: bigint | undefined;
+
+  /**
+   * @generated from field: workbench.v1.AssistantMode mode = 3;
+   */
+  mode: AssistantMode;
 };
 
 /**
@@ -293,6 +317,11 @@ export type AskRequest = Message<"workbench.v1.AskRequest"> & {
    * @generated from field: optional int64 notebook_id = 4;
    */
   notebookId?: bigint | undefined;
+
+  /**
+   * @generated from field: workbench.v1.AssistantMode mode = 5;
+   */
+  mode: AssistantMode;
 };
 
 /**
@@ -406,6 +435,14 @@ export type AskResponse = Message<"workbench.v1.AskResponse"> & {
      */
     value: boolean;
     case: "done";
+  } | {
+    /**
+     * The cube query the last tool call ran, as JSON with its row limit.
+     *
+     * @generated from field: string cube_query = 8;
+     */
+    value: string;
+    case: "cubeQuery";
   } | { case: undefined; value?: undefined };
 };
 
@@ -417,8 +454,44 @@ export const AskResponseSchema: GenMessage<AskResponse> = /*@__PURE__*/
   messageDesc(file_workbench_v1_assistant, 12);
 
 /**
+ * What the assistant may do in a conversation; each mode keeps its own thread.
+ *
+ * @generated from enum workbench.v1.AssistantMode
+ */
+export enum AssistantMode {
+  /**
+   * The notebook mode, unless the caller is a viewer.
+   *
+   * @generated from enum value: ASSISTANT_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Every read-only tool (tables, SQL, cubes) and cells proposed for the notebook.
+   *
+   * @generated from enum value: ASSISTANT_MODE_NOTEBOOK = 1;
+   */
+  NOTEBOOK = 1,
+
+  /**
+   * Only the cube and registry tools (list_cubes, describe_cube, entities, query_cube), enforced by the
+   * server; nothing proposed. Viewers always get it.
+   *
+   * @generated from enum value: ASSISTANT_MODE_CUBES = 2;
+   */
+  CUBES = 2,
+}
+
+/**
+ * Describes the enum workbench.v1.AssistantMode.
+ */
+export const AssistantModeSchema: GenEnum<AssistantMode> = /*@__PURE__*/
+  enumDesc(file_workbench_v1_assistant, 0);
+
+/**
  * The AI assistant, with the caller's own provider key. Its SQL runs read-only (SELECT only, rolled
- * back) and it never changes anything itself: it proposes cells for the user to add.
+ * back) and it never changes anything itself: it proposes cells for the user to add. In cube-only mode
+ * (always, for viewers) it may only read cubes and the entity registry, and proposes nothing.
  *
  * @generated from service workbench.v1.AssistantService
  */

@@ -22,14 +22,20 @@ This server has **no MCP endpoint**. Agents use the `workbench` command-line cli
 
 - `workbench workspaces list` — the workspaces you can use; pick one with `-w <id or slug>` when there are several
 - `workbench tables list`, `workbench tables describe <table>` — what data there is
+- `workbench query check "<sql>"` — does it parse, and do its tables, columns and functions exist (nothing runs; prints `LINE:COLUMN: Kind: message` and exits 1 on a problem)
 - `workbench query estimate "<sql>"`, then `workbench query run "<sql>" -n 100` — query with a row limit
-- `workbench cubes list`, `workbench cubes query -m <cube.measure> -d <cube.dimension>` — the workspace's agreed metrics, if it defines any
+- `workbench cubes list`, `workbench cubes query -m <cube.measure> -d <cube.dimension>` — the workspace's agreed metrics; if none defines a metric you'd compute by hand again (a pivot of entity × year data, or SQL that `workbench search` finds in other notebooks), propose a cube to the person before writing it; on a panel (entity × year data) a measure takes a modifier after a colon instead of window SQL: `-m kpi.revenue:yoy -d kpi.entity -d kpi.year`, `-m 'kpi.revenue:cagr(2020,2025)' -d kpi.entity` (also diff, index(Y), rank, share_of(m), peak, peak_year, first_year_above(x), years_between(a,b)); `workbench cubes scaffold TABLE --panel` writes a panel cube's YAML
+- `workbench entities seed|list|show|add|import|match`, `workbench entities alias add|remove`, `workbench entities group list|show|add|join|leave` — the entity registry panels with `entities: registry` resolve country and region names through (codes, aliases, year-bounded groups); `workbench entities match TABLE --column COL [--add]` lists names it doesn't know, with suggestions
 - `workbench notebooks list`, `workbench notebooks show <notebook> --markdown` — existing work
+- `workbench search <words or "a phrase">` — where text appears: notebooks, cell SQL, analyses, cubes, macros, tables, columns and notes (case-insensitive substrings; every word must match, a quoted argument is one phrase)
+- `workbench tables rows|set|add-row|history <table>` — edit a reference table (a small hand-kept table, made editable with `workbench tables editable <table>`) cell by cell, with a history
+- `workbench checks list|add|run|history` — data checks on tables (not null, unique, accepted values, row count, freshness, SQL returning failing rows); they run after each refresh (and after each entity registry change, on the registry_* copies), and a failing one holds back refreshes of what reads its table. `workbench checks run` exits 1 when a check fails
 - `workbench --help`, `workbench <command> --help` — everything else
 
 ## Rules
 
 - Query parameters are placeholders with a DuckDB type (`{region:VARCHAR}`, `{since:DATE}`) whose values are sent separately (`-p region=North`) and cast to that type; never paste values into SQL.
+- A notebook SQL cell can read a SQL cell above it by name, as a table (`FROM paid_orders`); `workbench cells run` compiles those in, `workbench cells reads <notebook>` lists what reads what. A table wins over a cell of the same name (with a warning): rename the cell to read it; `workbench cells conflicts` lists such cells.
 - Run one statement at a time; use `--json` or `workbench query export` for other output formats.
 - Each notebook change made through the CLI is kept in the notebook's history, so a person can undo it.
 - Not available to agents on purpose: creating connections (their secrets would pass through the agent), dropping tables, analyses or cubes, and account, token and member management. Ask the user to do those in the web UI.

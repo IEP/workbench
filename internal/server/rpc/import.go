@@ -2,7 +2,9 @@ package rpc
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/guregu/null/v6"
@@ -10,23 +12,52 @@ import (
 	v1 "github.com/IEP/workbench/gen/workbench/v1"
 	"github.com/IEP/workbench/gen/workbench/v1/workbenchv1connect"
 	"github.com/IEP/workbench/internal/apperr"
+	"github.com/IEP/workbench/internal/cube"
+	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/ingest"
 	"github.com/IEP/workbench/internal/ingest/remote"
 	"github.com/IEP/workbench/internal/ingest/tabular"
+	"github.com/IEP/workbench/internal/registry"
 )
 
 // ImportHandler serves ImportService: drafts from remote sources, previews, commits and pastes. File
 // uploads are a plain HTTP endpoint (see the server package).
 type ImportHandler struct {
-	access  *Access
-	imports *ingest.Service
+	access   *Access
+	imports  *ingest.Service
+	cubes    *cube.Service
+	registry *registry.Service
 }
 
 var _ workbenchv1connect.ImportServiceHandler = (*ImportHandler)(nil)
 
-// NewImportHandler returns the handler: every import method requires an editor.
-func NewImportHandler(access *Access, imports *ingest.Service) *ImportHandler {
-	return &ImportHandler{access: access, imports: imports}
+// NewImportHandler returns the handler: every import method requires an editor. An import into a
+// registry panel's table is checked against the entity registry.
+func NewImportHandler(access *Access, imports *ingest.Service, cubes *cube.Service, reg *registry.Service) *ImportHandler {
+	return &ImportHandler{access: access, imports: imports, cubes: cubes, registry: reg}
+}
+
+// registryWarnings say how many names of an imported table's entity columns the registry doesn't know,
+// for each registry panel over it: the match report, run for the import. Best effort: the import is done.
+func (h *ImportHandler) registryWarnings(ctx context.Context, a entities.WorkspaceAccess, table string) []string {
+	cols, err := h.cubes.RegistryColumns(ctx, a, table)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, col := range cols {
+		rep, err := h.registry.Match(ctx, a, table, col, false)
+		if err != nil || len(rep.Unmatched) == 0 {
+			continue
+		}
+		names := make([]string, 0, 3)
+		for _, u := range rep.Unmatched[:min(3, len(rep.Unmatched))] {
+			names = append(names, "'"+u.Name+"'")
+		}
+		out = append(out, fmt.Sprintf("%d of %d names in %s.%s aren't in the entity registry (%s); they stay as written. See workbench entities match %s --column %s.",
+			len(rep.Unmatched), rep.Names, rep.Table, rep.Column, strings.Join(names, ", "), rep.Table, rep.Column))
+	}
+	return out
 }
 
 func (h *ImportHandler) Mount(opts ...connect.HandlerOption) (string, http.Handler) {
@@ -78,6 +109,7 @@ func (h *ImportHandler) CommitImport(ctx context.Context, req *connect.Request[v
 	if err != nil {
 		return nil, err
 	}
+	r.Warnings = append(r.Warnings, h.registryWarnings(ctx, a, r.Source.TableName)...)
 	return connect.NewResponse(&v1.CommitImportResponse{Source: SourceToProto(r.Source), Rows: r.Rows, Warnings: r.Warnings}), nil
 }
 
@@ -105,6 +137,7 @@ func (h *ImportHandler) PasteImport(ctx context.Context, req *connect.Request[v1
 	if err != nil {
 		return nil, err
 	}
+	r.Warnings = append(r.Warnings, h.registryWarnings(ctx, a, r.Source.TableName)...)
 	return connect.NewResponse(&v1.PasteImportResponse{Source: SourceToProto(r.Source), Rows: r.Rows, Warnings: r.Warnings}), nil
 }
 

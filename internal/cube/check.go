@@ -40,14 +40,27 @@ func Check(m Model, schema Schema) Problems {
 		add(0, "sql_table '%s' isn't a table name", m.SQLTable)
 	}
 	checkNoPlaceholders(0, "sql", m.SQL, add)
+	if checkPanel(m, add); len(ps) > 0 && m.Panel.Defined() {
+		return ps // The derived members would only repeat the block's problems.
+	}
 
 	seen := map[string]int{}
+	// Members the panel block derives come last; a written one of the same name is reported at its line.
+	derived := map[string]bool{}
+	for _, d := range m.Dimensions {
+		derived[d.Name] = derived[d.Name] || d.Derived
+	}
+	for _, x := range m.Measures {
+		derived[x.Name] = derived[x.Name] || x.Panel.set()
+	}
 	member := func(line int, kind, name string) {
 		switch {
 		case name == "":
 			add(line, "a %s needs a name", kind)
 		case !nameRe.MatchString(name) || name == "CUBE":
 			add(line, "%s name '%s': use letters, digits and _, starting with a letter or _", kind, name)
+		case seen[name] > 0 && derived[name]:
+			add(seen[name], "'%s' is also derived from the panel block (line %d): rename this member", name, line)
 		case seen[name] > 0:
 			add(line, "'%s' is already defined on line %d: dimensions, measures and segments share one namespace", name, seen[name])
 		default:
@@ -167,12 +180,14 @@ func checkPreAggregations(m Model, schema Schema) Problems {
 			add(p.Line, "pre-aggregation '%s' needs measures", p.Name)
 		}
 		for _, name := range p.Measures {
-			x, ok := m.measure(name)
+			x, ok := m.lookupMeasure(name)
 			switch {
 			case !ok:
 				add(p.Line, "pre-aggregation '%s': '%s' isn't a measure of %s", p.Name, name, m.Name)
 			case x.Type == MeasureNumber:
 				add(p.Line, "pre-aggregation '%s': '%s' is a number measure; list the measures it uses instead (it is then served from them)", p.Name, name)
+			case x.Panel.NonAdditive && !slices.Contains(p.Dimensions, PanelEntity) && !slices.Contains(p.Dimensions, panelEntity(m.Name)):
+				add(p.Line, "pre-aggregation '%s': '%s' isn't additive, so it can't be rolled up over entities: add entity to its dimensions", p.Name, name)
 			}
 		}
 		for _, name := range p.Dimensions {

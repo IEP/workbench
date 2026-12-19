@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Trash2Icon, UserPlusIcon } from 'lucide-react'
+import { BellIcon, SendIcon, Trash2Icon, UserPlusIcon } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type Member, type Role } from '@/lib/api'
-import { membersQuery, workspaceUsageQuery } from '@/lib/queries'
-import { cn, formatBytes } from '@/lib/utils'
+import { api, type CheckWebhook, type Member, type Role } from '@/lib/api'
+import { checkWebhookQuery, membersQuery, workspaceUsageQuery } from '@/lib/queries'
+import { ago, cn, formatBytes } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
@@ -121,6 +121,8 @@ function Settings() {
         )}
       </section>
 
+      {owner && <CheckAlerts wsId={wsId} />}
+
       <Storage wsId={wsId} />
 
       <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
@@ -203,6 +205,140 @@ function Storage({ wsId }: { wsId: number }) {
         </>
       )}
     </section>
+  )
+}
+
+/** Owners: where check alerts are POSTed. Others can't read it, so it isn't mounted for them. */
+function CheckAlerts({ wsId }: { wsId: number }) {
+  const { data: webhook, isPending, error } = useQuery(checkWebhookQuery(wsId))
+  return (
+    <section className="grid gap-3">
+      <div className="flex items-baseline gap-2">
+        <h2 className="text-lg font-semibold">Check alerts</h2>
+        <span className="text-sm text-muted-foreground">Email alerts aren’t available.</span>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        When a data check starts failing or passes again, the workbench POSTs JSON to this address: the event, the workspace,
+        and the checks whose outcome changed. With a secret, each request carries{' '}
+        <code className="font-mono text-xs text-foreground/80">X-Workbench-Signature: sha256=&lt;hex HMAC-SHA256 of the body&gt;</code>.
+      </p>
+      {isPending ? <Spinner /> : error ? (
+        <p className="text-sm text-destructive">{(error as Error).message}</p>
+      ) : (
+        // Starts again from what's stored after each save.
+        <WebhookForm key={webhook?.updatedAt ?? 'none'} wsId={wsId} webhook={webhook ?? null} />
+      )}
+    </section>
+  )
+}
+
+type SecretMode = 'keep' | 'replace' | 'remove'
+
+function WebhookForm({ wsId, webhook }: { wsId: number; webhook: CheckWebhook | null }) {
+  const qc = useQueryClient()
+  const [url, setUrl] = useState(webhook?.url ?? '')
+  const [mode, setMode] = useState<SecretMode>('keep')
+  const [secret, setSecret] = useState('')
+  const hasSecret = !!webhook?.hasSecret
+  // Unset keeps the stored secret, '' removes it.
+  const sentSecret = hasSecret ? (mode === 'replace' ? secret : mode === 'remove' ? '' : undefined) : secret || undefined
+  const dirty = url.trim() !== (webhook?.url ?? '') || sentSecret !== undefined
+  const invalidate = () => void qc.invalidateQueries({ queryKey: ['check-webhook', wsId] })
+  const onError = (e: unknown) => {
+    invalidate()
+    toast.error((e as Error).message)
+  }
+  const save = useMutation({
+    mutationFn: () => api.setCheckWebhook(wsId, url.trim(), sentSecret),
+    onSuccess: (w) => {
+      invalidate()
+      toast.success(w ? 'Saved the webhook' : 'Removed the webhook')
+    },
+    onError,
+  })
+  const remove = useMutation({
+    mutationFn: () => api.setCheckWebhook(wsId, ''),
+    onSuccess: () => {
+      invalidate()
+      toast.success('Removed the webhook')
+    },
+    onError,
+  })
+  const test = useMutation({
+    mutationFn: () => api.testCheckWebhook(wsId),
+    onSuccess: (w) => {
+      invalidate()
+      if (delivered(w)) toast.success(`Test delivered: HTTP ${w.deliveryStatus}`)
+      else toast.error(`Test failed: ${w.deliveryError ?? `HTTP ${w.deliveryStatus}`}`)
+    },
+    onError,
+  })
+  const busy = save.isPending || remove.isPending || test.isPending
+  return (
+    <div className="grid gap-3 rounded-md border p-4">
+      <Field className="gap-1.5">
+        <FieldLabel htmlFor="webhook-url">Webhook URL</FieldLabel>
+        <Input id="webhook-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://hooks.example.com/workbench" className="font-mono" />
+      </Field>
+      <Field className="gap-1.5">
+        <FieldLabel htmlFor="webhook-secret">Signing secret</FieldLabel>
+        {hasSecret && (
+          <Select value={mode} onValueChange={(v) => setMode(v as SecretMode)}>
+            <SelectTrigger className="w-full" aria-label="Secret"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="keep">A secret is set: keep it</SelectItem>
+              <SelectItem value="replace">Replace it</SelectItem>
+              <SelectItem value="remove">Remove it: send unsigned requests</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+        {(!hasSecret || mode === 'replace') && (
+          <Input
+            id="webhook-secret"
+            type="password"
+            autoComplete="new-password"
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            placeholder={hasSecret ? 'New secret' : 'Optional'}
+            className="font-mono"
+          />
+        )}
+        <FieldDescription>Write-only: it can be replaced or removed, not read back.</FieldDescription>
+      </Field>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => save.mutate()} disabled={!dirty || busy || (!webhook && !url.trim()) || (hasSecret && mode === 'replace' && !secret)}>
+          {save.isPending && <Spinner />} Save
+        </Button>
+        {webhook && (
+          <>
+            <Button variant="outline" onClick={() => test.mutate()} disabled={dirty || busy} title={dirty ? 'Save first: the test goes to the saved address' : undefined}>
+              {test.isPending ? <Spinner /> : <SendIcon />} Send test
+            </Button>
+            <Button variant="ghost" onClick={() => remove.mutate()} disabled={busy}>
+              {remove.isPending ? <Spinner /> : <Trash2Icon />} Remove
+            </Button>
+          </>
+        )}
+      </div>
+      {webhook && <LastDelivery webhook={webhook} />}
+    </div>
+  )
+}
+
+const delivered = (w: CheckWebhook) => !w.deliveryError && w.deliveryStatus != null && w.deliveryStatus >= 200 && w.deliveryStatus < 300
+
+function LastDelivery({ webhook: w }: { webhook: CheckWebhook }) {
+  if (!w.deliveredAt) return <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><BellIcon className="size-3" /> Nothing delivered yet.</p>
+  const ok = delivered(w)
+  return (
+    <p className={cn('flex flex-wrap items-center gap-1.5 text-xs', ok ? 'text-muted-foreground' : 'text-destructive')}>
+      <BellIcon className="size-3" />
+      <span>
+        Last delivery <span title={new Date(w.deliveredAt).toLocaleString()}>{ago(w.deliveredAt)}</span>
+        {w.deliveryStatus != null && `: HTTP ${w.deliveryStatus}`}
+        {w.deliveryError && `: ${w.deliveryError}`}
+      </span>
+    </p>
   )
 }
 

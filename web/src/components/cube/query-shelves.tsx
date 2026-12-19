@@ -5,10 +5,11 @@ import {
 } from 'lucide-react'
 import type { Cube, CubeFilter, CubeQuery } from '@/lib/api'
 import {
-  type BuilderMode, DEFAULT_GRANULARITY, type MemberInfo, filterText, isSelected, memberIndex, memberLabel, operatorsFor, pruneOrder, setGranularity,
-  shortName,
+  type BuilderMode, DEFAULT_GRANULARITY, type MemberInfo, baseMeasure, filterText, isSelected, memberIndex, memberLabel, operatorsFor, pruneOrder,
+  replaceMeasure, setGranularity, shortName, takesModifiers,
 } from '@/lib/cube'
 import { CubeGroup, DateRange, FilterEditor, GranularitySelect } from '@/components/cube/query-builder'
+import { ModifierPicker } from '@/components/cube/modifier-picker'
 import { Badge } from '@/components/ui/badge'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Input } from '@/components/ui/input'
@@ -239,7 +240,7 @@ export function MemberPalette({ cubes, value, onChange, disabled, className, com
 }
 
 const inQuery = (q: CubeQuery, name: string) =>
-  q.measures.includes(name) || q.dimensions.includes(name) || q.segments.includes(name) || q.timeDimensions.some((t) => t.dimension === name)
+  q.measures.some((m) => baseMeasure(m) === name) || q.dimensions.includes(name) || q.segments.includes(name) || q.timeDimensions.some((t) => t.dimension === name)
 
 function PaletteItem({ member: m, used, disabled, compact, onAdd }: { member: MemberInfo; used: boolean; disabled?: boolean; compact?: boolean; onAdd: (m: MemberInfo) => void }) {
   return (
@@ -354,11 +355,18 @@ export function QueryShelves({ cubes, value, onChange, disabled, compact }: Prop
       case 'measures':
       case 'segments': {
         const list = value[zone]
-        return list.map((name, i) => (
-          <ShelfChip key={name} label={memberLabel(index, name)} title={index.get(name)?.description || name} member={index.get(name)} invalid={!index.has(name)} {...chipProps(zone, i, name, list.length)}>
-            {zone !== 'segments' && sortButton(name)}
-          </ShelfChip>
-        ))
+        return list.map((name, i) => {
+          // A panel measure may carry a modifier (ei.co2:yoy): the chip is its measure's, with a menu for it.
+          const m = index.get(zone === 'measures' ? baseMeasure(name) : name)
+          return (
+            <ShelfChip key={name} label={memberLabel(index, name)} title={m?.description || name} member={m} invalid={!m} {...chipProps(zone, i, name, list.length)}>
+              {zone === 'measures' && takesModifiers(m) && (
+                <ModifierPicker index={index} measure={name} disabled={disabled} onChange={(next) => onChange(replaceMeasure(value, name, next))} />
+              )}
+              {zone !== 'segments' && sortButton(name)}
+            </ShelfChip>
+          )
+        })
       }
       case 'time':
         return value.timeDimensions.map((t, i) => (

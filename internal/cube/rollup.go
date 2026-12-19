@@ -37,6 +37,12 @@ func RollupSQL(s Schema, cube string, pa PreAggregation) (string, error) {
 			return "", err
 		}
 		st.selects = append(st.selects, expr+" AS "+duck.Ident(c+"."+d))
+		if sel, err := s.member(c + "." + d); err == nil {
+			p.dims = append(p.dims, sel)
+		}
+	}
+	if rollupGuarded(s, cube, p.dims) {
+		p.guarded = map[string]bool{cube: true}
 	}
 	if pa.TimeDimension != "" {
 		expr, err := e.Dimension(cube, pa.TimeDimension)
@@ -46,13 +52,13 @@ func RollupSQL(s Schema, cube string, pa PreAggregation) (string, error) {
 		st.selects = append(st.selects, truncate(pa.Granularity, expr)+" AS "+duck.Ident(TimeKey(cube+"."+pa.TimeDimension, pa.Granularity)))
 	}
 	for _, name := range pa.Measures {
-		x, ok := m.measure(name)
+		x, ok := m.lookupMeasure(name)
 		if !ok {
 			return "", fmt.Errorf("cube '%s' has no measure '%s'", cube, name)
 		}
 		key := cube + "." + name
 		if x.Type == MeasureAvg {
-			arg, err := e.column(cube, x.SQL, rowLevel)
+			arg, err := e.column(cube, x.SQL)
 			if err != nil {
 				return "", err
 			}
@@ -73,6 +79,7 @@ func RollupSQL(s Schema, cube string, pa PreAggregation) (string, error) {
 		return "", err
 	}
 	st.from = from
+	st.where = p.guardConditions()
 	return st.String(), nil
 }
 
@@ -191,6 +198,9 @@ func rollupDims(root string, pa PreAggregation) map[string]bool {
 // covers says whether pa can answer the query.
 func (p *plan) covers(pa PreAggregation) bool {
 	dims := rollupDims(p.root, pa)
+	if !p.coversRegistry(dims) {
+		return false
+	}
 	timeKey := ""
 	if pa.TimeDimension != "" {
 		timeKey = p.root + "." + pa.TimeDimension
@@ -224,7 +234,7 @@ func (p *plan) covers(pa PreAggregation) bool {
 	for _, m := range need {
 		for _, base := range p.schema.measureRefs(m.cube, m.name, map[string]bool{}) {
 			c, n := splitMember(m.cube, base)
-			x, _ := p.schema[c].measure(n)
+			x, _ := p.schema[c].lookupMeasure(n)
 			if _, err := view.measure(base, x.Type); err != nil {
 				return false
 			}
@@ -264,7 +274,7 @@ func (p *plan) covers(pa PreAggregation) bool {
 }
 
 // fromRollup is the query over pre-aggregation pa's table (which covers it).
-func (p *plan) fromRollup(pa PreAggregation) (Compiled, error) {
+func (p *plan) fromRollup(pa PreAggregation, b *sqlBuilder) (Compiled, error) {
 	dims := rollupDims(p.root, pa)
 	timeCol := ""
 	if pa.TimeDimension != "" {
@@ -287,7 +297,6 @@ func (p *plan) fromRollup(pa PreAggregation) (Compiled, error) {
 	}
 	e := newExpander(p.schema)
 	e.rollup = &rollupView{measures: measures, exact: plain == len(dims) && ((timeCol == "" && timed == 0) || (timeCol != "" && timed == 1))}
-	var b sqlBuilder
 	st := statement{limit: p.limit, order: p.orderBy(), from: duck.Ident(RollupTable(p.root, pa.Name)) + " AS " + rollupAlias, group: len(p.dims) > 0}
 	for _, d := range p.dims {
 		expr := rollupCol(d.key)
@@ -327,5 +336,24 @@ func (p *plan) fromRollup(pa PreAggregation) (Compiled, error) {
 	if len(b.params) > maxQueryParams {
 		return Compiled{}, fmt.Errorf("too many filter values (%d; at most %d)", len(b.params), maxQueryParams)
 	}
-	return Compiled{SQL: st.String(), Params: b.params, Columns: p.columns()}, nil
+	return Compiled{SQL: st.String(), Params: b.params, Columns: p.columns(), Notes: p.notes}, nil
+}
+
+// coversRegistry says whether a registry panel's pre-aggregation agrees with the query on the guard
+// (both keep only countries, or neither does) and on groups (a rollup by group fans rows out, so only
+// a query by group can read it).
+func (p *plan) coversRegistry(dims map[string]bool) bool {
+	if !p.schema[p.root].Panel.Registry() {
+		return true
+	}
+	if dims[p.root+"."+PanelGroup] && !p.groups(p.root) {
+		return false
+	}
+	var sel []selected
+	for k := range dims {
+		if m, err := p.schema.member(k); err == nil {
+			sel = append(sel, m)
+		}
+	}
+	return rollupGuarded(p.schema, p.root, sel) == p.guarded[p.root]
 }

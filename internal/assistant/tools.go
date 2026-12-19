@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,11 +16,14 @@ import (
 
 	"github.com/IEP/workbench/internal/analysis"
 	"github.com/IEP/workbench/internal/apperr"
+	"github.com/IEP/workbench/internal/checks"
 	"github.com/IEP/workbench/internal/cube"
 	"github.com/IEP/workbench/internal/domain/entities"
 	"github.com/IEP/workbench/internal/duck"
 	"github.com/IEP/workbench/internal/notebook"
 	"github.com/IEP/workbench/internal/query"
+	"github.com/IEP/workbench/internal/registry"
+	"github.com/IEP/workbench/internal/search"
 )
 
 // Tools are what the assistant may do. Every query is read-only (and rolled back), whatever the
@@ -31,12 +35,20 @@ type Tools struct {
 	cubes *cube.Service
 	// Nil: macros aren't listed.
 	macros *analysis.MacroLibrary
+	// Nil: no search_workspace.
+	search *search.Service
+	// Nil: lineage leaves out failing checks.
+	checks *checks.Service
+	// Nil: no entities tool.
+	registry *registry.Service
 }
 
-// NewTools is the assistant's tool set over the query service, the catalog, the cubes and the
-// workspace's macros.
-func NewTools(queries *query.Service, catalog *analysis.Catalog, cubes *cube.Service, macros *analysis.MacroLibrary) *Tools {
-	return &Tools{queries: queries, catalog: catalog, cubes: cubes, macros: macros}
+// NewTools is the assistant's tool set over the query service, the catalog, the cubes, the workspace's
+// macros, its search, its data checks and its entity registry.
+func NewTools(queries *query.Service, catalog *analysis.Catalog, cubes *cube.Service, macros *analysis.MacroLibrary,
+	search *search.Service, checks *checks.Service, registry *registry.Service,
+) *Tools {
+	return &Tools{queries: queries, catalog: catalog, cubes: cubes, macros: macros, search: search, checks: checks, registry: registry}
 }
 
 var _ toolRunner = (*Tools)(nil)
@@ -115,6 +127,43 @@ func (t *Tools) Specs() []ToolSpec {
 			},
 			Required: []string{"kind", "content"},
 		},
+		{
+			Name: "lineage",
+			Description: "What a table, analysis or cube reads (upstream) and what reads it (downstream), each with its kind, " +
+				"whether it is certified (reuse it) or deprecated (don't build on it), broken reads and failing data checks, " +
+				"plus the notebook cells that mention it. Name a cube as cube:name when a table has the same name.",
+			Properties: []Property{
+				{Name: "name", Schema: prop("string", "Table, analysis or cube name")},
+				{Name: "direction", Schema: prop("string", "upstream, downstream or both (default both)")},
+				{Name: "depth", Schema: prop("integer", "Steps to follow, 1-10 (default 3)")},
+			},
+			Required: []string{"name"},
+		},
+	}
+	if t.search != nil {
+		specs = append(specs, ToolSpec{
+			Name: "search_workspace",
+			Description: "Search the workspace's notebooks and cells, analyses, cubes, macros, entities, and table and column " +
+				"names and notes for text (case-insensitive; every word must appear; quote a phrase). One line per hit: " +
+				"kind, name, where, and the matching line. Use it to find existing analyses and cube measures before writing SQL.",
+			Properties: []Property{
+				{Name: "query", Schema: prop("string", "Words to find, at least 3 characters; 'quoted text' is one phrase")},
+				{Name: "limit", Schema: prop("integer", "Hits to return, 1-50 (default 20)")},
+			},
+			Required: []string{"query"},
+		})
+	}
+	if t.registry != nil {
+		specs = append(specs, ToolSpec{
+			Name: "entities",
+			Description: "The workspace's entity registry (countries, regions, aggregates by code): resolve a name, alias or code " +
+				"to its code, kind and groups, or list a group's members with their years. Registry panels filter " +
+				"cube.entity by code and cube.group by group name. With no arguments: counts and the groups.",
+			Properties: []Property{
+				{Name: "query", Schema: prop("string", "A name, alias or code (Viet Nam, VNM); matches containing it too")},
+				{Name: "group", Schema: prop("string", "A group name (eu, asean): list its members")},
+			},
+		})
 	}
 	if t.cubes == nil {
 		return specs
@@ -126,14 +175,28 @@ func (t *Tools) Specs() []ToolSpec {
 		ToolSpec{
 			Name: "list_cubes",
 			Description: "The workspace's cubes: agreed metric definitions (measures) and the dimensions they can be broken down by. " +
-				"Members are named cube.member.",
+				"Members are named cube.member. Panels (entity × year × measure data) have entity and year dimensions, and their " +
+				"measures take modifiers in query_cube (cube.member:yoy). describe_cube has one cube in full.",
+		},
+		ToolSpec{
+			Name: "describe_cube",
+			Description: "One cube in full: every dimension, measure and segment with its title, description, type, unit and " +
+				"format; whether a measure is additive; a panel's entity and year dimensions, its registry or kind column " +
+				"and the modifiers its measures take; its joins and pre-aggregations. Use it to pick measures by meaning.",
+			Properties: []Property{{Name: "cube", Schema: prop("string", "Cube name")}},
+			Required:   []string{"cube"},
 		},
 		ToolSpec{
 			Name: "query_cube",
 			Description: "Query cubes by measures and dimensions; get the first rows as TSV with a header. " +
-				"Prefer it over hand-written SQL for metrics a cube defines.",
+				"Prefer it over hand-written SQL for metrics a cube defines. A panel's measures take a modifier after a colon " +
+				"instead of hand-written window functions: per row, by year (needs the panel's year dimension): " +
+				"yoy (change in %), diff, index(1990), rank (among entities, per year; needs entity), share_of(cube.measure) " +
+				"(no year needed); one row per entity: cagr(2015,2025), peak, peak_year, first_year_above(10), years_between(1,10). " +
+				"Year filters apply after the modifiers. Per-row and per-entity modifiers can't share a query, and per-entity " +
+				"ones can't sit next to plain measures. Order by a modified measure by its full name.",
 			Properties: []Property{
-				{Name: "measures", Schema: strs("Measures, as cube.member")},
+				{Name: "measures", Schema: strs("Measures, as cube.member; on a panel optionally with a modifier: cube.member:yoy")},
 				{Name: "dimensions", Schema: strs("Dimensions to group by, as cube.member")},
 				{Name: "time_dimensions", Schema: map[string]any{
 					"type": "array", "description": "Time dimensions: group by a granularity and/or filter to a date range",
@@ -216,22 +279,36 @@ func (t *Tools) run(ctx context.Context, access entities.WorkspaceAccess, call T
 		if err := t.requireTable(ctx, access, name); err != nil {
 			return "", err
 		}
-		return t.queries.RunText(ctx, access, "SELECT * FROM "+duck.Ident(name), clamp(limitArg(in, 5), 1, 20), nil)
+		return t.queries.RunText(ctx, access, "SELECT * FROM "+duck.Ident(name), clamp(limitArg(in, 5), 20), nil)
 	case "run_query":
 		sql, err := text(in, "sql")
 		if err != nil {
 			return "", err
 		}
-		return t.queries.RunText(ctx, access, sql, clamp(limitArg(in, 50), 1, 200), nil)
+		return t.queries.RunText(ctx, access, sql, clamp(limitArg(in, 50), 200), nil)
 	case "propose_cell":
 		return t.propose(ctx, access, in, sink)
+	case "lineage":
+		return t.lineage(ctx, access, in)
+	case "search_workspace":
+		if t.search != nil {
+			return t.searchWorkspace(ctx, access, in)
+		}
+	case "entities":
+		if t.registry != nil {
+			return t.entityLookup(ctx, access, in)
+		}
+	case "describe_cube":
+		if t.cubes != nil {
+			return t.describeCube(ctx, access, in)
+		}
 	case "list_cubes":
 		if t.cubes != nil {
 			return t.listCubes(ctx, access)
 		}
 	case "query_cube":
 		if t.cubes != nil {
-			return t.queryCube(ctx, access, in)
+			return t.queryCube(ctx, access, in, sink)
 		}
 	}
 	return "", badInput("Unknown tool %s", call.Name)
@@ -474,7 +551,20 @@ func limitArg(in map[string]any, def int) int {
 	return def
 }
 
-func clamp(v, lo, hi int) int { return max(lo, min(hi, v)) }
+// clamp keeps v within 1 and hi.
+func clamp(v, hi int) int { return max(1, min(hi, v)) }
+
+// HasCubes reports whether the workspace has a cube to ask (one whose YAML still validates).
+func (t *Tools) HasCubes(ctx context.Context, access entities.WorkspaceAccess) (bool, error) {
+	if t.cubes == nil {
+		return false, nil
+	}
+	all, err := t.cubes.List(ctx, access)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(all, func(in cube.Info) bool { return in.Model.Name != "" }), nil
+}
 
 // listCubes describes each cube: its members with their types and descriptions.
 func (t *Tools) listCubes(ctx context.Context, access entities.WorkspaceAccess) (string, error) {
@@ -506,16 +596,28 @@ func (t *Tools) listCubes(ctx context.Context, access entities.WorkspaceAccess) 
 			}
 			fmt.Fprintf(&sb, "  joins (its dimensions can be used with this cube's measures): %s\n", strings.Join(names, ", "))
 		}
+		if m.Panel.Defined() {
+			fmt.Fprintf(&sb, "  panel: one value per %s.entity and %s.year; its measures take modifiers (%s.<measure>:yoy), "+
+				"and unlisted measure values are reachable by their slug (\"Wind generation\" → %s.wind_generation)\n", m.Name, m.Name, m.Name, m.Name)
+		}
 		for _, d := range m.Dimensions {
 			fmt.Fprintf(&sb, "  dimension %s.%s %s%s\n", m.Name, d.Name, d.Type, describeMember(d.Title, d.Description))
 		}
 		for _, x := range m.Measures {
-			fmt.Fprintf(&sb, "  measure %s.%s (%s)%s\n", m.Name, x.Name, x.Type, describeMember(x.Title, x.Description))
+			unit := ""
+			if x.Unit != "" {
+				unit = " [" + x.Unit + "]"
+			}
+			if x.Panel.NonAdditive {
+				unit += " (not additive: group by entity or filter to one)"
+			}
+			fmt.Fprintf(&sb, "  measure %s.%s (%s)%s%s\n", m.Name, x.Name, x.Type, unit, describeMember(x.Title, x.Description))
 		}
 		for _, s := range m.Segments {
 			fmt.Fprintf(&sb, "  segment %s.%s%s\n", m.Name, s.Name, describeMember(s.Title, s.Description))
 		}
 	}
+	sb.WriteString("describe_cube shows a cube in full: units, formats, joins, a panel's entities and modifiers.\n")
 	return sb.String(), nil
 }
 
@@ -544,8 +646,8 @@ func notedColumns(cols []analysis.Column) int {
 }
 
 // queryCube compiles the query and runs it read-only.
-func (t *Tools) queryCube(ctx context.Context, access entities.WorkspaceAccess, in map[string]any) (string, error) {
-	limit := clamp(limitArg(in, 50), 1, 200)
+func (t *Tools) queryCube(ctx context.Context, access entities.WorkspaceAccess, in map[string]any, sink Sink) (string, error) {
+	limit := clamp(limitArg(in, 50), 200)
 	args := maps.Clone(in)
 	delete(args, "limit")
 	raw, err := json.Marshal(args)
@@ -564,11 +666,18 @@ func (t *Tools) queryCube(ctx context.Context, access entities.WorkspaceAccess, 
 	if err != nil {
 		return "", err
 	}
+	ran := q
+	ran.Limit = int64(limit)
+	sink.CubeQuery(ran.JSON())
 	var sb strings.Builder
+	// First, so a long result's truncation can't cut them.
+	for _, n := range c.Notes {
+		fmt.Fprintf(&sb, "Note: %s\n", n)
+	}
 	sb.WriteString(rows)
 	if c.PreAggregation != "" {
 		fmt.Fprintf(&sb, "\n(served from pre-aggregation %s, built %s)", c.PreAggregation, c.RefreshedAt.UTC().Format(time.RFC3339))
 	}
-	fmt.Fprintf(&sb, "\nQuery as JSON (for propose_cell kind cube): %s", q.JSON())
+	fmt.Fprintf(&sb, "\nThe query that ran, as JSON: %s", q.JSON())
 	return sb.String(), nil
 }
